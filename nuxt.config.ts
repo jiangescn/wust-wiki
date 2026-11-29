@@ -4,6 +4,11 @@ import { addComponent } from 'nuxt/kit'
 
 const siteUrl = process.env.NUXT_SITE_URL || 'https://wiki.wustacm.com'
 const bingVerification = process.env.NUXT_BING_SITE_VERIFICATION?.trim()
+const indexNowKey = process.env.NUXT_INDEXNOW_KEY?.trim() || ''
+if (indexNowKey && !/^[a-z0-9-]{8,128}$/i.test(indexNowKey)) {
+  throw new Error('NUXT_INDEXNOW_KEY must contain 8 to 128 letters, digits, or hyphens')
+}
+const indexNowPath = indexNowKey ? `/${indexNowKey}.txt` : undefined
 
 const sourceIcons = [...new Set([
   ...readdirSync(fileURLToPath(new URL('./app/clarity/components', import.meta.url))).flatMap(file => [...readFileSync(fileURLToPath(new URL(`./app/clarity/components/${file}`, import.meta.url)), 'utf8').matchAll(/(?:tabler|ri|catppuccin|simple-icons|line-md):[a-z0-9-]+/g)].map(match => match[0])),
@@ -18,6 +23,7 @@ const sourceIcons = [...new Set([
 export default defineNuxtConfig({
   extends: ['docus'],
   runtimeConfig: {
+    indexNowKey,
     public: {
       campusManifestUrl: process.env.NUXT_PUBLIC_CAMPUS_MANIFEST_URL ?? 'https://models.wust.club/campus/latest.json',
       scheduleApiBase: process.env.WIKI_LOGIN_TEMPLATES === '1' ? '' : 'https://schedule.wiki.jianges.com',
@@ -73,8 +79,18 @@ export default defineNuxtConfig({
   fonts: { providers: { google: false, googleicons: false, bunny: false, fontshare: false, npm: false } },
   ogImage: { enabled: false },
   mcp: { enabled: false },
+  serverHandlers: indexNowPath
+    ? [{
+        route: indexNowPath,
+        handler: fileURLToPath(new URL('./server/handlers/indexnow-key.ts', import.meta.url)).replaceAll('\\', '/'),
+      }]
+    : [],
   nitro: {
-    prerender: { failOnError: true, autoSubfolderIndex: true, routes: ['/previews/example'] },
+    prerender: {
+      failOnError: true,
+      autoSubfolderIndex: true,
+      routes: ['/previews/example', ...(indexNowPath ? [indexNowPath] : [])],
+    },
   },
 })
 

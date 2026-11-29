@@ -53,6 +53,8 @@ pnpm dev
 2. 若选择 **HTML meta 标签**，把 `msvalidate.01` 的 `content` 值填入 Vercel 生产环境的 `NUXT_BING_SITE_VERIFICATION`。重新部署后，在 Bing 点击 **验证**。
 3. 在 **站点地图** 提交 `https://wiki.wustacm.com/sitemap.xml`。在 **URL 检查**输入 `https://wiki.wustacm.com/`，若首页尚未收录，点击 **请求编入索引**。[Bing URL 检查说明](https://www.bing.com/webmasters/help/url-inspection-55a30305)
 
+通过 IndexNow 通知 Bing 页面更新时，在 Vercel **Production** 设置 `NUXT_INDEXNOW_KEY`。构建会在站点根目录生成对应的 TXT 验证文件。部署生效后，提交发生变化的正式网址。[Bing IndexNow 文档](https://www.bing.com/indexnow/getstarted)
+
 ## 参与编辑与贡献
 
 欢迎补充资料、修正过期信息或新增条目：
