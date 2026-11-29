@@ -8,7 +8,7 @@ overrides:
   '@nuxt/content': 3.15.2
 
 patchedDependencies:
-  docus@5.13.0: 24492b282b1a93e3b92688624080e2ceeff7bd9a4ba4812d259137fd9dae845e
+  docus@5.13.0: 4183fb2aa4ea406605bda7f370ed206383577e8b5f2e7986a938ebd44bb72274
   plain-shiki@0.3.2: 56851d6c1b4dd6fc387d2cd7e584f71d4da7066ca6177e1df1cdae8903dd72be
 
 importers:
@@ -74,7 +74,7 @@ importers:
         version: 12.11.1
       docus:
         specifier: 5.13.0
-        version: 5.13.0(patch_hash=24492b282b1a93e3b92688624080e2ceeff7bd9a4ba4812d259137fd9dae845e)(b2f0ebd811b50f726631db2cc566157b)
+        version: 5.13.0(patch_hash=4183fb2aa4ea406605bda7f370ed206383577e8b5f2e7986a938ebd44bb72274)(b2f0ebd811b50f726631db2cc566157b)
       es-toolkit:
         specifier: 1.52.0
         version: 1.52.0
@@ -12098,7 +12098,7 @@ snapshots:
 
   diff@8.0.4: {}
 
-  docus@5.13.0(patch_hash=24492b282b1a93e3b92688624080e2ceeff7bd9a4ba4812d259137fd9dae845e)(b2f0ebd811b50f726631db2cc566157b):
+  docus@5.13.0(patch_hash=4183fb2aa4ea406605bda7f370ed206383577e8b5f2e7986a938ebd44bb72274)(b2f0ebd811b50f726631db2cc566157b):
     dependencies:
       '@ai-sdk/gateway': 4.0.78(zod@4.6.2)
       '@ai-sdk/mcp': 2.0.48(zod@4.6.2)

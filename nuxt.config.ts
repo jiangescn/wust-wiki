@@ -2,6 +2,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readdirSync, readFileSync } from 'node:fs'
 import { addComponent } from 'nuxt/kit'
 
+const siteUrl = process.env.NUXT_SITE_URL || 'https://wiki.wustacm.com'
+const bingVerification = process.env.NUXT_BING_SITE_VERIFICATION?.trim()
+
 const sourceIcons = [...new Set([
   ...readdirSync(fileURLToPath(new URL('./app/clarity/components', import.meta.url))).flatMap(file => [...readFileSync(fileURLToPath(new URL(`./app/clarity/components/${file}`, import.meta.url)), 'utf8').matchAll(/(?:tabler|ri|catppuccin|simple-icons|line-md):[a-z0-9-]+/g)].map(match => match[0])),
   ...[...readFileSync(fileURLToPath(new URL('./app/utils/icon.ts', import.meta.url)), 'utf8').matchAll(/(?:tabler|ri|catppuccin|simple-icons|line-md):[a-z0-9-]+/g)].map(match => match[0]),
@@ -55,14 +58,16 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-09-12',
   devtools: { enabled: false },
   docus: { assistant: { enabled: false } },
-  llms: { domain: process.env.NUXT_SITE_URL || 'http://localhost:3000' },
+  llms: { domain: siteUrl },
   site: {
     name: 'WUST Wiki',
+    url: siteUrl,
   },
   app: {
     head: {
       htmlAttrs: { lang: 'zh-CN' },
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      ...(bingVerification && { meta: [{ name: 'msvalidate.01', content: bingVerification }] }),
     },
   },
   fonts: { providers: { google: false, googleicons: false, bunny: false, fontshare: false, npm: false } },

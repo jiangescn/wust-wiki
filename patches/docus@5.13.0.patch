@@ -109,3 +109,16 @@ index 330ae5f6f7af9439ccc5d6317dd12f9d78537309..22ae0d1df5dd363689596aaa95f67e24
 +  },
 +  "types": "./index.d.ts"
  }
+diff --git a/server/routes/sitemap.xml.ts b/server/routes/sitemap.xml.ts
+--- a/server/routes/sitemap.xml.ts
++++ b/server/routes/sitemap.xml.ts
+@@ -1,3 +1,4 @@
+ import { queryCollection } from '@nuxt/content/server'
++import { withoutTrailingSlash } from 'ufo'
+ import { inferSiteURL } from '../../utils/meta'
+ import { getAvailableLocales, getCollectionsToQuery, isNavigationPath } from '../utils/content'
+@@ -10,3 +11,3 @@
+ export default defineEventHandler(async (event) => {
+   const config = useRuntimeConfig(event)
+-  const siteUrl = inferSiteURL() || ''
++  const siteUrl = withoutTrailingSlash(getSiteConfig(event).url || inferSiteURL() || '')

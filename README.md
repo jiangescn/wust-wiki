@@ -2,6 +2,8 @@
 
 武汉科技大学非官方校园生活指南，包含 **Web 静态站点**（基于 Docus / Nuxt）与配套 **Android 客户端**（基于 Flutter）。
 
+[访问 WUST Wiki](https://wiki.wustacm.com/)
+
 ## 项目简介
 
 本项目面向武汉科技大学在校生及新生，提供持续维护的校园信息与常用工具：
@@ -42,6 +44,14 @@ pnpm dev
 | `pnpm preview:static` | 本地预览静态生成产物（可通过环境变量 `PORT` 指定端口） |
 | `pnpm check:content` | 检查 Markdown 文档与站内链接 |
 | `pnpm typecheck` | 运行 TypeScript 类型检查 |
+
+### Bing 收录
+
+构建时以 `https://wiki.wustacm.com` 为正式域名生成首选网址和站点地图。更换正式域名时设置 `NUXT_SITE_URL`。
+
+1. 添加或导入正式站点，并按提示验证所有权。[Bing Webmaster Tools](https://www.bing.com/webmasters/)
+2. 若选择 **HTML meta 标签**，把 `msvalidate.01` 的 `content` 值填入 Vercel 生产环境的 `NUXT_BING_SITE_VERIFICATION`。重新部署后，在 Bing 点击 **验证**。
+3. 在 **站点地图** 提交 `https://wiki.wustacm.com/sitemap.xml`。在 **URL 检查**输入 `https://wiki.wustacm.com/`，若首页尚未收录，点击 **请求编入索引**。[Bing URL 检查说明](https://www.bing.com/webmasters/help/url-inspection-55a30305)
 
 ## 参与编辑与贡献
 

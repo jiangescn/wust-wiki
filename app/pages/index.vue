@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { homeEntries } from '~/data/wiki'
 definePageMeta({ layout: false })
-useSeoMeta({ title: '首页', description: '武汉科技大学非官方校园生活指南' })
+useSeo({
+  title: '武汉科技大学校园指南',
+  description: 'WUST Wiki（武科大 Wiki）是武汉科技大学非官方校园指南，收录新生入学、住宿、课程与培养方案、社团及周边出行资料。',
+  type: 'website',
+})
 const { data: updates } = await useAsyncData('recent-updates', () => queryCollection('docs')
   .where('status', '=', 'published').where('updated', 'IS NOT NULL')
   .where('path', '<>', '/changelog')
