@@ -1,6 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ layout: false })
-useSeoMeta({ title: '全部文章' })
+useCanonicalPage()
+useSeoMeta({ title: '全部文章', description: '查阅 WUST Wiki 的校园、学习与生活文章。' })
 const { data: pages } = await useAsyncData('all-articles', () => queryCollection('docs').select('path', 'title', 'status', 'updated').order('path', 'ASC').all())
 </script>
 <template>

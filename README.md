@@ -55,6 +55,10 @@ pnpm dev
 
 通过 IndexNow 通知 Bing 页面更新时，在 Vercel **Production** 设置 `NUXT_INDEXNOW_KEY`。构建会在站点根目录生成对应的 TXT 验证文件。部署生效后，提交发生变化的正式网址。[Bing IndexNow 文档](https://www.bing.com/indexnow/getstarted)
 
+内容页设置 `indexable: false` 后仍可在站内打开，构建会添加 `noindex` 并从 sitemap 移除。HTTP 跳转入口使用 `sitemap: false`。如已记录实际更新日期，在正文前置元数据中填写 `updated`，沿用现有日期格式。
+
+运行 `node scripts/check-search-index.mjs` 检查静态产物。发布后在命令末尾加上 `https://wiki.wustacm.com`，可一并检查线上 HTTP 301 跳转。
+
 ## 参与编辑与贡献
 
 欢迎补充资料、修正过期信息或新增条目：

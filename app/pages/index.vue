@@ -2,8 +2,8 @@
 import { homeEntries } from '~/data/wiki'
 definePageMeta({ layout: false })
 useSeo({
-  title: '武汉科技大学校园指南',
-  description: 'WUST Wiki（武科大 Wiki）是武汉科技大学非官方校园指南，收录新生入学、住宿、课程与培养方案、社团及周边出行资料。',
+  title: '武汉科技大学百科与新生生活指南',
+  description: 'WUST Wiki（武科大百科）是武汉科技大学的非官方校园指南。查找新生入学、住宿、课程、食堂和周边出行资料。',
   type: 'website',
 })
 const { data: updates } = await useAsyncData('recent-updates', () => queryCollection('docs')
@@ -15,7 +15,7 @@ const { data: updates } = await useAsyncData('recent-updates', () => queryCollec
 <template>
   <main class="wiki-home">
     <section class="wiki-hero">
-      <div><h1>WUST Wiki</h1><p>武汉科技大学非官方校园生活指南</p>
+      <div><h1>WUST Wiki</h1><p>武汉科技大学非官方校园百科，提供武科大新生入学与校园生活指南。</p>
         <div class="wiki-hero-actions">
           <UButton to="/campus" size="xl" class="rounded-full">开始阅读</UButton>
           <UButton to="/navigation" size="xl" color="neutral" variant="soft" class="rounded-full">武科大导航</UButton>

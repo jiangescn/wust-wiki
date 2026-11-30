@@ -2,6 +2,7 @@
 title: 原博客完整组件示例
 description: blog-v3 全部组件与 Markdown 渲染测试
 status: published
+indexable: false
 aside: [toc, meta-aside-foo, meta-aside-bar]
 ---
 

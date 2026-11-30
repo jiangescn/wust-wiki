@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { blogProseComponents } from '~/utils/blog-prose'
 definePageMeta({ layout: false, alias: ['/previews/example'] })
-useSeoMeta({ title: '原博客完整组件示例' })
+useCanonicalPage('/blog-components')
+useSeoMeta({
+  title: '原博客完整组件示例',
+  description: 'WUST Wiki 的 Markdown 与 MDC 正文组件演示。',
+  robots: 'noindex, follow',
+})
 const { data: page } = await useAsyncData('blog-component-example', () => queryCollection('docs').path('/blog-components').first())
 const names = ['Alert', 'Badge', 'Blur', 'CardList', 'Chat', 'Copy', 'EmojiClock', 'FeedCard', 'FeedGroup', 'Folding', 'Key', 'LinkBanner', 'LinkCard', 'MdTitle', 'Mermaid', 'MusicScore', 'Pic', 'Poetry', 'ProseA', 'ProseCode', 'ProsePre', 'ProseTable', 'Quote', 'Tab', 'Timeline', 'Tip', 'VideoEmbed']
 const components = Object.fromEntries(names.map(name => [name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase(), `Blog${name}`]))

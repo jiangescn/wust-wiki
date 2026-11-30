@@ -122,3 +122,20 @@ diff --git a/server/routes/sitemap.xml.ts b/server/routes/sitemap.xml.ts
    const config = useRuntimeConfig(event)
 -  const siteUrl = inferSiteURL() || ''
 +  const siteUrl = withoutTrailingSlash(getSiteConfig(event).url || inferSiteURL() || '')
+@@ -39,2 +40,2 @@
+-        // Skip pages with sitemap: false in frontmatter
+-        if (meta.sitemap === false) continue
++        // Keep pages marked noindex and redirect sources out of the sitemap.
++        if (page.indexable === false || meta.sitemap === false) continue
+@@ -49,4 +50,8 @@
+-        // Add lastmod if available (modifiedAt from content)
+-        if (meta.modifiedAt && typeof meta.modifiedAt === 'string') {
+-          urlEntry.lastmod = meta.modifiedAt.split('T')[0] // Use date part only (YYYY-MM-DD)
++        const modifiedAt = typeof page.updated === 'string' ? page.updated : meta.modifiedAt
++        if (typeof modifiedAt === 'string') {
++          const date = modifiedAt.split('T')[0]
++          const time = Date.parse(date + 'T00:00:00.000Z')
++          if (Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === date) {
++            urlEntry.lastmod = date
++          }
+         }

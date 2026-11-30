@@ -4,6 +4,7 @@ import { navigationCategories, type NavigationCategory, type NavigationLink } fr
 import { navigationExtras, wikiLifeCategory } from '~/data/navigation-extra'
 
 definePageMeta({ layout: false })
+useCanonicalPage()
 useSeoMeta({ title: '武科大导航', description: '武汉科技大学常用网站、教务学习、校园服务与校园生活入口。' })
 
 const search = ref('')

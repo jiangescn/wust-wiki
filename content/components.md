@@ -2,6 +2,7 @@
 title: 正文组件
 description: Markdown 与 MDC 组件用法
 status: published
+indexable: false
 navigation: false
 ---
 

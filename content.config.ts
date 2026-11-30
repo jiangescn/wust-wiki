@@ -9,6 +9,7 @@ export default defineContentConfig({
       source: { include: '**', exclude: ['index.md', '0.overview.md'] },
       schema: z.object({
         status: z.enum(['draft', 'published']).default('draft'),
+        indexable: z.boolean().default(true),
         updated: z.string().optional(),
       }),
     }),

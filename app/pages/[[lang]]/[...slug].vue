@@ -39,9 +39,12 @@ useSeo({
   title,
   description,
   type: 'article',
-  modifiedAt: (page.value as unknown as Record<string, unknown>).modifiedAt as string | undefined,
+  modifiedAt: page.value.updated ?? (typeof page.value.meta?.modifiedAt === 'string' ? page.value.meta.modifiedAt : undefined),
   breadcrumbs,
 })
+if (page.value.indexable === false) {
+  useSeoMeta({ robots: 'noindex, follow' })
+}
 watch(() => navigation?.value, () => {
   headline.value = findPageHeadline(navigation?.value, page.value?.path) || headline.value
 })

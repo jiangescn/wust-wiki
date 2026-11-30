@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import CoderDirectory from '~/components/content/CoderDirectory.vue'
 definePageMeta({ layout: false })
-useSeoMeta({ title: '武科大俱乐部' })
+useCanonicalPage()
+useSeoMeta({ title: '武科大俱乐部', description: '查看武科大的学生俱乐部、社团和相关交流群。' })
 </script>
 
 <template>
