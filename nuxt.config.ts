@@ -42,7 +42,7 @@ export default defineNuxtConfig({
       addComponent({ name, filePath: fileURLToPath(new URL(`./app/clarity/${path}`, import.meta.url)).replaceAll('\\', '/'), global: true })
     }
   }],
-  css: ['~/assets/blog-components.scss', 'katex/dist/katex.min.css', 'tippy.js/dist/tippy.css', '~/assets/xupt-variables.css', '~/assets/xupt-coder.css'],
+  css: ['tippy.js/dist/tippy.css', '~/assets/blog-components.scss', 'katex/dist/katex.min.css', '~/assets/xupt-variables.css', '~/assets/xupt-coder.css'],
   vite: { css: { preprocessorOptions: { scss: { additionalData: '@use "~~/vendor/blog-v3/styles/_variable.scss" as *;' } } } },
   image: { provider: 'none' },
   icon: { clientBundle: { icons: sourceIcons } },

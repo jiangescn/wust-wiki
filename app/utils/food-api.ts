@@ -1,10 +1,11 @@
-import { createClient } from '../../vendor/eat-in-wust/client.mjs'
+import { createFoodClient } from './food-client'
 import type { Canteen, Dish, FoodComment, FoodPage, FoodStall } from '~/types/food'
 
 export function createFoodApi(baseUrl: string) {
-  const api = createClient({ baseUrl })
+  const api = createFoodClient(baseUrl)
   const id = encodeURIComponent
   return {
+    dispose: api.dispose,
     canteens: () => api.get<Canteen[]>('/canteens'),
     stalls: (canteenId: string) => api.get<FoodStall[]>('/stalls/feed', { canteenId }),
     stallDishes: (stallId: string) => api.get<Dish[]>(`/stalls/${id(stallId)}/dishes`),

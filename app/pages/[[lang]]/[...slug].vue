@@ -127,6 +127,10 @@ addPrerenderPath(`/raw${route.path}.md`)
       </BlogArticleCopyright>
       </div>
 
+      <p v-if="page.updated" class="text-sm text-muted text-left">
+        最后更新：<time :datetime="page.updated">{{ page.updated }}</time>
+      </p>
+
       <USeparator v-if="github">
         <div
           class="flex items-center gap-2 text-sm text-muted"

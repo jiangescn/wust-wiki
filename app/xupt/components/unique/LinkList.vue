@@ -11,7 +11,11 @@ defineProps<{
 
 <template>
 <div class="link-list" :style="{ '--col-width': width }">
-	<Link v-for="item, index in links" :key="index" card v-bind="item" :desc-lines />
+	<template v-for="item, index in links" :key="index">
+		<slot name="item" :item="item" :item-key="index">
+			<Link card v-bind="item" :desc-lines />
+		</slot>
+	</template>
 </div>
 </template>
 

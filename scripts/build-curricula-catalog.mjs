@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto'
 
 const root = resolve('docs/curricula')
 const publicRoot = resolve('public/files/curricula')
+const supplement = JSON.parse(readFileSync('docs/curricula-supplement.json', 'utf8'))
+const reviewedSupplementPaths = new Set(supplement.documents.map(item => item.path))
 const check = process.argv.includes('--check')
 const records = new Map(), assets = new Map()
 const digest = value => createHash('sha256').update(value).digest('hex')
@@ -34,14 +36,21 @@ function official(url) {
 }
 function file(path) {
   const absolute = resolve(root, path), rel = relative(root, absolute)
-  if (rel.startsWith('..') || !['.pdf', '.doc'].includes(extname(path))) throw new Error(`Invalid document: ${path}`)
+  if (rel.startsWith('..') || !['.pdf', '.doc', '.docx', '.xls', '.xlsx'].includes(extname(path))) throw new Error(`Invalid document: ${path}`)
   const bytes = readFileSync(absolute), hash = digest(bytes), extension = extname(path)
   if (extension === '.pdf' && bytes.subarray(0, 5).toString() !== '%PDF-') throw new Error(`Not PDF: ${path}`)
   if (extension === '.doc' && bytes.subarray(0, 8).toString('hex') !== 'd0cf11e0a1b11ae1') throw new Error(`Not DOC: ${path}`)
+  if (extension === '.xls' && bytes.subarray(0, 8).toString('hex') !== 'd0cf11e0a1b11ae1') throw new Error(`Not XLS: ${path}`)
+  if (extension === '.docx' && (bytes.subarray(0, 4).toString('hex') !== '504b0304' || !bytes.includes(Buffer.from('[Content_Types].xml')) || !bytes.includes(Buffer.from('word/document.xml')))) throw new Error(`Not DOCX: ${path}`)
+  if (extension === '.xlsx' && (bytes.subarray(0, 4).toString('hex') !== '504b0304' || !bytes.includes(Buffer.from('[Content_Types].xml')) || !bytes.includes(Buffer.from('xl/workbook.xml')))) throw new Error(`Not XLSX: ${path}`)
   const name = hash.slice(0, 24) + extension, destination = resolve(publicRoot, name)
   if (check) {
     if (!existsSync(destination) || digest(readFileSync(destination)) !== hash) throw new Error(`Missing/changed public document: ${path}`)
-  } else { mkdirSync(publicRoot, { recursive: true }); writeFileSync(destination, bytes) }
+  } else {
+    mkdirSync(publicRoot, { recursive: true })
+    // Content-addressed originals do not need rewriting on every catalog build.
+    if (!existsSync(destination) || digest(readFileSync(destination)) !== hash) writeFileSync(destination, bytes)
+  }
   assets.set(name, { path, sha256: hash, bytes: bytes.length })
   return { url: `/files/curricula/${name}`, format: extension.slice(1).toUpperCase() }
 }
@@ -51,7 +60,10 @@ function entry(level, college, program, extra = {}) {
   return records.get(id)
 }
 function add(target, document) {
-  if (!target.documents.some(d => d.url === document.url)) target.documents.push({ ...document, sources: [...new Set(document.sources || [])].map(official) })
+  const sources = [...new Set(document.sources || [])].map(official)
+  const existing = target.documents.find(d => d.url === document.url)
+  if (existing) Object.assign(existing, document, { sources: [...new Set([...existing.sources, ...sources])] })
+  else target.documents.push({ ...document, sources })
 }
 function archiveSources(college, filename) {
   const lines = read(`本科/${college}/README.md`).split('\n').filter(line => line.includes(filename))
@@ -98,10 +110,10 @@ for (const [college, files] of Object.entries(supplemental)) for (const [filenam
   const sources = archiveSources(college, filename)
   if (!sources.length) throw new Error(`Missing provenance: ${filename}`)
   add(entry('本科', college, program), { ...file(`本科/${college}/${filename}`), title: filename.replace(/\.pdf$/, ''), version: filename.match(/20\d{2}级/)?.[0] || '年级未标', provenance: '官方原件', sources,
-    note: filename.includes('资源智能提取') ? '双学士项目；官网目录写 2024 级，PDF 课程表写 2025 级，中英文总学分也有差异，请向学院确认。' : '历史专业或项目材料，适用范围以原件为准；不视为当前年级普通班方案。' })
+    note: filename.includes('资源智能提取') ? '双学士项目；PDF 课程表标注 2025 级，中英文总学分有差异，请向学院确认。学院另有独立的 2024 级项目方案。' : '历史专业或项目材料，适用范围以原件为准；不视为当前年级普通班方案。' })
 }
 for (const filename of readdirSync(resolve(root, '本科/化学与化工学院')).filter(f => f.endsWith('.pdf'))) {
-  if (indexedFiles.has(`化学与化工学院/${filename}`)) continue
+  if (indexedFiles.has(`化学与化工学院/${filename}`) || reviewedSupplementPaths.has(`本科/化学与化工学院/${filename}`)) continue
   const program = filename.includes('化工与制药类') ? '化工与制药类（历史大类）' : filename.includes('应用化学') ? '应用化学' : filename.includes('生物工程') ? '生物工程' : '化学工程与工艺'
   const sources = archiveSources('化学与化工学院', filename)
   if (!sources.length) throw new Error(`Missing provenance: ${filename}`)
@@ -144,8 +156,69 @@ for (const [filename, source] of [
   note: '正文未标年级，原始发布页未定位；未证实与 2025 年验证码附件同版。',
 })
 
+// Reviewed additions remain explicit and reproducible; unrelated archive files stay private.
+const supplementaryPaths = new Set()
+for (const item of supplement.documents) {
+  if (!['本科', '研究生'].includes(item.level) || !item.college || !item.programs.length || !item.title || !item.version || !item.note || !item.sources.length) throw new Error(`Incomplete supplement: ${item.path}`)
+  if (!item.path.startsWith(`${item.level}/${item.college}/`) || supplementaryPaths.has(item.path)) throw new Error(`Invalid/duplicate supplement path: ${item.path}`)
+  supplementaryPaths.add(item.path)
+  const asset = file(item.path)
+  const bytes = readFileSync(resolve(root, item.path))
+  if (digest(bytes) !== item.sha256 || bytes.length !== item.bytes) throw new Error(`Changed reviewed supplement: ${item.path}`)
+  if (asset.format === 'PDF' && (!Number.isInteger(item.pages) || item.pages < 1)) throw new Error(`Missing reviewed PDF pages: ${item.path}`)
+  if (asset.format === 'DOCX' && (!Number.isInteger(item.tables) || item.tables < 1 || item.programPages)) throw new Error(`Missing reviewed DOCX tables or invalid PDF navigation: ${item.path}`)
+  if (['XLS', 'XLSX'].includes(asset.format) && (!Number.isInteger(item.sheets) || item.sheets < 1 || item.programPages)) throw new Error(`Missing reviewed spreadsheet sheets or invalid PDF navigation: ${item.path}`)
+  const sources = item.sources.map(official)
+  if (item.relatedColleges !== undefined && (!Array.isArray(item.relatedColleges) || item.relatedColleges.some(college => typeof college !== 'string' || !college || college === item.college))) throw new Error(`Invalid related colleges: ${item.path}`)
+  for (const college of [item.college, ...new Set(item.relatedColleges || [])]) for (const program of item.programs) {
+    const target = entry(item.level, college, program)
+    target.sources = [...new Set([...target.sources, ...sources])]
+    target.status = `已归档官方${asset.format}`
+    target.note = item.note
+    const page = item.programPages?.[program]?.at(-1)
+    if (page !== undefined && (!Number.isInteger(page) || page < 1 || page > item.pages)) throw new Error(`Invalid PDF page: ${program}`)
+    add(target, { ...asset, title: item.title, version: item.version, provenance: '官方原件', sources, note: item.note, ...(page ? { page } : {}) })
+  }
+}
+// Reviewed historical page snapshots retain their original source and limits.
+for (const item of supplement.missing || []) {
+  if (item.level !== '本科' || !item.college || !item.program || !item.note || !item.sources?.length) throw new Error('Incomplete missing curriculum entry')
+  const target = entry(item.level, item.college, item.program)
+  if (target.documents.length) throw new Error(`Missing entry already has documents: ${item.program}`)
+  target.status = '未找到公开完整方案'
+  target.note = item.note
+  target.sources = [...new Set([...target.sources, ...item.sources.map(official)])]
+}
+for (const item of supplement.webpages || []) {
+  if (item.level !== '本科' || !item.college || !item.program || !item.title || !item.version || !item.note) throw new Error('Incomplete historical page')
+  const original = official(item.original)
+  const archived = new URL(item.url)
+  if (archived.protocol !== 'https:' || archived.hostname !== 'web.archive.org' || !archived.pathname.startsWith('/web/')) throw new Error(`Invalid archive URL: ${item.url}`)
+  const target = entry(item.level, item.college, item.program)
+  target.sources = [...new Set([...target.sources, original])]
+  target.status = '历史网页快照（部分资料）'
+  target.note = item.note
+  add(target, { title: item.title, version: item.version, provenance: '学校历史网页快照／部分资料', url: archived.href, format: '网页', sources: [original], note: item.note })
+}
+// Replace an unverified collection placeholder once its source has been reviewed.
+for (const item of supplement.documents) {
+  const id = digest(`${item.level}/${item.college}/学院汇编（专业目录待核）`).slice(0, 16)
+  const placeholder = records.get(id)
+  if (placeholder && !placeholder.documents.length && placeholder.sources.some(source => item.sources.includes(source))) records.delete(id)
+}
+const collections = (supplement.collections || []).map(item => {
+  if (item.level !== '研究生' || !item.path.startsWith('研究生/校方合编原件/') || !item.sources.length || !item.schemes.length) throw new Error(`Invalid historical collection: ${item.path}`)
+  const bytes = readFileSync(resolve(root, item.path))
+  if (digest(bytes) !== item.sha256 || bytes.length !== item.bytes) throw new Error(`Changed historical collection: ${item.path}`)
+  const programs = new Set()
+  for (const scheme of item.schemes) {
+    if (!scheme.program || programs.has(scheme.program) || !Number.isInteger(scheme.pdfPage) || scheme.pdfPage < 1 || scheme.pdfPage > item.pages) throw new Error(`Invalid historical heading: ${scheme.program}`)
+    programs.add(scheme.program)
+  }
+  return { ...file(item.path), title: item.title, version: item.version, sources: item.sources.map(official), note: item.note, schemes: item.schemes }
+})
 for (const item of records.values()) item.documents.sort((a, b) => Number(b.version.match(/20\d{2}/)?.[0] || 0) - Number(a.version.match(/20\d{2}/)?.[0] || 0))
-const catalog = { checked: graduate.checked, records: [...records.values()] }
+const catalog = { checked: supplement.checked, records: [...records.values()], collections }
 const userDocuments = new Set(catalog.records.flatMap(r => r.documents.filter(d => d.provenance === '用户提供／版本待核').map(d => d.url)))
 if (userDocuments.size !== 13) throw new Error('Review user-provided file coverage')
 for (const record of catalog.records) for (const doc of record.documents) {

@@ -35,7 +35,7 @@ function getInspectStyle(src: string): CSSProperties {
 </script>
 
 <template>
-<Tooltip :delay="200" interactive ^role="link" hide-on-click="toggle">
+<Tooltip :delay="200" interactive ^role="link" hide-on-click="toggle" trigger="mouseenter focusin">
 	<UtilLink
 		class="feed-card gradient-card"
 		:to="error ? undefined : link"
@@ -78,7 +78,7 @@ function getInspectStyle(src: string): CSSProperties {
 			/>
 		</div>
 		<div class="desc-content">
-			<div class="date">
+			<div v-if="date" class="date">
 				{{ Temporal.PlainDate.from(date).toLocaleString() }}
 			</div>
 

@@ -2,9 +2,9 @@
 
 ## APP 列表模板补充（2026-09-13）
 
-同一上游提交的 `docs/.vitepress/components/unique/LinkList.vue` 已迁入运行副本和源码快照，清单增加该组件（共14个）。仅替换类型导入路径并显式导入现有原版 Link，template/style 保持原样。以下 Coder 13组件的历史范围不包含此新增模板。
+同一上游提交的 `docs/.vitepress/components/unique/LinkList.vue` 已迁入运行副本和源码快照，清单增加该组件（共14个）。替换类型导入路径并显式导入现有原版 Link；运行副本增加 `item` 插槽，默认仍使用原版 Link，style 保持原样。以下 Coder 13组件的历史范围不包含此新增模板。
 
-`app/components/content/AppDirectory.vue` 为薄包装，`app/data/campus-apps.ts` 保存当前 WUST 页已有的9个条目；`content/1.campus/6.apps.md` 按组调用。可填写 text、desc、icon、link，未核实的图标和链接暂不填写，原表格保存在折叠区。没有导入西邮应用名单，也没有新增官方验证声明。卡片组件依照原版无链接时渲染为文本，填写已核实 link 后才可跳转。
+`app/components/content/AppDirectory.vue` 装配 `app/data/campus-apps.ts` 中的应用条目，`content/1.campus/6.apps.md` 按组调用。普通卡片直接复用原版 Link；武科大 Wiki 安卓客户端卡片复用首页的 `WikiAndroidDownload.vue`，通过触发器插槽保留列表外观，悬停或点按显示二维码和下载按钮。下载地址沿用 [Issue #3](https://github.com/jiangescn/wust-wiki/issues/3) 提供的 `https://download.wust.club/wiki`。
 
 来源：[xupt-wiki/xupt-wiki](https://github.com/xupt-wiki/xupt-wiki)，提交 `f1ba156d8f91374422921df51a9bc26703c298ab`。
 对应原页面：[/coder/](https://wiki.cooo.site/coder/)、[/coder/blog](https://wiki.cooo.site/coder/blog)。
@@ -21,7 +21,11 @@
 
 `app/components/content/CoderDirectory.vue` 负责选择页面装配。`/coder/` 从 2026-09-15 起由 `app/components/content/WustLabList.vue` 读取武科大数据，卡片继续直接复用原版 LabItem、BlurCard、Link 和 QQ 群头像工具；`/coder/blog` 同日起由 `WustBlogList.vue` 读取武科大数据，继续直接复用原版 BlogCard。`app/pages/coder/index.vue` 和 `blog.vue` 使用原页面宽布局，保留 Wiki 顶部导航、底部和原路由。
 
+APP 列表在 `AppDirectory.vue` 内覆盖正文图标的上移变换和博客通用卡片的 `contain: paint`，使右侧图片保持直角并贴齐卡片边缘；Wiki 图标使用同色背景补齐原 SVG 的透明圆角。
+
 ## 必要适配
+
+2026-09-26 校友博客展示按用户要求改用 blog-v3 的 FeedCard，鼠标悬停显示站点标题、域名与简介。WustBlogList 只装配数据和列表，XUPT BlogCard 保留供上游参考列表使用；以下 BlogCard 行为说明为迁移历史，不再描述当前武科大博客页。新增 ListFX的Blog 使用用户指定头像，其他博客简介来源见 `docs/coder-blog-sources.md`。
 
 本地图片适配：原版 Link 只识别 http 图标图片，运行副本现同时识别以 `/` 开头的站内图片路径（例如 `/images/app/today.jpg`）。Iconify 名称仍走 Icon 组件；原有样式和动画不变。`public/` 不写入资源 URL。原版卡片将图片作为右侧低透明度背景展示，这是其原有样式。
 

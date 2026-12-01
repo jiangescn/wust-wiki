@@ -79,19 +79,35 @@ const base = process.env.WIKI_QA_URL || 'http://127.0.0.1:4178';
     fs.mkdirSync('.cache', { recursive: true });
     await page.screenshot({ path: '.cache/xupt-labs-desktop.png', animations: 'disabled' });
     await visit('/coder/blog?shuffle=false');
-    assert.equal(await page.locator('.blogs > .card').count(), 6);
+    assert.equal(await page.locator('.blogs .feed-card').count(), 7);
     const blogContribute = page.locator('.coder-contribute a[href="https://github.com/jiangescn/wust-wiki/issues"]');
     assert.equal(await blogContribute.count(), 1);
     assert.match(await blogContribute.textContent(), /补充博客信息/);
     const blogs = JSON.parse(fs.readFileSync('app/data/coder/blog.json', 'utf8'));
-    assert.equal(await page.locator('.blogs > .card').first().getAttribute('id'), `blog-${encodeURIComponent(blogs[0].link)}`);
-    const firstBlogId = `blog-${encodeURIComponent(blogs[0].link)}`;
-    const firstBlog = page.locator(`[id=${JSON.stringify(firstBlogId)}]`);
-    assert.equal(await firstBlog.locator('.avatar-container').getAttribute('href'), blogs[0].link);
-    assert.equal(await firstBlog.locator('.avatar').getAttribute('src'), blogs[0].avatar);
-    await firstBlog.hover();
-    await page.waitForFunction(id => Number(getComputedStyle(document.getElementById(id).querySelector('.avatar')).opacity) <= 0.21, firstBlogId);
-    await shuffle('.blogs > .card');
+    for (const blog of blogs) {
+      const card = page.locator('.blogs .feed-card').filter({ has: page.locator('.author', { hasText: blog.author }) });
+      assert.equal(await card.getAttribute('href'), blog.link);
+      assert.equal(await card.locator('.avatar img').getAttribute('src'), blog.avatar);
+      await card.hover();
+      const tooltip = page.locator('[data-tippy-root] .tippy-box[data-state="visible"]');
+      await tooltip.waitFor();
+      assert.ok((await tooltip.textContent()).includes(blog.desc));
+      assert.ok((await tooltip.textContent()).includes(blog.title));
+      if (blog.comment) {
+        assert.ok((await tooltip.locator('.desc-content p').nth(1).textContent()).includes(blog.comment));
+        assert.equal(await tooltip.locator('.desc-content p').nth(1).locator('.iconify').count(), 1);
+      }
+      for (const arch of blog.archs || []) {
+        const marker = tooltip.locator(`.arch[title="${arch}"]`);
+        assert.equal(await marker.count(), 1);
+        assert.ok(await marker.evaluate(el => getComputedStyle(el).maskImage !== 'none' || el.tagName.toLowerCase() === 'svg'));
+      }
+      assert.equal(await tooltip.locator('.date').count(), 0);
+      await page.mouse.move(1, 900);
+      await tooltip.waitFor({ state: 'hidden' });
+    }
+    await page.locator('.shuffle-btn').click();
+    assert.equal(await page.locator('.blogs .feed-card').count(), blogs.length);
     await page.screenshot({ path: '.cache/xupt-blogs-desktop.png', animations: 'disabled' });
     for (const route of ['/coder/', '/coder/blog']) {
       await page.setViewportSize({ width: 390, height: 844 });
@@ -109,9 +125,10 @@ const base = process.env.WIKI_QA_URL || 'http://127.0.0.1:4178';
     await mobile.waitForFunction(() => getComputedStyle(document.querySelector('#lab-ACM .face')).transform.startsWith('matrix3d(-1'));
     await touch.close();
     await visit('/');
-    assert.equal(await page.locator('.wiki-entry').count(), 15);
+    assert.equal(await page.locator('a.wiki-entry').count(), 14);
+    assert.equal(await page.getByRole('button', { name: /安卓 App.*扫码或下载 APK/ }).count(), 1);
     await page.locator('.wiki-entry[href="/coder/blog"]').click();
-    await page.locator('.blogs > .card').first().waitFor();
+    await page.locator('.blogs .feed-card').first().waitFor();
     await visit('/campus');
     assert.ok(await page.locator('main h1').count());
     await page.setViewportSize({ width: 1440, height: 1000 });

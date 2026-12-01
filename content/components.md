@@ -3,6 +3,7 @@ title: 正文组件
 description: Markdown 与 MDC 组件用法
 status: published
 indexable: false
+updated: '2026-12-01'
 navigation: false
 ---
 

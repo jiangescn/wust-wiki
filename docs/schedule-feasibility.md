@@ -35,7 +35,7 @@
 
 用户指定参考目录是 APK 反编译恢复项目，根目录为：
 
-`C:/Users/LEGION/OneDrive - Default Directory/文档/ChatGPT/武科大助手/recovery`
+参考 APK 的本地反编译目录
 
 以下源码位置均相对该目录；它们是参考客户端证据，不是对第三方服务当前可用性的验证：
 

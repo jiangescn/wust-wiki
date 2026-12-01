@@ -1,0 +1,4061 @@
+{
+  "baseline": "2026-12-01",
+  "snapshot": "before-maintenance-documentation-edit",
+  "scope": "Project Markdown and release notes, including local curriculum indexes and two nested repositories; excludes dependencies, generated output, caches, temporary files and binary source attachments.",
+  "counts": {
+    "main": 192,
+    "isolatedCopy": 82
+  },
+  "documents": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 17461,
+      "lines": 162,
+      "sha256": "664c81e496faef7d0048fa8722bd3a779b7309b7e33785200e65243cd6e8a6dd",
+      "title": "后续 Agent 工作指引\r",
+      "headings": [
+        "后续 Agent 工作指引\r",
+        "安卓统一认证现状补充（2026-11-25，0.6.3）\r",
+        "安卓 Dart 现状补充（2026-11-25）\r",
+        "安卓 0.5.0 补充（2026-11-24）\r",
+        "1. 用户意图与实现原则\r",
+        "2. 先读哪些文件\r",
+        "3. 当前实现与仍未完成的目标\r",
+        "4. 文件定位\r",
+        "5. 博客组件的接入约定\r",
+        "6. 开发与验证\r",
+        "7. 交接与后续工作\r"
+      ]
+    },
+    {
+      "path": "artifacts/bing-search-discovery/AGENTS.md",
+      "bytes": 14221,
+      "lines": 142,
+      "sha256": "4f456328310f834d5de6285fff647f63840000b2e5b291b1f8aaad0aac6bf1bc",
+      "title": "后续 Agent 工作指引\r",
+      "headings": [
+        "后续 Agent 工作指引\r",
+        "1. 用户意图与实现原则\r",
+        "2. 先读哪些文件\r",
+        "3. 当前实现与仍未完成的目标\r",
+        "4. 文件定位\r",
+        "5. 博客组件的接入约定\r",
+        "6. 开发与验证\r",
+        "7. 交接与后续工作\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/0.overview.md",
+      "bytes": 1697,
+      "lines": 23,
+      "sha256": "191abb66b756b545febf3c1d2e21a2bfc51777826b6088ef027656abfe221149",
+      "title": "写在开头",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/1.campus/1.index.md",
+      "bytes": 4698,
+      "lines": 64,
+      "sha256": "0cb27a3a69cac23d925104f4992e5d257777092e8ed98782fa2ac990861189e2",
+      "title": "学校简介",
+      "headings": [
+        "学校简介\r",
+        "校史简览\r",
+        "校区\r",
+        "官方入口\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/1.campus/2.major.md",
+      "bytes": 17244,
+      "lines": 446,
+      "sha256": "27003768afeced71fcdff343f643080a66767ea7413cbb9058a738c25b198166",
+      "title": "本科专业列表",
+      "headings": [
+        "说明\r",
+        "材料科学与工程学院\r",
+        "城市建设学院\r",
+        "电子信息学院\r",
+        "法学与经济学院\r",
+        "公共卫生学院\r",
+        "管理学院\r",
+        "化学与化工学院\r",
+        "机械工程学院\r",
+        "计算机科学与技术学院\r",
+        "马克思主义学院\r",
+        "汽车与交通工程学院\r",
+        "人工智能与自动化学院\r",
+        "生命科学与健康学院\r",
+        "数学与系统科学学院\r",
+        "体育学院\r",
+        "外国语学院\r",
+        "物理与力学学院\r",
+        "冶金与能源学院\r",
+        "医学部\r",
+        "艺术与设计学院\r",
+        "资源与环境工程学院\r",
+        "马德里康普顿斯学院\r",
+        "关于“大类招生”\r",
+        "2026 年新增专业\r",
+        "黄家湖校区楼宇与学院示意图\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/1.campus/3.accommodation.md",
+      "bytes": 3311,
+      "lines": 117,
+      "sha256": "7e63130821adc18c090d888520e749abe400bbed635e6bb002f77f7dfa8d4f8e",
+      "title": "住宿生活",
+      "headings": [
+        "寝室区域概览\r",
+        "沁湖一舍寝室查询\r",
+        "生活服务速查\r",
+        "饮用水服务\r",
+        "淋浴服务\r",
+        "房间用电\r",
+        "公共卫生\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/1.campus/4.enrollment.md",
+      "bytes": 17002,
+      "lines": 357,
+      "sha256": "72c189f42144884581f0c46b86c3481bc5a0101df1c66e8030db828a156e9774",
+      "title": "入学办理",
+      "headings": [
+        "1.入学准备\r",
+        "办理户口迁移手续\r",
+        "办理党、团员组织关系转接手续\r",
+        "办理档案移交手续\r",
+        "办理档案移交手续\r",
+        "2.入学办理\r",
+        "空调\r",
+        "各种卡（电话卡，一卡通，水卡， 银行卡）\r",
+        "3. 入学须知\r",
+        "一、迎新时间\r",
+        "二、迎新地点\r",
+        "三、新生入校流程及有关说明\r",
+        "三、寝室方面\r",
+        "4. 新生军训须知\r",
+        "5. 入党咨询\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/1.campus/5.anti-fraud.md",
+      "bytes": 1702,
+      "lines": 26,
+      "sha256": "911c52037c20d384fe7da7db49f2b66c9c0478662ff5333fffb7adc98d911072",
+      "title": "防骗指南",
+      "headings": [
+        "高频风险话术\r",
+        "核验顺序\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/1.campus/6.apps.md",
+      "bytes": 349,
+      "lines": 27,
+      "sha256": "d4d369eb7dd1473e3b7760b1726f049c27a174c32140215e1c1735b2f806a8a1",
+      "title": "手机必备 APP",
+      "headings": [
+        "校园事务\r",
+        "学习工具\r",
+        "组织与志愿\r",
+        "生活\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/1.campus/7.anecdote.md",
+      "bytes": 119,
+      "lines": 9,
+      "sha256": "1da3b4f6393cef79631e802ecb37f8df9b789e1e33d088c1bd733b78e5c35840",
+      "title": "趣闻",
+      "headings": [],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/1.campus/8.feedback.md",
+      "bytes": 110,
+      "lines": 9,
+      "sha256": "278a81a5a5b7f80aae3e520737a510f0b2be4f1e5958f69bd51bcf7ee9f58caf",
+      "title": "反馈与舆论",
+      "headings": [],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/1.campus/9.map.md",
+      "bytes": 410,
+      "lines": 16,
+      "sha256": "a4645d3eede028c7a512516596e54aa9f5d9ee3d5922eca174e1da99743df572",
+      "title": "三维校园",
+      "headings": [],
+      "copyState": "only-in-copy"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/2.study/1.index.md",
+      "bytes": 118,
+      "lines": 10,
+      "sha256": "eb0b1fcc763601aaeb57e95a1d82e372921654046535adef952de143cb23740c",
+      "title": "学习简介",
+      "headings": [],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/2.study/2.curriculum.md",
+      "bytes": 1226,
+      "lines": 42,
+      "sha256": "e79dbe9beb61b22ec7712ff7c26a0207d514efd72bf4ee6fb59a87db50a4368d",
+      "title": "课程安排",
+      "headings": [
+        "课表查询\r",
+        "行政班和教学班\r",
+        "教室编号\r",
+        "早晚自习\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/2.study/3.grades.md",
+      "bytes": 559,
+      "lines": 25,
+      "sha256": "b909b7a5bba8448549b3dce567229a705a2645fbc7746a287a491ba508581ebf",
+      "title": "成绩与绩点",
+      "headings": [
+        "学分与绩点\r",
+        "综合测评\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/2.study/5.status.md",
+      "bytes": 353,
+      "lines": 20,
+      "sha256": "0e2c8a21313cbb88f7cd5548b729bb33d676648579d6ffe7497f2fd0f0bcf95c",
+      "title": "培养方案",
+      "headings": [],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/2.study/6.labs.md",
+      "bytes": 165,
+      "lines": 10,
+      "sha256": "ed48302386b8ec2f37f5591037c296189453b313948fac68d97974947fdeb622",
+      "title": "兴趣小组",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/2.study/7.contest.md",
+      "bytes": 3011,
+      "lines": 53,
+      "sha256": "5c93c2bfe3a39d4a5bae29771eaeeb137d60427f57d58e6b72d7d2fb5d095147",
+      "title": "竞赛",
+      "headings": [
+        "竞赛目录\r",
+        "A、B、C 类\r",
+        "如何报名与寻找校内组织单位\r",
+        "获奖、学分与成果认定\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/2.study/8.clubs.md",
+      "bytes": 286,
+      "lines": 12,
+      "sha256": "d9aa678db13619ecd907877c04624161beff9cd152b83536be5c7233b6ef30c4",
+      "title": "社团与爱好",
+      "headings": [],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/3.life/1.index.md",
+      "bytes": 113,
+      "lines": 9,
+      "sha256": "c27205044539be5279d642a4ac643670bf22b6b56c7d37e38cc581206ad98f27",
+      "title": "生活简介",
+      "headings": [],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/3.life/3.groups.md",
+      "bytes": 265,
+      "lines": 13,
+      "sha256": "f0fa53ebcf5b658083c4e26693c10a1f871a03fb88e4334ef3507b9d77ad16fc",
+      "title": "兴趣群列表",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/3.life/4.delivery.md",
+      "bytes": 1819,
+      "lines": 40,
+      "sha256": "703e0e5af4c9a7ddca12cb8b9398c4145597802203e3595e8dc3860b08a21510",
+      "title": "快递与外卖",
+      "headings": [
+        "黄家湖校区\r",
+        "开学寄大件\r",
+        "外卖\r",
+        "来源说明\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/3.life/5.food.md",
+      "bytes": 200,
+      "lines": 12,
+      "sha256": "8b17e0fb2acac0791617f96d75aebf4fb01f2e4fe627c2918f10993e65d371b0",
+      "title": "美食推荐",
+      "headings": [
+        "食堂菜单与评价\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/3.life/6.nearby.md",
+      "bytes": 135,
+      "lines": 10,
+      "sha256": "4f75a4124e573879c6e8898f3480e167496c1aa3fcc3b748b84599274ff79b19",
+      "title": "周边去处",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/4.coder/1.index.md",
+      "bytes": 168,
+      "lines": 10,
+      "sha256": "7dbf65b7c03314ede9978ee6538cf00e821eb4ef74c9d415071b8970a8f008b4",
+      "title": "武科大俱乐部",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/4.coder/2.blog.md",
+      "bytes": 128,
+      "lines": 9,
+      "sha256": "904af462fdbae67d6f0bc049c4c72fc68f16aab656563fa3d747dad739b5fc1f",
+      "title": "个人博客",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/about.md",
+      "bytes": 361,
+      "lines": 14,
+      "sha256": "5354faa8321387c81730defd075f192e540f258c87e098a5e155a00af739cb0c",
+      "title": "关于我们",
+      "headings": [
+        "致谢\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/blog-components.md",
+      "bytes": 33498,
+      "lines": 1192,
+      "sha256": "64ec2955c3c20b4536c0cad5aa2f2db533b8a2bd06e5b9056a5efc309aa59f0e",
+      "title": "原博客完整组件示例",
+      "headings": [
+        "在 Markdown 中使用组件\r",
+        "通过 CSS 类名控制样式\r",
+        "Markdown 语法组件\r",
+        "链接 `ProseA`\r",
+        "代码 `ProseCode`\r",
+        "代码块 `ProsePre`\r",
+        "表格 `ProseTable`\r",
+        "脚注\r",
+        "数学公式\r",
+        "许可协议和侧栏插槽\r",
+        "乐谱渲染播放\r",
+        "图表渲染\r",
+        "自定义组件\r",
+        "Alert\r",
+        "Badge\r",
+        "BlogHeader\r",
+        ":blur[Blur]\r",
+        "CardList\r",
+        "Chat\r",
+        "Copy\r",
+        "EmojiClock\r",
+        "FeedCard 和 FeedGroup\r",
+        "Folding\r",
+        "Key\r",
+        "LinkBanner\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "LinkCard\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "Pic\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "zoom: false # 是否开启灯箱缩放，默认开启\r",
+        "Poetry\r",
+        "Quote\r",
+        "Tab\r",
+        "一个简单的 Tab\r",
+        "Tab\r",
+        "Timeline\r",
+        "Tip\r",
+        "VideoEmbed\r",
+        "组件使用方法\r",
+        "组件的不完美性\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/changelog.md",
+      "bytes": 4186,
+      "lines": 55,
+      "sha256": "2ce6da4949de0ae3482568bb5146431eae42c1c6ae77a4073f4cbda5b6809e22",
+      "title": "更新日志",
+      "headings": [
+        "2026-11-17\r",
+        "2026-11-16\r",
+        "2026-10-04\r",
+        "2026-09-24\r",
+        "2026-09-22\r",
+        "2026-09-12\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/components.md",
+      "bytes": 1212,
+      "lines": 55,
+      "sha256": "a376d1c72223a411115ba24a4f8f7e5bf17edaef07c7a0478b4d5a3d8518ae70",
+      "title": "正文组件",
+      "headings": [
+        "链接卡片\r",
+        "提示框\r",
+        "折叠块\r",
+        "表格\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/contributing.md",
+      "bytes": 7505,
+      "lines": 100,
+      "sha256": "eb0799bba60326ed31d604e3afecf6be2244ef11f0bc4edddf24498fc1f491c9",
+      "title": "贡献指南",
+      "headings": [
+        "提供资料或反馈问题\r",
+        "直接修改页面\r",
+        "内容怎么写\r",
+        "找到要修改的文件\r",
+        "新增文章与排版\r",
+        "本地预览与提交\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/index.md",
+      "bytes": 126,
+      "lines": 7,
+      "sha256": "58bd11159a803563708253f2c9918c6eab6fec2c7ed3e5f95ac1b3cab8c59f12",
+      "title": "WUST Wiki",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/links.md",
+      "bytes": 107,
+      "lines": 9,
+      "sha256": "9f4a12f197f79a7c65128e07618f061e72640e3ba029cdd84c536984992d636b",
+      "title": "友情链接",
+      "headings": [],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/content/navigation.md",
+      "bytes": 173,
+      "lines": 8,
+      "sha256": "f7ed2e30e02511cec67a53c78c9e393ea4d35b0e86de50c72b73bd9fde4e2194",
+      "title": "武科大导航",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/academic-query.md",
+      "bytes": 7160,
+      "lines": 62,
+      "sha256": "2e6838cb7f34a59f66d02a184ae1e4e40fed4b41d80c62efea2ce94fcc995307",
+      "title": "成绩与课表共用扫码登录\r",
+      "headings": [
+        "成绩与课表共用扫码登录\r",
+        "页面与数据\r",
+        "会话边界\r",
+        "接口\r",
+        "本地运行与验证\r",
+        "2026-09-24 发布检查\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/campus-model.md",
+      "bytes": 13848,
+      "lines": 109,
+      "sha256": "a856a58086ce08dca64d3260447552dd29e65538e797aa92d4227d02e7fc29d4",
+      "title": "三维校园模型维护\r",
+      "headings": [
+        "三维校园模型维护\r",
+        "文件\r",
+        "版权声明\r",
+        "来源与更新\r",
+        "发布与验证\r",
+        "本次验证（2026-11-07）\r",
+        "R2 整校接入（2026-11-16）\r",
+        "r091 材质修复\r",
+        "逐块显示与深度缓冲修复（2026-11-16）\r",
+        "R2 发布记录（2026-11-16）\r",
+        "当前发布版本（2026-11-16）\r",
+        "六并发加载（2026-11-17）\r"
+      ],
+      "copyState": "only-in-copy"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/competition-catalog-sources.md",
+      "bytes": 4219,
+      "lines": 37,
+      "sha256": "02655e17b370cc6691ba5ef96022e7404bea33df141cc394732287d705904320",
+      "title": "竞赛目录来源与维护\r",
+      "headings": [
+        "竞赛目录来源与维护\r",
+        "来源边界\r",
+        "数据入口\r",
+        "不可自动修正的原文差异\r",
+        "校验\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/curricula-directory.md",
+      "bytes": 6152,
+      "lines": 44,
+      "sha256": "31adc6b77800f5bf0a47cf26df3922454f9a101391025f46c6667f27acf675f4",
+      "title": "培养方案页面\r",
+      "headings": [
+        "培养方案页面\r",
+        "交互与样式\r",
+        "数据来源与边界\r",
+        "更新\r",
+        "验证记录\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/food-integration.md",
+      "bytes": 6778,
+      "lines": 54,
+      "sha256": "9762e945f114a978dc3baf64ecaf9f08727aaa35e35d32520eaac49782f24307",
+      "title": "美食页面接入\r",
+      "headings": [
+        "美食页面接入\r",
+        "展示布局\r",
+        "复用与适配\r",
+        "接口和数据语义\r",
+        "本地运行\r",
+        "部署边界\r",
+        "本轮验证（2026-09-22）\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/major-editing-guide.md",
+      "bytes": 7127,
+      "lines": 99,
+      "sha256": "f5b86ab0dfb1d978e60ba340a722cc376eb9f2b5a7a174655ee5ff3bc2d3e8d7",
+      "title": "本科专业列表填写指南\r",
+      "headings": [
+        "本科专业列表填写指南\r",
+        "目标与当前范围\r",
+        "修改入口\r",
+        "新增一个学院的步骤\r",
+        "查证地点与官网\r",
+        "验证与交接\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/major-mvp-sources.md",
+      "bytes": 9384,
+      "lines": 61,
+      "sha256": "5f9c9413bffea47d11ba78a4391d607a2dcf45c3be545bb8bfc4c95f843bf359",
+      "title": "本科专业卡片来源与核对记录\r",
+      "headings": [
+        "本科专业卡片来源与核对记录\r",
+        "本轮补全\r",
+        "学院、官网与地点字段\r",
+        "专业范围与已知差异\r",
+        "源码入口与维护\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/major-research-agent.md",
+      "bytes": 18914,
+      "lines": 91,
+      "sha256": "53f0e09db882437a3f9916234f51335180c26a1a9177d5aa399a374ba1907a73",
+      "title": "武汉科技大学本科专业列表补全：官方资料检索\r",
+      "headings": [
+        "武汉科技大学本科专业列表补全：官方资料检索\r",
+        "先给结论\r",
+        "统一来源\r",
+        "尚未做卡片的学院与专业\r",
+        "不能静默合并的官方差异\r",
+        "当前卡片基线（不重复改源码）\r",
+        "已确认与待核实边界\r",
+        "已确认\r",
+        "待核实或不要直接写入卡片的内容\r",
+        "建议的后续录入顺序\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/navigation-discovery-sources.md",
+      "bytes": 19748,
+      "lines": 143,
+      "sha256": "b812b6ef80ead499bd7c5b97dee58a0147772a4ed0bcfef1a4affd7b4a1b5ced",
+      "title": "发现更多：扩充来源\r",
+      "headings": [
+        "发现更多：扩充来源\r",
+        "本地验证\r",
+        "电脑入门课程补充（78 个入口）\r",
+        "历史验证（77 个入口）\r",
+        "首次扩充验证（68 个入口）\r",
+        "导航扩展：考试与升学及已移除条目\r",
+        "编程与开发（2026-09-24）\r",
+        "AI 助手\r",
+        "导航补充：在线工具、设计与写作\r",
+        "验证边界\r",
+        "软件下载（用户指定）\r",
+        "国外 AI 助手补充\r",
+        "在线学习补充：你缺失的那门计算机课\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/navigation-sources.md",
+      "bytes": 9526,
+      "lines": 67,
+      "sha256": "7fa72eec48571806569027f55b7ad16228c3de962f1648b1c8e5be86b141ca84",
+      "title": "武科大导航链接来源\r",
+      "headings": [
+        "武科大导航链接来源\r",
+        "教务学习\r",
+        "校园服务\r",
+        "升学就业\r",
+        "未收录与维护边界\r",
+        "Wiki 与通用平台\r",
+        "初版本地验证（2026-09-24）\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/nearby-map.md",
+      "bytes": 11181,
+      "lines": 71,
+      "sha256": "d6538686ba29b294878ed7f474edf3ca85788363ccd8b35acdcd7aad9926fc6a",
+      "title": "周边去处地图\r",
+      "headings": [
+        "周边去处地图\r",
+        "实现与成本\r",
+        "坐标来源\r",
+        "验证\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/schedule-deployment.md",
+      "bytes": 5620,
+      "lines": 67,
+      "sha256": "ef5e7ccef4a6f7fd52ecf1e6643420f7b2f1b5166c3d48b99d5f1bd1043febbc",
+      "title": "学校课表后端\r",
+      "headings": [
+        "学校课表后端\r",
+        "Wiki 调用\r",
+        "旧接口兼容\r",
+        "部署与维护\r",
+        "验证边界\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/schedule-feasibility.md",
+      "bytes": 10491,
+      "lines": 89,
+      "sha256": "c0d65e8e8cd4549cdc727ee17acb894094c9ea2b52a62fed7aa9ba46cb0ce8e7",
+      "title": "课表查询接入可行性\r",
+      "headings": [
+        "课表查询接入可行性\r",
+        "结论\r",
+        "学习通：实测证据\r",
+        "学校与武科大助手：认证边界\r",
+        "建议的实现范围\r",
+        "补充：学习通扫码登录\r",
+        "补充：学校微信扫码登录\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/schedule-login-templates.md",
+      "bytes": 10771,
+      "lines": 78,
+      "sha256": "3baad0bb2c41833f2f3090fecbdf673d0d8680ced4191ab05616f0119ba6551d",
+      "title": "课表扫码登录实现模板\r",
+      "headings": [
+        "课表扫码登录实现模板\r",
+        "一条命令启动\r",
+        "三个方案的实际边界\r",
+        "源码入口与复用分类\r",
+        "会话与终止约定\r",
+        "契约来源\r",
+        "本次验证记录\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/schedule-production.md",
+      "bytes": 7639,
+      "lines": 52,
+      "sha256": "46513119892010b075ed0e4c5ee104f8b9af52dd7e3721929262ef88e294209d",
+      "title": "学校课表正式版\r",
+      "headings": [
+        "学校课表正式版\r",
+        "实现边界\r",
+        "七天缓存\r",
+        "验证\r",
+        "加载性能（2026-09-24）\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/schedule-rendering-research.md",
+      "bytes": 7945,
+      "lines": 68,
+      "sha256": "680378a33dc1a2fcd248838948e213431460adc6207d105ae328b50e8d34e18c",
+      "title": "课表渲染与七天缓存方案\r",
+      "headings": [
+        "课表渲染与七天缓存方案\r",
+        "交互样例\r",
+        "现有边界\r",
+        "候选比较\r",
+        "推荐展示\r",
+        "七天保留\r",
+        "实现前后应验证\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/docs/visual-refinement.md",
+      "bytes": 5559,
+      "lines": 50,
+      "sha256": "c6d13b3af98bcca96be44e6ef8b87abb81cf6f9e606c8e6eede19c991cf277da",
+      "title": "视觉与交互调整（2026-09-24）\r",
+      "headings": [
+        "视觉与交互调整（2026-09-24）\r",
+        "实际改动\r",
+        "验证\r",
+        "单独回退本轮改动\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/foundation-integration.md",
+      "bytes": 5053,
+      "lines": 49,
+      "sha256": "2867990dee713196412ae8b9805bd40b554edb93edac86cea479c9697f95d640",
+      "title": "0.6.3 统一认证与业务会话集成\r",
+      "headings": [
+        "0.6.3 统一认证与业务会话集成\r",
+        "源码与完整接口\r",
+        "实测与未验证边界\r",
+        "构建和交付\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/licenses/WUSTFoundation-NOTICE.md",
+      "bytes": 1474,
+      "lines": 16,
+      "sha256": "c9b8ae279d34e8da6339e03044416bfe9cc6d4ce7772fdadc4bdab64e33e7f79",
+      "title": "第三方来源\r",
+      "headings": [
+        "第三方来源\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/migration/academic-port.md",
+      "bytes": 16454,
+      "lines": 283,
+      "sha256": "04bc0c744000b6875ef625004896d31ac4b52b2869120793cbc3cacd26df8d5a",
+      "title": "Dart 教务模块接口与移植记录\r",
+      "headings": [
+        "Dart 教务模块接口与移植记录\r",
+        "入口\r",
+        "通用返回模型与 UI 调用\r",
+        "resource 接口\r",
+        "schedule\r",
+        "grades\r",
+        "student\r",
+        "exams\r",
+        "credits\r",
+        "calendar\r",
+        "training-plan\r",
+        "raw-schedule\r",
+        "授权与错误\r",
+        "来源与适配分类\r",
+        "实测及复跑\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/migration/api.md",
+      "bytes": 16322,
+      "lines": 159,
+      "sha256": "b2f9f370ff680bb95e0e87ba604bb454ed2512a5bb2bec3398f3c7874f255245",
+      "title": "移动端接口总册（0.6.3）\r",
+      "headings": [
+        "移动端接口总册（0.6.3）\r",
+        "应用入口\r",
+        "resource 索引\r",
+        "通用结果与界面动作\r",
+        "登录、重试和并发\r",
+        "HTTP、Cookie 与编码\r",
+        "Android 能力接口\r",
+        "存储与迁移\r",
+        "0.6.3 统一认证与各业务会话\r",
+        "统一过程状态\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/migration/campus-port.md",
+      "bytes": 33766,
+      "lines": 339,
+      "sha256": "1640a3f56b73765ed2d484573a3f9a64278e4d1a841816b2e770b86316f88366",
+      "title": "0.6.3 授权合同更新\r",
+      "headings": [
+        "0.6.3 授权合同更新\r",
+        "校园服务 Dart 移植与接口合同\r",
+        "来源与实现分类\r",
+        "依赖合同与生命周期\r",
+        "通用结果及调用动作\r",
+        "资源与选项总表\r",
+        "通知接口详情\r",
+        "`notices`\r",
+        "`notice-detail`\r",
+        "`notice-file`\r",
+        "图书馆接口详情\r",
+        "校车与第二课堂\r",
+        "`shuttle`\r",
+        "`second-class`\r",
+        "胖乖接口详情\r",
+        "`laundry`\r",
+        "`laundry-shops`\r",
+        "`laundry-devices`\r",
+        "`laundry-sms`\r",
+        "`laundry-login`\r",
+        "`laundry-orders`\r",
+        "`laundry-order`\r",
+        "错误对象\r",
+        "合成调用示例\r",
+        "验证与复跑\r",
+        "Figure-it-out 工作流与决策记录\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/migration/dart-0.6.0-integration.md",
+      "bytes": 6283,
+      "lines": 69,
+      "sha256": "486567a13663d63008345f46c5dac214fe38cf6e3fd89dda941ca72113361d71",
+      "title": "0.6.0 Dart 业务集成与验证\r",
+      "headings": [
+        "0.6.0 Dart 业务集成与验证\r",
+        "登录和使用\r",
+        "入口与实现\r",
+        "接口与源码\r",
+        "已验证\r",
+        "未验证边界\r",
+        "构建\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/migration/dart-0.6.1-integration.md",
+      "bytes": 8758,
+      "lines": 85,
+      "sha256": "5612730a15b84b8af7c99cb2a61635e11783a6a8b223a1ebdcdc6f96340da219",
+      "title": "0.6.1 Dart 业务集成与验证\r",
+      "headings": [
+        "0.6.1 Dart 业务集成与验证\r",
+        "0.6.0现场回归与0.6.1修复\r",
+        "登录和使用\r",
+        "入口与实现\r",
+        "接口与源码\r",
+        "验证记录（下列业务范围为0.6.0历史，新增0.6.1证据另列）\r",
+        "未验证边界\r",
+        "构建\r",
+        "0.6.1最终交付检查\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/migration/dart-plan.md",
+      "bytes": 4043,
+      "lines": 34,
+      "sha256": "fae53d4a415baabc2d435e56c735b59d74d96a750218d0f97f3e72114fd095a9",
+      "title": "Dart 业务迁移工作流\r",
+      "headings": [
+        "Dart 业务迁移工作流\r",
+        "验收谓词\r",
+        "阶段与分工\r",
+        "模块合同\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/migration/slider-0.6.1.md",
+      "bytes": 7015,
+      "lines": 65,
+      "sha256": "e1d23ef714096afdc7a147ea3e002562dfa006025150025b226a1978769f38e4",
+      "title": "0.6.1 滑块回归与测量\r",
+      "headings": [
+        "0.6.1 滑块回归与测量\r",
+        "测量合同\r",
+        "已复现\r",
+        "修复内容\r",
+        "复跑\r",
+        "中间版本：只加入变速与漂移\r",
+        "定位与运动提交隔离\r",
+        "相同密文，仅延后提交\r",
+        "最终固定30轮结果\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/migration/swift-0.5.0-integration.md",
+      "bytes": 6284,
+      "lines": 65,
+      "sha256": "7d66715eeb14a2fb7a8f899e97ac1f58f23bec41e71ea2cea0b3812afd441212",
+      "title": "0.5.0 本机教务集成与验证\r",
+      "headings": [
+        "0.5.0 本机教务集成与验证\r",
+        "调用与登录\r",
+        "入口及呈现\r",
+        "验证结果\r",
+        "构建和源码入口\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/migration/unified-0.6.3.md",
+      "bytes": 4262,
+      "lines": 34,
+      "sha256": "c3ea4daffd5536797455f6fc44b057f14c1e65c41ae9db7c5700d1febb678404",
+      "title": "0.6.3 统一认证、业务会话与过程状态\r",
+      "headings": [
+        "0.6.3 统一认证、业务会话与过程状态\r",
+        "协议选择与来源\r",
+        "恢复和失败\r",
+        "统一过程状态\r",
+        "已验证与边界\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/README.md",
+      "bytes": 15641,
+      "lines": 148,
+      "sha256": "76351bfe03395135b669827f616fc21651c9c4677055a056da375376798301de",
+      "title": "武科大 Wiki 安卓客户端\r",
+      "headings": [
+        "武科大 Wiki 安卓客户端\r",
+        "0.6.15 页面间距与洗衣订单\r",
+        "0.6.14 周次选择与页面布局\r",
+        "0.6.13 自定义课程\r",
+        "0.6.12 设置、教务同步与学校通知\r",
+        "0.6.10 生活工具\r",
+        "0.6.9 首页工具分类\r",
+        "0.6.8 首页与主修进度\r",
+        "0.6.7 首页固定工具\r",
+        "0.6.6 首页与常用地点\r",
+        "0.6.5 图书馆、洗衣机与课表\r",
+        "0.6.4 首页与工具\r",
+        "0.6.3 考试倒计时与校内服务\r",
+        "0.6.3 工具二级页预览\r",
+        "数据与页面\r",
+        "0.6.3 本机教务与校园服务\r",
+        "构建\r",
+        "安卓更新发布\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/reference-layout.md",
+      "bytes": 7309,
+      "lines": 53,
+      "sha256": "b81b2ca91ec693506e156ea9e3fc1772c5a518e3bbe3d1cc34eb4372f47210c5",
+      "title": "武科大助手 5.3.1.150 页面拆包记录\r",
+      "headings": [
+        "武科大助手 5.3.1.150 页面拆包记录\r",
+        "检查方法和证据范围\r",
+        "原版的页面结构\r",
+        "Wiki 客户端的导航\r",
+        "周课表的布局和操作\r",
+        "工具二级页\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/mobile/release-notes.txt",
+      "bytes": 121,
+      "lines": 2,
+      "sha256": "5825e9019ebc9626142764c0e780ac5f89f2d6175b00325c630db651bcbc28c5",
+      "title": "release-notes.txt",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/README.md",
+      "bytes": 5195,
+      "lines": 107,
+      "sha256": "92922409db0e7d07fa63c5a75a7ae33d7e878f442d42514cfcabc1dc01648366",
+      "title": "WUST Wiki\r",
+      "headings": [
+        "WUST Wiki\r",
+        "项目简介\r",
+        "环境要求\r",
+        "快速开始（Web）\r",
+        "常用命令\r",
+        "Bing 收录\r",
+        "参与编辑与贡献\r",
+        "构建 Android 客户端\r",
+        "目录概览\r",
+        "致谢与许可\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/research/campus-wiki-writing-2026-09-24.md",
+      "bytes": 4926,
+      "lines": 46,
+      "sha256": "1552b40e29fd6d4fca4a736b48371c31f25654c2001a3af247aac55f893daa0b",
+      "title": "校园 Wiki 开篇写法参考\r",
+      "headings": [
+        "校园 Wiki 开篇写法参考\r",
+        "阅读记录\r",
+        "USTC 不完全入学指南\r",
+        "南科手册\r",
+        "NJUPT NAVI\r",
+        "西邮 Wiki 与 SJTU Wiki（主 agent 阅读）\r",
+        "当前正文的具体问题\r",
+        "本次改写建议\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/research/coder-implementation.md",
+      "bytes": 1798,
+      "lines": 25,
+      "sha256": "ec620580f61a2721e2120b916e7b35828e15230c84199d31ca9fd34dbc0d7626",
+      "title": "Coder 目录实现与验证\r",
+      "headings": [
+        "Coder 目录实现与验证\r",
+        "实现\r",
+        "验证\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/research/component-motion-visual-audit-2026-09-24.md",
+      "bytes": 24476,
+      "lines": 161,
+      "sha256": "d6bec504e378b04dc708acf4441827f78a5091623fd1a10d3e2a71b585963028",
+      "title": "WUST Wiki / 博客组件、动效与视觉优化研究\r",
+      "headings": [
+        "WUST Wiki / 博客组件、动效与视觉优化研究\r",
+        "范围与判断方式\r",
+        "已有能力：避免重复建设\r",
+        "候选组件与页面优先级\r",
+        "浏览器观察与视觉优化\r",
+        "动画：新增位置与建议参数\r",
+        "实施前需复核的源码风险\r",
+        "建议实施顺序与本轮交付\r",
+        "技术依据与适合本项目的做法\r",
+        "1. 小型状态切换优先沿用 Vue 与现有 WikiMotion\r",
+        "2. 列表动画用于保留位置感，不用于装饰每一条数据\r",
+        "3. 新业务组件装配现有 UI 原件\r",
+        "4. 减少动态效果覆盖 CSS 和 JavaScript 两条路径\r",
+        "5. 滚动驱动动画只做渐进增强\r",
+        "6. View Transition 属于备选研究，不是本轮默认方案\r",
+        "后续落地验证边界\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/research/grade-display-community.md",
+      "bytes": 7041,
+      "lines": 60,
+      "sha256": "e1731176d818cf6ed6f8d7e4717463afebbfb4ab1bfd069706b4a376c885333a",
+      "title": "社区成绩展示方案调研\r",
+      "headings": [
+        "社区成绩展示方案调研\r",
+        "精选案例\r",
+        "1. 武科大助手：同校产品参照\r",
+        "2. 福大助手：学期摘要 + 成绩卡片\r",
+        "3. ZJUCoursetrace：按学期组织的成绩详情\r",
+        "4. GPA Simulator：学期分块与绩点回溯\r",
+        "针对当前 Wiki 的建议（尚未实现）\r",
+        "验证边界\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/research/wiki-contribution-guide-2026-09-24.md",
+      "bytes": 7721,
+      "lines": 49,
+      "sha256": "683fe452582466e99b0c6f25cf55ece26dac2a3c0f13fb80b73666306abbef1b",
+      "title": "Wiki 贡献指南社区调研\r",
+      "headings": [
+        "Wiki 贡献指南社区调研\r",
+        "一手社区资料\r",
+        "推荐正文结构\r",
+        "本项目落地要点\r",
+        "一份简短自检\r",
+        "本轮落地与验证\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/research/wiki-framework-options.md",
+      "bytes": 9972,
+      "lines": 69,
+      "sha256": "2f0b16c53d3f329a2d320c68f79f68fa6fac463ad8e81fd56cfaca0e7ecf24e7",
+      "title": "WUST Wiki 框架候选调查\r",
+      "headings": [
+        "WUST Wiki 框架候选调查\r",
+        "结论与决策条件\r",
+        "官方事实比较\r",
+        "参考站和博客源码审阅\r",
+        "Vue 组件复用的边界\r",
+        "中文搜索与运行版本\r",
+        "对校园知识库的工程建议\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/sources/wust-2024-freshman-guide.md",
+      "bytes": 2969,
+      "lines": 47,
+      "sha256": "4e367a08d190ee6f90ad9c3b532ea83bd7c45af7b10d7df2c7b619039e5e0cf6",
+      "title": "《WUST 2024 级新生宝典》来源索引\r",
+      "headings": [
+        "《WUST 2024 级新生宝典》来源索引\r",
+        "来源身份\r",
+        "章节与 PDF 页码\r",
+        "使用优先级\r",
+        "已发现的时间差异\r",
+        "隐私与版权处理\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/templates/article.md",
+      "bytes": 284,
+      "lines": 20,
+      "sha256": "047971d2a3a0671221202b88df4422b552e0d2409814c9f8c97dacf94b53e24b",
+      "title": "条目名称",
+      "headings": [
+        "核实并发布后填写，格式 YYYY-MM-DD；未填写时不会进入最近更新。\r",
+        "updated: '2026-09-12'\r",
+        "适用范围\r",
+        "正文\r",
+        "来源\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/THIRD_PARTY_NOTICES.md",
+      "bytes": 8377,
+      "lines": 91,
+      "sha256": "ea6a148daf5a01d8a49b3f380d3bcbe3fd430f44a989506285eea7a30b333469",
+      "title": "第三方来源\r",
+      "headings": [
+        "第三方来源\r",
+        "正文组件：blog-v3\r",
+        "blog-v3 原版示例组件\r",
+        "栏目与首页入口：西邮 Wiki\r",
+        "CO 导航：xupt-nav\r",
+        "导航图标：Lucide\r",
+        "文档框架：Docus\r",
+        "安卓教务与校园服务：WUSTFoundation\r",
+        "周边去处地图\r",
+        "三维校园\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/vendor/blog-v3/example.md",
+      "bytes": 32937,
+      "lines": 1166,
+      "sha256": "7957f338c3916e2938c730bd9895670217b9999b9d4d8ab962fb4091f2f49264",
+      "title": "组件样式示例",
+      "headings": [
+        "type: story\r",
+        "在 Markdown 中使用组件\r",
+        "通过 CSS 类名控制样式\r",
+        "Markdown 语法组件\r",
+        "链接 `ProseA`\r",
+        "代码 `ProseCode`\r",
+        "代码块 `ProsePre`\r",
+        "表格 `ProseTable`\r",
+        "脚注\r",
+        "数学公式\r",
+        "许可协议和侧栏插槽\r",
+        "乐谱渲染播放\r",
+        "图表渲染\r",
+        "自定义组件\r",
+        "Alert\r",
+        "Badge\r",
+        "BlogHeader\r",
+        ":blur[Blur]\r",
+        "CardList\r",
+        "Chat\r",
+        "Copy\r",
+        "EmojiClock\r",
+        "FeedCard 和 FeedGroup\r",
+        "Folding\r",
+        "Key\r",
+        "LinkBanner\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "LinkCard\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "Pic\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "zoom: false # 是否开启灯箱缩放，默认开启\r",
+        "Poetry\r",
+        "Quote\r",
+        "Tab\r",
+        "一个简单的 Tab\r",
+        "Tab\r",
+        "Timeline\r",
+        "Tip\r",
+        "VideoEmbed\r",
+        "组件使用方法\r",
+        "组件的不完美性\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/vendor/blog-v3/README.md",
+      "bytes": 5609,
+      "lines": 54,
+      "sha256": "90cc33e066ed113ab6e7ce3ed6f780c0083d746a0db1a7f4b3e5da4c182f060f",
+      "title": "blog-v3 完整组件迁移\r",
+      "headings": [
+        "blog-v3 完整组件迁移\r",
+        "文件位置\r",
+        "必要适配\r",
+        "验证记录（2026-09-13）\r",
+        "许可\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/vendor/eat-in-wust/README.md",
+      "bytes": 589,
+      "lines": 8,
+      "sha256": "04e839ef038cd06f1def18ea856a65a377defef21f4934bcd0d7c271832ece6f",
+      "title": "吃在武科匿名读取客户端\r",
+      "headings": [
+        "吃在武科匿名读取客户端\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/vendor/xupt-nav/README.md",
+      "bytes": 5069,
+      "lines": 40,
+      "sha256": "e8f22dd9229e266dc076f4edb75efddf1cbeae3cf5b7171c02323a50228f0dd7",
+      "title": "CO 导航上游快照与武科大适配\r",
+      "headings": [
+        "CO 导航上游快照与武科大适配\r",
+        "精确快照\r",
+        "原版实现与适配边界\r",
+        "许可与维护\r"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/vendor/xupt-nav/upstream-README.md",
+      "bytes": 596,
+      "lines": 27,
+      "sha256": "aa3e40546153fdd68d044eb64ab4e29c439bb84d8649be2f65b9385a096bc449",
+      "title": "CO导航 - 西邮导航服务",
+      "headings": [
+        "CO导航 - 西邮导航服务",
+        "本地开发",
+        "方式一",
+        "方式二",
+        "方式三"
+      ],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/vendor/xupt-wiki/pages/blog.md",
+      "bytes": 305,
+      "lines": 24,
+      "sha256": "8321a6df234816209bf9ef2fa152eaf13a04e1852499d6e63aa13036da97fd51",
+      "title": "个人博客列表",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/vendor/xupt-wiki/pages/index.md",
+      "bytes": 383,
+      "lines": 25,
+      "sha256": "ae574e6203419f8ac4a11dc7593966b14c1d4db1c62594f734cdac5d6bb3c815",
+      "title": "实验室列表",
+      "headings": [],
+      "copyState": "same"
+    },
+    {
+      "path": "artifacts/bing-search-discovery/vendor/xupt-wiki/README.md",
+      "bytes": 6313,
+      "lines": 62,
+      "sha256": "047d079b31e14971929d41aba421dc8dbd84c07d4196074c2340e9a29b2a18b9",
+      "title": "西邮 Coder 原版组件迁移\r",
+      "headings": [
+        "西邮 Coder 原版组件迁移\r",
+        "APP 列表模板补充（2026-09-13）\r",
+        "原版复用范围\r",
+        "必要适配\r",
+        "行为与数据边界\r",
+        "检查\r",
+        "许可\r"
+      ],
+      "copyState": "different"
+    },
+    {
+      "path": "content/0.overview.md",
+      "bytes": 1675,
+      "lines": 23,
+      "sha256": "eaf8ed94e34574fa17b09d38e44155350514f1f71613505400a9524ce36094e4",
+      "title": "写在开头",
+      "headings": []
+    },
+    {
+      "path": "content/1.campus/1.index.md",
+      "bytes": 4635,
+      "lines": 64,
+      "sha256": "3a49239a38bd6373af3a2d576ca036d66efb39b08a0453b23c4c6813956ec84a",
+      "title": "学校简介",
+      "headings": [
+        "学校简介",
+        "校史简览",
+        "校区",
+        "官方入口"
+      ]
+    },
+    {
+      "path": "content/1.campus/2.major.md",
+      "bytes": 16799,
+      "lines": 446,
+      "sha256": "3bfc61c16898ac015ebf98c5cdeadef6b43ae1122899705b0fe0eace3f6064e5",
+      "title": "本科专业列表",
+      "headings": [
+        "说明",
+        "材料科学与工程学院",
+        "城市建设学院",
+        "电子信息学院",
+        "法学与经济学院",
+        "公共卫生学院",
+        "管理学院",
+        "化学与化工学院",
+        "机械工程学院",
+        "计算机科学与技术学院",
+        "马克思主义学院",
+        "汽车与交通工程学院",
+        "人工智能与自动化学院",
+        "生命科学与健康学院",
+        "数学与系统科学学院",
+        "体育学院",
+        "外国语学院",
+        "物理与力学学院",
+        "冶金与能源学院",
+        "医学部",
+        "艺术与设计学院",
+        "资源与环境工程学院",
+        "马德里康普顿斯学院",
+        "关于“大类招生”",
+        "2026 年新增专业",
+        "黄家湖校区楼宇与学院示意图"
+      ]
+    },
+    {
+      "path": "content/1.campus/3.accommodation.md",
+      "bytes": 3229,
+      "lines": 117,
+      "sha256": "bead3cc034c83c88882535d9517a2f30984ea4ff9b7078a5de7910481a40bb42",
+      "title": "住宿生活",
+      "headings": [
+        "寝室区域概览",
+        "沁湖一舍寝室查询",
+        "生活服务速查",
+        "饮用水服务",
+        "淋浴服务",
+        "房间用电",
+        "公共卫生"
+      ]
+    },
+    {
+      "path": "content/1.campus/4.enrollment.md",
+      "bytes": 16646,
+      "lines": 357,
+      "sha256": "200c4d3324bc1fb81c9bf6dbc8640d50016dd37499dafc0948861408f91e851f",
+      "title": "入学办理",
+      "headings": [
+        "1.入学准备",
+        "办理户口迁移手续",
+        "办理党、团员组织关系转接手续",
+        "办理档案移交手续",
+        "办理档案移交手续",
+        "2.入学办理",
+        "空调",
+        "各种卡（电话卡，一卡通，水卡， 银行卡）",
+        "3. 入学须知",
+        "一、迎新时间",
+        "二、迎新地点",
+        "三、新生入校流程及有关说明",
+        "三、寝室方面",
+        "4. 新生军训须知",
+        "5. 入党咨询"
+      ]
+    },
+    {
+      "path": "content/1.campus/5.anti-fraud.md",
+      "bytes": 1761,
+      "lines": 27,
+      "sha256": "b438b8445248c99a7eda7d4d2f8a9c5cda0423a607fdd066ca2cbae65b57cf53",
+      "title": "防骗指南",
+      "headings": [
+        "高频风险话术",
+        "核验顺序"
+      ]
+    },
+    {
+      "path": "content/1.campus/6.apps.md",
+      "bytes": 323,
+      "lines": 27,
+      "sha256": "51d7338bb9f66d9d706568ed5d473ebcf0fb4deac40421df817b218787d75f54",
+      "title": "手机必备 APP",
+      "headings": [
+        "校园事务",
+        "学习工具",
+        "组织与志愿",
+        "生活"
+      ]
+    },
+    {
+      "path": "content/1.campus/7.anecdote.md",
+      "bytes": 94,
+      "lines": 8,
+      "sha256": "c772f709f32aa4be8ca43a42161793dfb4c1e96561cd815036349d94ddb82b4c",
+      "title": "趣闻",
+      "headings": []
+    },
+    {
+      "path": "content/1.campus/8.feedback.md",
+      "bytes": 85,
+      "lines": 8,
+      "sha256": "06f32b201839727c3faf508ef916ee5196cc41aae49feb48a0a52b2f71bd7cbf",
+      "title": "反馈与舆论",
+      "headings": []
+    },
+    {
+      "path": "content/2.study/1.index.md",
+      "bytes": 92,
+      "lines": 9,
+      "sha256": "6204ba0fc705cd5e8a9fde349d6a0797eb985cdb42894eb87b0dd1c6efc8ad4b",
+      "title": "学习简介",
+      "headings": []
+    },
+    {
+      "path": "content/2.study/2.curriculum.md",
+      "bytes": 1185,
+      "lines": 42,
+      "sha256": "713121a52480685fce10e66b146bc8e7f83cd01e9cb5c7f728a966fc8c4d51e7",
+      "title": "课程安排",
+      "headings": [
+        "课表查询",
+        "行政班和教学班",
+        "教室编号",
+        "早晚自习"
+      ]
+    },
+    {
+      "path": "content/2.study/3.grades.md",
+      "bytes": 535,
+      "lines": 25,
+      "sha256": "d1be576ae6e9757267a3aa135301434aa384ec83553f63456a2f2881fc96611d",
+      "title": "成绩与绩点",
+      "headings": [
+        "学分与绩点",
+        "综合测评"
+      ]
+    },
+    {
+      "path": "content/2.study/5.status.md",
+      "bytes": 334,
+      "lines": 20,
+      "sha256": "3f604b2a577707b214348012f3a67f9b0b5e24f6f249d78be33393dfdd4bfa18",
+      "title": "培养方案",
+      "headings": []
+    },
+    {
+      "path": "content/2.study/6.labs.md",
+      "bytes": 156,
+      "lines": 10,
+      "sha256": "3cdfe4a5e8f9c6f8dfff6af0caa80b12822aeeefe32021a82ad172d5fe32800e",
+      "title": "兴趣小组",
+      "headings": []
+    },
+    {
+      "path": "content/2.study/7.contest.md",
+      "bytes": 2733,
+      "lines": 46,
+      "sha256": "b7f1e5ffda6f3f492f8f52116ee1c84e2039bc47172dd13284758d4564d5e6ba",
+      "title": "竞赛",
+      "headings": [
+        "竞赛目录\r",
+        "A、B、C 类（2025年版）\r",
+        "如何报名与寻找校内组织单位\r",
+        "获奖、学分与成果认定\r"
+      ]
+    },
+    {
+      "path": "content/2.study/8.clubs.md",
+      "bytes": 261,
+      "lines": 11,
+      "sha256": "324de629ec31245436e76ece6b7fbfc7a4e87bc0e953b6fd057d406b5ed574ce",
+      "title": "社团与爱好",
+      "headings": []
+    },
+    {
+      "path": "content/3.life/1.index.md",
+      "bytes": 88,
+      "lines": 8,
+      "sha256": "3686baa2b802489263b7f21deb1b299aca4ccf4e7adcc26c1e967a83a383591d",
+      "title": "生活简介",
+      "headings": []
+    },
+    {
+      "path": "content/3.life/3.groups.md",
+      "bytes": 253,
+      "lines": 13,
+      "sha256": "e788122118bb5b1fcf0930c371e0cf0d5b43c7af7738b71b1e960737ff766a6c",
+      "title": "兴趣群列表",
+      "headings": []
+    },
+    {
+      "path": "content/3.life/4.delivery.md",
+      "bytes": 1780,
+      "lines": 40,
+      "sha256": "7448f80f2a6e1d46654911bc90654ff11488c18e37b3a5168948e678e04a4a1f",
+      "title": "快递与外卖",
+      "headings": [
+        "黄家湖校区",
+        "开学寄大件",
+        "外卖",
+        "来源说明"
+      ]
+    },
+    {
+      "path": "content/3.life/5.food.md",
+      "bytes": 190,
+      "lines": 12,
+      "sha256": "e5bc17b48bb854e3b446dc39d3119177432b34cf4872b88e3320f2a4efed7843",
+      "title": "美食推荐",
+      "headings": [
+        "食堂菜单与评价"
+      ]
+    },
+    {
+      "path": "content/3.life/6.nearby.md",
+      "bytes": 127,
+      "lines": 10,
+      "sha256": "3ddfa59aa368cd28cc61f7ffd3870e8e41004400b71f8460c107eacb92470121",
+      "title": "周边去处",
+      "headings": []
+    },
+    {
+      "path": "content/4.coder/1.index.md",
+      "bytes": 159,
+      "lines": 10,
+      "sha256": "71e55c42a843c3879db1116c010b6cd35468dab0ee8b513c8602989970b6622e",
+      "title": "武科大俱乐部",
+      "headings": []
+    },
+    {
+      "path": "content/4.coder/2.blog.md",
+      "bytes": 120,
+      "lines": 9,
+      "sha256": "74d1bb4632e0cdbb7a97fdec408b48580127fb5911982b7f9ea90ce70a7b3a66",
+      "title": "个人博客",
+      "headings": []
+    },
+    {
+      "path": "content/about.md",
+      "bytes": 348,
+      "lines": 14,
+      "sha256": "628d47fc907692b5f9a3672377703059515172f03e6d23810e9a90f534d74d08",
+      "title": "关于我们",
+      "headings": [
+        "致谢"
+      ]
+    },
+    {
+      "path": "content/blog-components.md",
+      "bytes": 33448,
+      "lines": 1191,
+      "sha256": "d6c643a03b8769c81f22b0e04b7d771fabd09f0890caff96718e9ca9026b6d07",
+      "title": "原博客完整组件示例",
+      "headings": [
+        "在 Markdown 中使用组件\r",
+        "通过 CSS 类名控制样式\r",
+        "Markdown 语法组件\r",
+        "链接 `ProseA`\r",
+        "代码 `ProseCode`\r",
+        "代码块 `ProsePre`\r",
+        "表格 `ProseTable`\r",
+        "脚注\r",
+        "数学公式\r",
+        "许可协议和侧栏插槽\r",
+        "乐谱渲染播放\r",
+        "图表渲染\r",
+        "自定义组件\r",
+        "Alert\r",
+        "Badge\r",
+        "BlogHeader\r",
+        ":blur[Blur]\r",
+        "CardList\r",
+        "Chat\r",
+        "Copy\r",
+        "EmojiClock\r",
+        "FeedCard 和 FeedGroup\r",
+        "Folding\r",
+        "Key\r",
+        "LinkBanner\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "LinkCard\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "Pic\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "zoom: false # 是否开启灯箱缩放，默认开启\r",
+        "Poetry\r",
+        "Quote\r",
+        "Tab\r",
+        "一个简单的 Tab\r",
+        "Tab\r",
+        "Timeline\r",
+        "Tip\r",
+        "VideoEmbed\r",
+        "组件使用方法\r",
+        "组件的不完美性\r"
+      ]
+    },
+    {
+      "path": "content/changelog.md",
+      "bytes": 3721,
+      "lines": 46,
+      "sha256": "d9273d0af40e5b4dcde150f0f5055d7718d7f00df9caf21fb0163eb6a517aec9",
+      "title": "更新日志",
+      "headings": [
+        "2026-10-04",
+        "2026-09-24",
+        "2026-09-22",
+        "2026-09-12"
+      ]
+    },
+    {
+      "path": "content/components.md",
+      "bytes": 1141,
+      "lines": 54,
+      "sha256": "6ae842f290dc8862e9219b166256c95a43670633815b74aa79f909af295f6645",
+      "title": "正文组件",
+      "headings": [
+        "链接卡片",
+        "提示框",
+        "折叠块",
+        "表格"
+      ]
+    },
+    {
+      "path": "content/contributing.md",
+      "bytes": 7406,
+      "lines": 100,
+      "sha256": "6c8f6010168b80ce7fe0450ed08650bc82712b845473b33d60524bfaf9187b47",
+      "title": "贡献指南",
+      "headings": [
+        "提供资料或反馈问题",
+        "直接修改页面",
+        "内容怎么写",
+        "找到要修改的文件",
+        "新增文章与排版",
+        "本地预览与提交"
+      ]
+    },
+    {
+      "path": "content/index.md",
+      "bytes": 120,
+      "lines": 7,
+      "sha256": "3abedafa558dbaeba25ce036f2eef9112c2071a8c33269ca9f19a59ba2818ac3",
+      "title": "WUST Wiki",
+      "headings": []
+    },
+    {
+      "path": "content/links.md",
+      "bytes": 82,
+      "lines": 8,
+      "sha256": "db7f5abeeee15e44b75a43fbc51856b94a1c79373d56feff5fa72045bc44fb15",
+      "title": "友情链接",
+      "headings": []
+    },
+    {
+      "path": "content/navigation.md",
+      "bytes": 166,
+      "lines": 8,
+      "sha256": "8996ef0ce5359138429dc9cb00fec4fee50e3535bf071809433da31085ec2c54",
+      "title": "武科大导航",
+      "headings": []
+    },
+    {
+      "path": "docs/academic-password-api.md",
+      "bytes": 6808,
+      "lines": 100,
+      "sha256": "6f952d2881efc57b7f4efea371915409fb68087fd5a7b7369b8e800a811a66a8",
+      "title": "Wiki 教务密码登录接口",
+      "headings": [
+        "Wiki 教务密码登录接口",
+        "请求头",
+        "新版学校扫码",
+        "旧版密码动作",
+        "错误处理",
+        "AlmaLinux 联调"
+      ]
+    },
+    {
+      "path": "docs/academic-query.md",
+      "bytes": 7595,
+      "lines": 62,
+      "sha256": "2bcdf9d6e3f088f8e1d1029cc3485e84481e5884f1c94b32da2a13301436d70b",
+      "title": "成绩与课表共用学校统一认证",
+      "headings": [
+        "成绩与课表共用学校统一认证",
+        "页面与数据",
+        "会话边界",
+        "接口",
+        "本地运行与验证",
+        "2026-09-24 发布检查"
+      ]
+    },
+    {
+      "path": "docs/coder-blog-sources.md",
+      "bytes": 5632,
+      "lines": 35,
+      "sha256": "f342514857fe1c1e879690192cb83cbc89c5d6c9f522ce96965bb87431f61018",
+      "title": "校友博客简介来源",
+      "headings": [
+        "校友博客简介来源",
+        "2026-09-27 完整资料补充"
+      ]
+    },
+    {
+      "path": "docs/competition-catalog-sources.md",
+      "bytes": 5902,
+      "lines": 42,
+      "sha256": "76d3f0f8207e6e52257e8ec1b076b45f0300b3ca5f02850c8b8d245583d56ae5",
+      "title": "竞赛目录来源与维护",
+      "headings": [
+        "竞赛目录来源与维护",
+        "来源边界",
+        "数据入口",
+        "不可自动修正的原文差异",
+        "校验"
+      ]
+    },
+    {
+      "path": "docs/curricula/README.md",
+      "bytes": 3378,
+      "lines": 24,
+      "sha256": "7955f6a6091f21435ace9c7bd8ae0405e68ca4a2d80702398c9a5a0d4da40467",
+      "title": "武汉科技大学培养方案资料汇编\r",
+      "headings": [
+        "武汉科技大学培养方案资料汇编\r",
+        "使用说明\r",
+        "目前主要缺口\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/QQ群与其他非官方线索.md",
+      "bytes": 9721,
+      "lines": 62,
+      "sha256": "6ec9219968f7a0fd692a3a3b53355ce89df9327397056b81cc888e0f08e8c0cb",
+      "title": "QQ群与其他非官方线索",
+      "headings": [
+        "QQ群与其他非官方线索",
+        "本地 QQ 导出检索",
+        "2026-09-23 全量附件复核",
+        "公开社交平台检索",
+        "本轮扩展检索与群共享线索",
+        "用户后来提供的材料",
+        "下一步核验标准"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/README.md",
+      "bytes": 10742,
+      "lines": 74,
+      "sha256": "5af5c31b6c32b9fd8b33fca9fbc01e61ca7456f727eb6d70a4f42ed5a157e14a",
+      "title": "武汉科技大学本科专业培养方案汇编",
+      "headings": [
+        "武汉科技大学本科专业培养方案汇编",
+        "使用范围",
+        "校级规则与官方入口",
+        "按学院浏览",
+        "历史与非当年招生材料",
+        "非官方渠道线索",
+        "资料状态说明",
+        "尚未补齐的主要缺口"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/人工智能与自动化学院/README.md",
+      "bytes": 1821,
+      "lines": 19,
+      "sha256": "9ebe15167e6b54ea890b62972e90db2320c8620b71207c2ab0cd17d7cb256d0d",
+      "title": "人工智能与自动化学院",
+      "headings": [
+        "人工智能与自动化学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/体育学院/README.md",
+      "bytes": 876,
+      "lines": 16,
+      "sha256": "565d1f62666612578523afca5d557ecef66d10fd2e140a260dac64cd939f9132",
+      "title": "体育学院",
+      "headings": [
+        "体育学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/公共卫生学院/README.md",
+      "bytes": 1803,
+      "lines": 21,
+      "sha256": "b4cb4620ac3806370dac70340945e81f216547043ab8f213e451af5cfa5e8892",
+      "title": "公共卫生学院\r",
+      "headings": [
+        "公共卫生学院\r",
+        "专业培养方案索引\r",
+        "学院范围与版本备注\r",
+        "2026-10-01 补充核验\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/冶金与能源学院/README.md",
+      "bytes": 1152,
+      "lines": 18,
+      "sha256": "b6d2036080f89e28f296f128e71b36355fb76c6587292af14302a8ed6da2b3b3",
+      "title": "冶金与能源学院",
+      "headings": [
+        "冶金与能源学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/化学与化工学院/README.md",
+      "bytes": 6811,
+      "lines": 41,
+      "sha256": "8e3518cd3ee0d3b547704f91b844d8e8864a84aebd664f15a034fd53aee6d2d9",
+      "title": "化学与化工学院",
+      "headings": [
+        "化学与化工学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/医学部/README.md",
+      "bytes": 2156,
+      "lines": 22,
+      "sha256": "e02c74b8ace3ee0de825fa95e9c1a166977090900874f506b230df793bbe23a1",
+      "title": "医学部\r",
+      "headings": [
+        "医学部\r",
+        "专业培养方案索引\r",
+        "学院范围与版本备注\r",
+        "2026-10-01 补充核验\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/历史专业与版本线索.md",
+      "bytes": 12083,
+      "lines": 49,
+      "sha256": "8614779bf2bd2ff84f3d67fc94c9d5ba7e2c907aba73e5122287f2076a977399",
+      "title": "历史专业与版本线索",
+      "headings": [
+        "历史专业与版本线索",
+        "历史年级方案与往届网页",
+        "公开方案目录、修订报道和待核专业",
+        "专业范围口径",
+        "后续核验入口"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/城市建设学院/README.md",
+      "bytes": 2473,
+      "lines": 20,
+      "sha256": "7216bf43351a1ba0f427c2d39d8987d419f2c5cf1b6f5a6252e66fd1c60d2487",
+      "title": "城市建设学院",
+      "headings": [
+        "城市建设学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/外国语学院/README.md",
+      "bytes": 2137,
+      "lines": 18,
+      "sha256": "297b5406c7da30dd831423ed41b5e2cab41cab71564c9903365828bb1a0bc961",
+      "title": "外国语学院",
+      "headings": [
+        "外国语学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/外国语学院/非官方渠道-待核/README.md",
+      "bytes": 1340,
+      "lines": 14,
+      "sha256": "3b794b86825c3d948ea31c08c26a29a458ce1c49c65fcf3133b7970760d2ba02",
+      "title": "外国语学院第三方培养方案候选",
+      "headings": [
+        "外国语学院第三方培养方案候选",
+        "德语专业：2018级候选"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/数学与系统科学学院/README.md",
+      "bytes": 1319,
+      "lines": 17,
+      "sha256": "135c332de0928289c5dae8f224f67ebbed67180890bb4702c80e26e190a30fdb",
+      "title": "数学与系统科学学院",
+      "headings": [
+        "数学与系统科学学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/数学与系统科学学院/非官方渠道-用户提供/README.md",
+      "bytes": 543,
+      "lines": 5,
+      "sha256": "5d9dedc7c2b0aed7957093324bbf15e55e1e68460544e5d7b61fa9dd41e386de",
+      "title": "统计学用户提供材料",
+      "headings": [
+        "统计学用户提供材料"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/机械工程学院/README.md",
+      "bytes": 3639,
+      "lines": 26,
+      "sha256": "15361b5411021a34a7dffa33632931bf75284cab671fd58836775952ffc48339",
+      "title": "机械工程学院\r",
+      "headings": [
+        "机械工程学院\r",
+        "专业培养方案索引\r",
+        "学院范围与版本备注\r",
+        "2026-10-01 补充核验\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/材料科学与工程学院/README.md",
+      "bytes": 2448,
+      "lines": 21,
+      "sha256": "6a1843945650333cc056f65114192727b69333040f1e5580c72520f6e6cb37ca",
+      "title": "材料科学与工程学院\r",
+      "headings": [
+        "材料科学与工程学院\r",
+        "专业培养方案索引\r",
+        "学院范围与版本备注\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/汽车与交通工程学院/README.md",
+      "bytes": 3158,
+      "lines": 27,
+      "sha256": "8995a18b818b8c158c3894c4e7f6199c3f3703b53071ccab21bc417a7dc1712e",
+      "title": "汽车与交通工程学院",
+      "headings": [
+        "汽车与交通工程学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/法学与经济学院/README.md",
+      "bytes": 4441,
+      "lines": 22,
+      "sha256": "f61e65fc9442f32a8cf9f60b725aa78976ba604345166f28c1263dff462fef9f",
+      "title": "法学与经济学院",
+      "headings": [
+        "法学与经济学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/物理与力学学院/README.md",
+      "bytes": 1228,
+      "lines": 18,
+      "sha256": "0fd4bd821b8b139747c6228c321575288e93cb8f07d197d95ae4dedbc8400a16",
+      "title": "物理与力学学院",
+      "headings": [
+        "物理与力学学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/生命科学与健康学院/README.md",
+      "bytes": 2080,
+      "lines": 17,
+      "sha256": "b26773addf5249f6f5651cccbe4933149eec93558725f65681d00d29436bc9dc",
+      "title": "生命科学与健康学院",
+      "headings": [
+        "生命科学与健康学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/电子信息学院/README.md",
+      "bytes": 3029,
+      "lines": 22,
+      "sha256": "2c92ed54f248702618f9c0c7a21a29509d1cd70c47f1bbd3cf418d3d50f5e9fd",
+      "title": "电子信息学院\r",
+      "headings": [
+        "电子信息学院\r",
+        "专业培养方案索引\r",
+        "学院范围与版本备注\r",
+        "2026-10-01 补充核验\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/管理学院/README.md",
+      "bytes": 2088,
+      "lines": 21,
+      "sha256": "9fc959b73634e485599fefa4e47cb2431bfa42210bf92a347dabe83b89579077",
+      "title": "管理学院",
+      "headings": [
+        "管理学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/艺术与设计学院/README.md",
+      "bytes": 1608,
+      "lines": 19,
+      "sha256": "55ee7b936f1a6364864d55002f22364ea45adc701f76875c6c784ac0a02be844",
+      "title": "艺术与设计学院\r",
+      "headings": [
+        "艺术与设计学院\r",
+        "专业培养方案索引\r",
+        "学院范围与版本备注\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/补充来源检索-20260923.md",
+      "bytes": 24366,
+      "lines": 146,
+      "sha256": "383e3830a2aab79797dd4eb2a483d1ab7cbb32353daf580a023209de91ab114a",
+      "title": "本科培养方案补充来源检索（2026-09-23）",
+      "headings": [
+        "本科培养方案补充来源检索（2026-09-23）",
+        "检索范围与边界",
+        "新发现或需要补充的官方线索",
+        "公共卫生学院｜卫生检验与检疫",
+        "人工智能与自动化学院｜自动化（2020级历史版）",
+        "人工智能与自动化学院｜机器人工程（2020级历史版）",
+        "管理学院｜管理类本科专业（2024版修订线索）",
+        "管理学院｜2026版方案修订工作线索",
+        "医学部｜药学（2015级历史方案）",
+        "机械工程学院｜本科教育目录复核",
+        "已归档材料复核（非新增本地文件）",
+        "资源与环境工程学院｜资源智能提取双学士学位项目",
+        "计算机科学与技术学院｜网络工程（中外合作办学，历史方案交叉核验）",
+        "未发现可直接补档的其他完整方案",
+        "2026-09-23 非官方公开索引去重补查",
+        "资环学院2024级官方附件补档",
+        "投资学官网页面访问说明",
+        "化学与化工学院2017—2022级历史方案补档",
+        "电子信息学院｜2024级电子信息类方案页面核对"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/计算机科学与技术学院/README.md",
+      "bytes": 4658,
+      "lines": 26,
+      "sha256": "4017a4d43f69d22ebb1529f2d6c538e3f374a753c446d86cbc5d24301dee0145",
+      "title": "计算机科学与技术学院",
+      "headings": [
+        "计算机科学与技术学院",
+        "专业培养方案索引",
+        "学院范围与版本备注",
+        "QQ群文件线索（未核验）"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/计算机科学与技术学院/非官方渠道-用户提供/README.md",
+      "bytes": 5064,
+      "lines": 35,
+      "sha256": "24c56127a48d82a2c0811c810350a201359bada7150836473b553bd7368168f6",
+      "title": "计算机学院用户提供材料",
+      "headings": [
+        "计算机学院用户提供材料",
+        "PDF",
+        "2024级ZIP及其中的DOC原件",
+        "收录边界"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/资源与环境工程学院/README.md",
+      "bytes": 6614,
+      "lines": 32,
+      "sha256": "cc0e129aca922a4523b11f7afe2e8c0967817310cbc0d28651b5a32025f572ff",
+      "title": "资源与环境工程学院\r",
+      "headings": [
+        "资源与环境工程学院\r",
+        "专业培养方案索引\r",
+        "学院范围与版本备注\r",
+        "暂无法取得的方案目录入口\r",
+        "2026-10-01 补充核验\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/马克思主义学院/README.md",
+      "bytes": 998,
+      "lines": 16,
+      "sha256": "83836ea0d3e96aebe04833581d38ffa210534f1f3fb90e8793a40faf4b67618f",
+      "title": "马克思主义学院",
+      "headings": [
+        "马克思主义学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/本科/马德里康普顿斯学院/README.md",
+      "bytes": 1813,
+      "lines": 18,
+      "sha256": "8920ccd200a14251d7a4754549acf6aa47e8a75606dd5c4a50195449eb2c8b3c",
+      "title": "马德里康普顿斯学院",
+      "headings": [
+        "马德里康普顿斯学院",
+        "专业培养方案索引",
+        "学院范围与版本备注"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/README.md",
+      "bytes": 8545,
+      "lines": 74,
+      "sha256": "017575983e579fa7e46da068bd1dd2683ef487a644aba5925e0b2c39688e5485",
+      "title": "武汉科技大学研究生培养方案资料索引\r",
+      "headings": [
+        "武汉科技大学研究生培养方案资料索引\r",
+        "校方合编资料：按学院查看\r",
+        "尚待取得或核实\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/人工智能与自动化学院/README.md",
+      "bytes": 1937,
+      "lines": 33,
+      "sha256": "9193f78eaaac84ad3ee64c14ba47310e0f3fe31ab790c1e686e3e721648cdf2e",
+      "title": "人工智能与自动化学院研究生培养方案\r",
+      "headings": [
+        "人工智能与自动化学院研究生培养方案\r",
+        "2026版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r",
+        "校方合编关联方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/人工智能与自动化学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1565,
+      "lines": 11,
+      "sha256": "8cdc3cb17aa95014609cf7635f12711319f62d707f010d5877ec2ab699868e3e",
+      "title": "人工智能与自动化学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "人工智能与自动化学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/体育学院/README.md",
+      "bytes": 442,
+      "lines": 8,
+      "sha256": "25446ed932dfe115eb0cb02350bbcaa1bab7e800fad8ab937dce9fb66633204b",
+      "title": "体育学院研究生培养方案\r",
+      "headings": [
+        "体育学院研究生培养方案\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/体育学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 902,
+      "lines": 9,
+      "sha256": "22160fe3168b3e93d8ab5d09705884be9af1b6ed8df8b945d459bd8bd836d55d",
+      "title": "体育学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "体育学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/公共卫生学院/README.md",
+      "bytes": 1357,
+      "lines": 24,
+      "sha256": "9645d5f210058ef71c0f236028f64b28e9675df7c4c320d362851377ec49bea2",
+      "title": "公共卫生学院研究生培养方案\r",
+      "headings": [
+        "公共卫生学院研究生培养方案\r",
+        "2025公共卫生专业硕士\r",
+        "2024公共卫生与预防医学学术硕士\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/公共卫生学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 948,
+      "lines": 9,
+      "sha256": "345f0edc1c1fd0582342ca1c16dc65a29a00f02d1ed13d66a7db58fc61d1f86b",
+      "title": "公共卫生学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "公共卫生学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/冶金与能源学院/README.md",
+      "bytes": 1642,
+      "lines": 30,
+      "sha256": "eddbcddd16bfcf398ab416c6bccb5139ddf653a9f8bbe65e5cc882ee12576370",
+      "title": "冶金与能源学院研究生培养方案\r",
+      "headings": [
+        "冶金与能源学院研究生培养方案\r",
+        "2025级研究生培养方案\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/冶金与能源学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 2142,
+      "lines": 14,
+      "sha256": "57a788b54e4f1a2b856e8f0c90d1b118e65eff87c9e70180a8410dc8c108cdda",
+      "title": "冶金与能源学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "冶金与能源学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/化学与化工学院/README.md",
+      "bytes": 1984,
+      "lines": 34,
+      "sha256": "670ca7f3dcab2c03a11cc42145fec2dcd15087c2bfd835e1fc15e8359778ed51",
+      "title": "化学与化工学院研究生培养方案\r",
+      "headings": [
+        "化学与化工学院研究生培养方案\r",
+        "2025版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r",
+        "校方合编关联方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/化学与化工学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1583,
+      "lines": 12,
+      "sha256": "f2b12edab76ace97e8f49a2d8635c1780895e80600281919b400bec8d2cedf46",
+      "title": "化学与化工学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "化学与化工学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/化学与化工学院/留学生方案索引.md",
+      "bytes": 723,
+      "lines": 10,
+      "sha256": "7ed90cb5658c65d8cc0647116860ab7689ecb43a6de1b4015d9db12f8b54b1d3",
+      "title": "留学研究生培养方案\r",
+      "headings": [
+        "留学研究生培养方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/医学部/README.md",
+      "bytes": 3353,
+      "lines": 48,
+      "sha256": "7aa31c8ff1db80913fc0a69d9dacbdd316812939d6fc92317246f1a90d90f631",
+      "title": "医学部研究生培养方案\r",
+      "headings": [
+        "医学部研究生培养方案\r",
+        "2025临床医学专业硕士\r",
+        "2025护理专业硕士\r",
+        "2024药学专业硕士\r",
+        "2024基础医学学术硕士\r",
+        "校方合编摘录（版本待核）\r",
+        "校方合编关联方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/医学部/校方合编摘录（版本待核）/README.md",
+      "bytes": 1617,
+      "lines": 12,
+      "sha256": "1282e051dcf44454cfc74f8c154918f37fb4a353213a1a0a81a800f7494c422c",
+      "title": "医学部：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "医学部：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/城市建设学院/README.md",
+      "bytes": 2336,
+      "lines": 33,
+      "sha256": "2028c65f72986770908393c4e79e85f4c066bb3d1233f6e077ffe35f572274d4",
+      "title": "城市建设学院研究生培养方案\r",
+      "headings": [
+        "城市建设学院研究生培养方案\r",
+        "2025级研究生培养方案\r",
+        "校方合编摘录（版本待核）\r",
+        "校方合编关联方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/城市建设学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1322,
+      "lines": 11,
+      "sha256": "e870ba4a0d605177fe35c82b138253ff54ced6180b7f977e1d6e33f38c9ba95a",
+      "title": "城市建设学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "城市建设学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/外国语学院/README.md",
+      "bytes": 1015,
+      "lines": 21,
+      "sha256": "76ee13a233f070049f42e67207554d22d5b57a0d626340091ed1881ce327dfef",
+      "title": "外国语学院研究生培养方案\r",
+      "headings": [
+        "外国语学院研究生培养方案\r",
+        "2025版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/外国语学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1121,
+      "lines": 10,
+      "sha256": "9b30805355e341ed2072efc1216abae29e7985f09f86b1e0367c3d35bf17b287",
+      "title": "外国语学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "外国语学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/数学与系统科学学院/README.md",
+      "bytes": 880,
+      "lines": 16,
+      "sha256": "7a85b4bc5194f95bcde570d1d50df4dcd03fdbc077b98285786237223fb923d8",
+      "title": "数学与系统科学学院研究生培养方案\r",
+      "headings": [
+        "数学与系统科学学院研究生培养方案\r",
+        "2026版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/数学与系统科学学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1682,
+      "lines": 13,
+      "sha256": "2b4a1601c17afe4d1369df18581ee38f14d682bef73bff71ca5d711d95b9c761",
+      "title": "数学与系统科学学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "数学与系统科学学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/机械工程学院/README.md",
+      "bytes": 2316,
+      "lines": 36,
+      "sha256": "396c01cc4a5ceef681ed3a7acc7c6a2ccd1f251fdc569a776cfe4ee335af71a2",
+      "title": "机械工程学院研究生培养方案\r",
+      "headings": [
+        "机械工程学院研究生培养方案\r",
+        "2026版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r",
+        "校方合编关联方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/机械工程学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 2416,
+      "lines": 15,
+      "sha256": "45af771ae2815a1fa2158e59ddf75ad916dd88e4adc44a8c528251d5f7d35e62",
+      "title": "机械工程学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "机械工程学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/材料学部/README.md",
+      "bytes": 1418,
+      "lines": 26,
+      "sha256": "a5ffc185ff12b9d9c14538ab6705d03a3e603eaee51cea8211c02fe74775d102",
+      "title": "材料学部研究生培养方案\r",
+      "headings": [
+        "材料学部研究生培养方案\r",
+        "2025版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/材料学部/校方合编摘录（版本待核）/README.md",
+      "bytes": 1678,
+      "lines": 12,
+      "sha256": "edba8926e7e48c8e73efa55713217de13bd6f1d284efa018d4a39dba07b69452",
+      "title": "材料学部：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "材料学部：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/校方合编原件/2018版历史方案目录.md",
+      "bytes": 8508,
+      "lines": 116,
+      "sha256": "3f7800aa0f4f46b4153ad9b081a13f90b677380e68b31f138c822704e0300305",
+      "title": "2018版全校研究生培养方案历史原件\r",
+      "headings": [
+        "2018版全校研究生培养方案历史原件\r",
+        "武汉科技大学学术学位研究生培养方案（2018版）\r",
+        "武汉科技大学专业学位研究生培养方案（2018版）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/校方合编原件/README.md",
+      "bytes": 964,
+      "lines": 9,
+      "sha256": "e6e41efbf2b395586d9d792864eee562a75ed986c6358fa4507177257a5eb374",
+      "title": "校方合编研究生培养方案原件\r",
+      "headings": [
+        "校方合编研究生培养方案原件\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/汽车与交通工程学院/README.md",
+      "bytes": 5183,
+      "lines": 88,
+      "sha256": "37c64d7acfa2420439a27b2cd3bee446c05237644b4c4fd90855855eda3c3da6",
+      "title": "汽车与交通工程学院研究生培养方案\r",
+      "headings": [
+        "汽车与交通工程学院研究生培养方案\r",
+        "2026低空技术与工程学术硕士\r",
+        "2026低空技术与工程学术博士\r",
+        "2025车辆工程学术硕士\r",
+        "2025机械工程学术博士\r",
+        "2025机械工程硕博连读与直博\r",
+        "2025机械硕士卓越工程师\r",
+        "2025机械专业硕士\r",
+        "2025交通运输工程学术硕士\r",
+        "2025交通运输硕士卓越工程师\r",
+        "2025交通运输专业硕士\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/汽车与交通工程学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1352,
+      "lines": 11,
+      "sha256": "68fdff30fa7c2660ea816c3d1475dc8db815e96f3923e8062d4bd37d8e2e3e92",
+      "title": "汽车与交通工程学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "汽车与交通工程学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/法学与经济学院/README.md",
+      "bytes": 2526,
+      "lines": 35,
+      "sha256": "7b93172aa050f9e6e0fc090c6e18a563864f47d1e3d67346d99eb0d4206fc857",
+      "title": "法学与经济学院研究生培养方案\r",
+      "headings": [
+        "法学与经济学院研究生培养方案\r",
+        "2025版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r",
+        "校方合编关联方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/法学与经济学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1905,
+      "lines": 13,
+      "sha256": "f5348c7bfc7c6fb07163f16d161d474a053024b94a1d2ef96ba3e4fb39610792",
+      "title": "法学与经济学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "法学与经济学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/物理与力学学院/README.md",
+      "bytes": 1315,
+      "lines": 25,
+      "sha256": "a75333eaa5f487954000841754c6b20e7d50c658348f2e5710507c745f844c0e",
+      "title": "物理与力学学院研究生培养方案\r",
+      "headings": [
+        "物理与力学学院研究生培养方案\r",
+        "2026版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/物理与力学学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1754,
+      "lines": 13,
+      "sha256": "e744baf3abebac1ba2f38e1d51c127568f30990035814e6887c46802579e0351",
+      "title": "物理与力学学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "物理与力学学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/生命科学与健康学院/README.md",
+      "bytes": 2289,
+      "lines": 40,
+      "sha256": "4617c3f51808faeface097cc7def720360cb72d8b1cd7ccef561448d53dbb853",
+      "title": "生命科学与健康学院研究生培养方案\r",
+      "headings": [
+        "生命科学与健康学院研究生培养方案\r",
+        "2026生物医药工程学术博士\r",
+        "2026生物医药工程硕博连读\r",
+        "2026生物与医药专业硕士\r",
+        "2026生物学学术硕士\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/生命科学与健康学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1670,
+      "lines": 12,
+      "sha256": "1629a7b1c7de6ebee8cf1c36e4367ef9a97f2b1625777e6974bb75073a856825",
+      "title": "生命科学与健康学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "生命科学与健康学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/电子信息学院/README.md",
+      "bytes": 448,
+      "lines": 8,
+      "sha256": "4625869674d207d8b4cb2d2ec37f1ced8deb8f1ea4a06f2cf6545d3a34aa3e48",
+      "title": "电子信息学院研究生培养方案\r",
+      "headings": [
+        "电子信息学院研究生培养方案\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/电子信息学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1505,
+      "lines": 11,
+      "sha256": "26a45e1ad3b573b9fa463fadc6c70aae6b8c4ae78af6c2c50153663925916922",
+      "title": "电子信息学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "电子信息学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/管理学院/README.md",
+      "bytes": 4737,
+      "lines": 78,
+      "sha256": "c6d20a2419b8f4d830a6cf04af812bec14274dbccaf0f1f9bde1b75909d2010c",
+      "title": "管理学院研究生培养方案\r",
+      "headings": [
+        "管理学院研究生培养方案\r",
+        "2025会计专业硕士MPAcc\r",
+        "2025管理科学与工程学术硕士\r",
+        "2025管理科学与工程硕博连读与直博\r",
+        "2025管理科学与工程学术博士\r",
+        "2025工商管理学学术硕士\r",
+        "2025工商管理专业硕士MBA\r",
+        "2025工程管理硕士物流工程与管理\r",
+        "2025工程管理硕士工程管理\r",
+        "校方合编摘录（版本待核）\r",
+        "校方合编关联方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/管理学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 2360,
+      "lines": 15,
+      "sha256": "a7a2a81a316af202bb27a4d5cec4fe622cc971e4e1711e175d4623bf46c6d357",
+      "title": "管理学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "管理学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/艺术与设计学院/README.md",
+      "bytes": 1077,
+      "lines": 22,
+      "sha256": "fc6662eacac106f253e9b994ecc90c3dd18f27ed299d33f77caa22db218f5316",
+      "title": "艺术与设计学院研究生培养方案\r",
+      "headings": [
+        "艺术与设计学院研究生培养方案\r",
+        "2025级硕士研究生培养方案\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/艺术与设计学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1394,
+      "lines": 11,
+      "sha256": "b905fd8d0ad23f13e07bd8f8c1316ec4d6cae28fee4469695f7200dfae99dcb9",
+      "title": "艺术与设计学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "艺术与设计学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/计算机科学与技术学院/README.md",
+      "bytes": 1363,
+      "lines": 22,
+      "sha256": "942f9bd8c04e649935d87d4532ecfaee659c3bff48260c0b9572b07cb42cc4ad",
+      "title": "计算机科学与技术学院研究生培养方案\r",
+      "headings": [
+        "计算机科学与技术学院研究生培养方案\r",
+        "2026级研究生培养方案\r",
+        "校方合编摘录（版本待核）\r",
+        "校方合编关联方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/计算机科学与技术学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1388,
+      "lines": 11,
+      "sha256": "c223e54631069ac0d26e1302ebb95e3eef808b8ce15ec1e1c7f95ef8d60a4640",
+      "title": "计算机科学与技术学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "计算机科学与技术学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/资源与环境工程学院/README.md",
+      "bytes": 1240,
+      "lines": 16,
+      "sha256": "e61113dafbd2e21a5b39be125ee327027e7f019172062b2c5860367ac96534b1",
+      "title": "资源与环境工程学院研究生培养方案\r",
+      "headings": [
+        "资源与环境工程学院研究生培养方案\r",
+        "2025版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/资源与环境工程学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 2988,
+      "lines": 18,
+      "sha256": "00b7c6d5e00d5db596a862390f45520f52b5f377edf7a9dcdc7d69e5638e0d7f",
+      "title": "资源与环境工程学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "资源与环境工程学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/马克思主义学院/README.md",
+      "bytes": 3457,
+      "lines": 32,
+      "sha256": "5beaf325f4b4061866127106c1f8588de0d2b13e4833dff5375d7803198f4625",
+      "title": "马克思主义学院研究生培养方案\r",
+      "headings": [
+        "马克思主义学院研究生培养方案\r",
+        "2024级学术硕士培养方案\r",
+        "2025版研究生培养方案\r",
+        "校方合编摘录（版本待核）\r",
+        "校方域名直链副本（版本待核）\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/马克思主义学院/校方合编摘录（版本待核）/README.md",
+      "bytes": 1883,
+      "lines": 13,
+      "sha256": "2ef34fff09daebe05e02ecc42341a1b1d0dce321c04728bb6ce98f162897519f",
+      "title": "马克思主义学院：校方合编方案摘录（版本待核）\r",
+      "headings": [
+        "马克思主义学院：校方合编方案摘录（版本待核）\r",
+        "摘录\r"
+      ]
+    },
+    {
+      "path": "docs/curricula/研究生/马德里康普顿斯学院/README.md",
+      "bytes": 237,
+      "lines": 4,
+      "sha256": "a55c9c965ef88f49207102da63bf019d1a9d23298722206e844613b97f86118c",
+      "title": "马德里康普顿斯学院研究生培养方案\r",
+      "headings": [
+        "马德里康普顿斯学院研究生培养方案\r"
+      ]
+    },
+    {
+      "path": "docs/curricula-directory.md",
+      "bytes": 10710,
+      "lines": 60,
+      "sha256": "5a4a4ed9b2484e0e733a30adcc280bea805ef5c5a9d09b285969c9e6fb2f5bc2",
+      "title": "培养方案页面",
+      "headings": [
+        "培养方案页面",
+        "交互与样式",
+        "数据来源与边界",
+        "更新",
+        "验证记录"
+      ]
+    },
+    {
+      "path": "docs/food-integration.md",
+      "bytes": 6725,
+      "lines": 54,
+      "sha256": "965167ace4bbe76ff544b8092a72f35ed8a724a478c437f48daee75fcda6931c",
+      "title": "美食页面接入",
+      "headings": [
+        "美食页面接入",
+        "展示布局",
+        "复用与适配",
+        "接口和数据语义",
+        "本地运行",
+        "部署边界",
+        "本轮验证（2026-09-22）"
+      ]
+    },
+    {
+      "path": "docs/major-editing-guide.md",
+      "bytes": 7029,
+      "lines": 99,
+      "sha256": "83be5f64edb08e2ac18cbf9893017b2eee5afc77a6d9a2cc8d5f339fa7c01e20",
+      "title": "本科专业列表填写指南",
+      "headings": [
+        "本科专业列表填写指南",
+        "目标与当前范围",
+        "修改入口",
+        "新增一个学院的步骤",
+        "查证地点与官网",
+        "验证与交接"
+      ]
+    },
+    {
+      "path": "docs/major-mvp-sources.md",
+      "bytes": 9324,
+      "lines": 61,
+      "sha256": "933ea50fcb3b3367508b81f5888e6369c4d0f25aefac0066675e85c5cbe18d58",
+      "title": "本科专业卡片来源与核对记录",
+      "headings": [
+        "本科专业卡片来源与核对记录",
+        "本轮补全",
+        "学院、官网与地点字段",
+        "专业范围与已知差异",
+        "源码入口与维护"
+      ]
+    },
+    {
+      "path": "docs/major-research-agent.md",
+      "bytes": 18824,
+      "lines": 91,
+      "sha256": "58f18e39e4d7e1de9b2f9e444767e5c42230016ecfcf6190cda7b832801ebd91",
+      "title": "武汉科技大学本科专业列表补全：官方资料检索",
+      "headings": [
+        "武汉科技大学本科专业列表补全：官方资料检索",
+        "先给结论",
+        "统一来源",
+        "尚未做卡片的学院与专业",
+        "不能静默合并的官方差异",
+        "当前卡片基线（不重复改源码）",
+        "已确认与待核实边界",
+        "已确认",
+        "待核实或不要直接写入卡片的内容",
+        "建议的后续录入顺序"
+      ]
+    },
+    {
+      "path": "docs/navigation-discovery-sources.md",
+      "bytes": 19606,
+      "lines": 143,
+      "sha256": "fda3a5a0f5be1b3e4f289ddd7ff579688e9fb0e8eb0fd2b96927cb991c0bde2f",
+      "title": "发现更多：扩充来源",
+      "headings": [
+        "发现更多：扩充来源",
+        "本地验证",
+        "电脑入门课程补充（78 个入口）",
+        "历史验证（77 个入口）",
+        "首次扩充验证（68 个入口）",
+        "导航扩展：考试与升学及已移除条目",
+        "编程与开发（2026-09-24）",
+        "AI 助手",
+        "导航补充：在线工具、设计与写作",
+        "验证边界",
+        "软件下载（用户指定）",
+        "国外 AI 助手补充",
+        "在线学习补充：你缺失的那门计算机课"
+      ]
+    },
+    {
+      "path": "docs/navigation-sources.md",
+      "bytes": 9460,
+      "lines": 67,
+      "sha256": "dff91b2546d234880716cb94d4b4317d017af6132ac1ab5ac4686871cc95f785",
+      "title": "武科大导航链接来源",
+      "headings": [
+        "武科大导航链接来源",
+        "教务学习",
+        "校园服务",
+        "升学就业",
+        "未收录与维护边界",
+        "Wiki 与通用平台",
+        "初版本地验证（2026-09-24）"
+      ]
+    },
+    {
+      "path": "docs/nearby-map.md",
+      "bytes": 11111,
+      "lines": 71,
+      "sha256": "e4a8248f310040f3587eae0cd42987c65e77feb13181e7a88958b38983fe1f52",
+      "title": "周边去处地图",
+      "headings": [
+        "周边去处地图",
+        "实现与成本",
+        "坐标来源",
+        "验证"
+      ]
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 5723,
+      "lines": 71,
+      "sha256": "b3b28e29232bec914a8fc1579b1656e55b76434f9ed7912c0d86fae898dacecc",
+      "title": "WUST Wiki",
+      "headings": [
+        "WUST Wiki",
+        "前言",
+        "这里有什么",
+        "一起来写",
+        "本地运行",
+        "维护说明与出处"
+      ]
+    },
+    {
+      "path": "docs/schedule-deployment.md",
+      "bytes": 5555,
+      "lines": 67,
+      "sha256": "47c4394e3788d7948b99fdc4462d6144cb9874ab910100338702553d232cc406",
+      "title": "学校课表后端",
+      "headings": [
+        "学校课表后端",
+        "Wiki 调用",
+        "旧接口兼容",
+        "部署与维护",
+        "验证边界"
+      ]
+    },
+    {
+      "path": "docs/schedule-feasibility.md",
+      "bytes": 10352,
+      "lines": 89,
+      "sha256": "54f2f929886283efaa07357bbd4404b8cadcad9f2b7b34f47444525c6b533eaa",
+      "title": "课表查询接入可行性",
+      "headings": [
+        "课表查询接入可行性",
+        "结论",
+        "学习通：实测证据",
+        "学校与武科大助手：认证边界",
+        "建议的实现范围",
+        "补充：学习通扫码登录",
+        "补充：学校微信扫码登录"
+      ]
+    },
+    {
+      "path": "docs/schedule-login-templates.md",
+      "bytes": 10634,
+      "lines": 78,
+      "sha256": "14a3f25233e4327c0f611e85292274e438831fe90b79d41f5ec19ce319d8fafa",
+      "title": "课表扫码登录实现模板",
+      "headings": [
+        "课表扫码登录实现模板",
+        "一条命令启动",
+        "三个方案的实际边界",
+        "源码入口与复用分类",
+        "会话与终止约定",
+        "契约来源",
+        "本次验证记录"
+      ]
+    },
+    {
+      "path": "docs/schedule-production.md",
+      "bytes": 7588,
+      "lines": 52,
+      "sha256": "288b3d685c4e3a92813cd200627b7b55d19eb5157bd350f5025775116455d40b",
+      "title": "学校课表正式版",
+      "headings": [
+        "学校课表正式版",
+        "实现边界",
+        "七天缓存",
+        "验证",
+        "加载性能（2026-09-24）"
+      ]
+    },
+    {
+      "path": "docs/schedule-rendering-research.md",
+      "bytes": 7878,
+      "lines": 68,
+      "sha256": "9e8cc812dcf1a242d128a2fc651ec0aeeafa562abb0ccd3ac2d317a5dbb685a6",
+      "title": "课表渲染与七天缓存方案",
+      "headings": [
+        "课表渲染与七天缓存方案",
+        "交互样例",
+        "现有边界",
+        "候选比较",
+        "推荐展示",
+        "七天保留",
+        "实现前后应验证"
+      ]
+    },
+    {
+      "path": "docs/visual-refinement.md",
+      "bytes": 5510,
+      "lines": 50,
+      "sha256": "1b4563a0e08b263526b9c913522239bc0969bc226923e522857736743374efcc",
+      "title": "视觉与交互调整（2026-09-24）",
+      "headings": [
+        "视觉与交互调整（2026-09-24）",
+        "实际改动",
+        "验证",
+        "单独回退本轮改动"
+      ]
+    },
+    {
+      "path": "mobile/foundation-integration.md",
+      "bytes": 5053,
+      "lines": 49,
+      "sha256": "2867990dee713196412ae8b9805bd40b554edb93edac86cea479c9697f95d640",
+      "title": "0.6.3 统一认证与业务会话集成\r",
+      "headings": [
+        "0.6.3 统一认证与业务会话集成\r",
+        "源码与完整接口\r",
+        "实测与未验证边界\r",
+        "构建和交付\r"
+      ]
+    },
+    {
+      "path": "mobile/licenses/WUSTFoundation-NOTICE.md",
+      "bytes": 1474,
+      "lines": 16,
+      "sha256": "c9b8ae279d34e8da6339e03044416bfe9cc6d4ce7772fdadc4bdab64e33e7f79",
+      "title": "第三方来源\r",
+      "headings": [
+        "第三方来源\r"
+      ]
+    },
+    {
+      "path": "mobile/migration/academic-port.md",
+      "bytes": 16454,
+      "lines": 283,
+      "sha256": "04bc0c744000b6875ef625004896d31ac4b52b2869120793cbc3cacd26df8d5a",
+      "title": "Dart 教务模块接口与移植记录\r",
+      "headings": [
+        "Dart 教务模块接口与移植记录\r",
+        "入口\r",
+        "通用返回模型与 UI 调用\r",
+        "resource 接口\r",
+        "schedule\r",
+        "grades\r",
+        "student\r",
+        "exams\r",
+        "credits\r",
+        "calendar\r",
+        "training-plan\r",
+        "raw-schedule\r",
+        "授权与错误\r",
+        "来源与适配分类\r",
+        "实测及复跑\r"
+      ]
+    },
+    {
+      "path": "mobile/migration/api.md",
+      "bytes": 16322,
+      "lines": 159,
+      "sha256": "b2f9f370ff680bb95e0e87ba604bb454ed2512a5bb2bec3398f3c7874f255245",
+      "title": "移动端接口总册（0.6.3）\r",
+      "headings": [
+        "移动端接口总册（0.6.3）\r",
+        "应用入口\r",
+        "resource 索引\r",
+        "通用结果与界面动作\r",
+        "登录、重试和并发\r",
+        "HTTP、Cookie 与编码\r",
+        "Android 能力接口\r",
+        "存储与迁移\r",
+        "0.6.3 统一认证与各业务会话\r",
+        "统一过程状态\r"
+      ]
+    },
+    {
+      "path": "mobile/migration/campus-port.md",
+      "bytes": 33766,
+      "lines": 339,
+      "sha256": "1640a3f56b73765ed2d484573a3f9a64278e4d1a841816b2e770b86316f88366",
+      "title": "0.6.3 授权合同更新\r",
+      "headings": [
+        "0.6.3 授权合同更新\r",
+        "校园服务 Dart 移植与接口合同\r",
+        "来源与实现分类\r",
+        "依赖合同与生命周期\r",
+        "通用结果及调用动作\r",
+        "资源与选项总表\r",
+        "通知接口详情\r",
+        "`notices`\r",
+        "`notice-detail`\r",
+        "`notice-file`\r",
+        "图书馆接口详情\r",
+        "校车与第二课堂\r",
+        "`shuttle`\r",
+        "`second-class`\r",
+        "胖乖接口详情\r",
+        "`laundry`\r",
+        "`laundry-shops`\r",
+        "`laundry-devices`\r",
+        "`laundry-sms`\r",
+        "`laundry-login`\r",
+        "`laundry-orders`\r",
+        "`laundry-order`\r",
+        "错误对象\r",
+        "合成调用示例\r",
+        "验证与复跑\r",
+        "Figure-it-out 工作流与决策记录\r"
+      ]
+    },
+    {
+      "path": "mobile/migration/dart-0.6.0-integration.md",
+      "bytes": 6283,
+      "lines": 69,
+      "sha256": "486567a13663d63008345f46c5dac214fe38cf6e3fd89dda941ca72113361d71",
+      "title": "0.6.0 Dart 业务集成与验证\r",
+      "headings": [
+        "0.6.0 Dart 业务集成与验证\r",
+        "登录和使用\r",
+        "入口与实现\r",
+        "接口与源码\r",
+        "已验证\r",
+        "未验证边界\r",
+        "构建\r"
+      ]
+    },
+    {
+      "path": "mobile/migration/dart-0.6.1-integration.md",
+      "bytes": 8758,
+      "lines": 85,
+      "sha256": "5612730a15b84b8af7c99cb2a61635e11783a6a8b223a1ebdcdc6f96340da219",
+      "title": "0.6.1 Dart 业务集成与验证\r",
+      "headings": [
+        "0.6.1 Dart 业务集成与验证\r",
+        "0.6.0现场回归与0.6.1修复\r",
+        "登录和使用\r",
+        "入口与实现\r",
+        "接口与源码\r",
+        "验证记录（下列业务范围为0.6.0历史，新增0.6.1证据另列）\r",
+        "未验证边界\r",
+        "构建\r",
+        "0.6.1最终交付检查\r"
+      ]
+    },
+    {
+      "path": "mobile/migration/dart-plan.md",
+      "bytes": 4010,
+      "lines": 34,
+      "sha256": "4992c062c8afc633728de3a3d01e1b720115d569f8d554cae4d54393293c8f41",
+      "title": "Dart 业务迁移工作流",
+      "headings": [
+        "Dart 业务迁移工作流",
+        "验收谓词",
+        "阶段与分工",
+        "模块合同"
+      ]
+    },
+    {
+      "path": "mobile/migration/slider-0.6.1.md",
+      "bytes": 7015,
+      "lines": 65,
+      "sha256": "e1d23ef714096afdc7a147ea3e002562dfa006025150025b226a1978769f38e4",
+      "title": "0.6.1 滑块回归与测量\r",
+      "headings": [
+        "0.6.1 滑块回归与测量\r",
+        "测量合同\r",
+        "已复现\r",
+        "修复内容\r",
+        "复跑\r",
+        "中间版本：只加入变速与漂移\r",
+        "定位与运动提交隔离\r",
+        "相同密文，仅延后提交\r",
+        "最终固定30轮结果\r"
+      ]
+    },
+    {
+      "path": "mobile/migration/swift-0.5.0-integration.md",
+      "bytes": 6284,
+      "lines": 65,
+      "sha256": "7d66715eeb14a2fb7a8f899e97ac1f58f23bec41e71ea2cea0b3812afd441212",
+      "title": "0.5.0 本机教务集成与验证\r",
+      "headings": [
+        "0.5.0 本机教务集成与验证\r",
+        "调用与登录\r",
+        "入口及呈现\r",
+        "验证结果\r",
+        "构建和源码入口\r"
+      ]
+    },
+    {
+      "path": "mobile/migration/unified-0.6.3.md",
+      "bytes": 4262,
+      "lines": 34,
+      "sha256": "c3ea4daffd5536797455f6fc44b057f14c1e65c41ae9db7c5700d1febb678404",
+      "title": "0.6.3 统一认证、业务会话与过程状态\r",
+      "headings": [
+        "0.6.3 统一认证、业务会话与过程状态\r",
+        "协议选择与来源\r",
+        "恢复和失败\r",
+        "统一过程状态\r",
+        "已验证与边界\r"
+      ]
+    },
+    {
+      "path": "mobile/README.md",
+      "bytes": 15638,
+      "lines": 148,
+      "sha256": "24ac27f772531a53d622c255b2c7221e74a5c1c06b9951c99dfc9e7bf5cc2f0f",
+      "title": "武科大 Wiki 安卓客户端\r",
+      "headings": [
+        "武科大 Wiki 安卓客户端\r",
+        "0.6.15 页面间距与洗衣订单\r",
+        "0.6.14 周次选择与页面布局\r",
+        "0.6.13 自定义课程\r",
+        "0.6.12 设置、教务同步与学校通知\r",
+        "0.6.10 生活工具\r",
+        "0.6.9 首页工具分类\r",
+        "0.6.8 首页与主修进度\r",
+        "0.6.7 首页固定工具\r",
+        "0.6.6 首页与常用地点\r",
+        "0.6.5 图书馆、洗衣机与课表\r",
+        "0.6.4 首页与工具\r",
+        "0.6.3 考试倒计时与校内服务\r",
+        "0.6.3 工具二级页预览\r",
+        "数据与页面\r",
+        "0.6.3 本机教务与校园服务\r",
+        "构建\r",
+        "安卓更新发布\r"
+      ]
+    },
+    {
+      "path": "mobile/reference-layout.md",
+      "bytes": 7257,
+      "lines": 53,
+      "sha256": "7820d6c3ff8434c46169b6182476c72190e8c9d1df0e16f195a8fbb490301002",
+      "title": "武科大助手 5.3.1.150 页面拆包记录",
+      "headings": [
+        "武科大助手 5.3.1.150 页面拆包记录",
+        "检查方法和证据范围",
+        "原版的页面结构",
+        "Wiki 客户端的导航",
+        "周课表的布局和操作",
+        "工具二级页"
+      ]
+    },
+    {
+      "path": "mobile/release-notes.txt",
+      "bytes": 120,
+      "lines": 2,
+      "sha256": "e32cf16ab48f680ab9914ab40dbc370a654fceba7debff3648661a5ddb8a947f",
+      "title": "release-notes.txt",
+      "headings": []
+    },
+    {
+      "path": "README.md",
+      "bytes": 3599,
+      "lines": 91,
+      "sha256": "038fededc80894b8a30002f5926660530788ccd9d18d884fb457e5c66d943594",
+      "title": "WUST Wiki",
+      "headings": [
+        "WUST Wiki",
+        "项目简介",
+        "环境要求",
+        "快速开始（Web）",
+        "常用命令",
+        "参与编辑与贡献",
+        "构建 Android 客户端",
+        "目录概览",
+        "致谢与许可"
+      ]
+    },
+    {
+      "path": "research/android-custom-courses.md",
+      "bytes": 18258,
+      "lines": 75,
+      "sha256": "f9a154a3399f23eb575bbfc118e7db937d38e31358af6164a862cfb94ad7fcb2",
+      "title": "WUST Wiki 安卓端自定义课程调研",
+      "headings": [
+        "WUST Wiki 安卓端自定义课程调研",
+        "社区反馈",
+        "成熟学生课表和多来源日历",
+        "上游实现与官方说明",
+        "成熟日历的重复课与调课处理",
+        "WUST 现状与首期落点",
+        "操作与数据规则",
+        "实现顺序",
+        "验收样例"
+      ]
+    },
+    {
+      "path": "research/campus-wiki-writing-2026-09-24.md",
+      "bytes": 4881,
+      "lines": 46,
+      "sha256": "ec3dd203c51fcd655e45872aa194b3dc865ee7bc9e81c005973e5dddabf7e0e5",
+      "title": "校园 Wiki 开篇写法参考",
+      "headings": [
+        "校园 Wiki 开篇写法参考",
+        "阅读记录",
+        "USTC 不完全入学指南",
+        "南科手册",
+        "NJUPT NAVI",
+        "西邮 Wiki 与 SJTU Wiki（主 agent 阅读）",
+        "当前正文的具体问题",
+        "本次改写建议"
+      ]
+    },
+    {
+      "path": "research/coder-implementation.md",
+      "bytes": 1774,
+      "lines": 25,
+      "sha256": "e8b68809d86aa6b9ce87912a43fa721fd0e103297501ce2bf348e659a85a7046",
+      "title": "Coder 目录实现与验证",
+      "headings": [
+        "Coder 目录实现与验证",
+        "实现",
+        "验证"
+      ]
+    },
+    {
+      "path": "research/component-motion-visual-audit-2026-09-24.md",
+      "bytes": 24316,
+      "lines": 161,
+      "sha256": "1e1a6589a7bada33840ad1ed46bb3138ab81d168b987ff724eaba69cba39d783",
+      "title": "WUST Wiki / 博客组件、动效与视觉优化研究",
+      "headings": [
+        "WUST Wiki / 博客组件、动效与视觉优化研究",
+        "范围与判断方式",
+        "已有能力：避免重复建设",
+        "候选组件与页面优先级",
+        "浏览器观察与视觉优化",
+        "动画：新增位置与建议参数",
+        "实施前需复核的源码风险",
+        "建议实施顺序与本轮交付",
+        "技术依据与适合本项目的做法",
+        "1. 小型状态切换优先沿用 Vue 与现有 WikiMotion",
+        "2. 列表动画用于保留位置感，不用于装饰每一条数据",
+        "3. 新业务组件装配现有 UI 原件",
+        "4. 减少动态效果覆盖 CSS 和 JavaScript 两条路径",
+        "5. 滚动驱动动画只做渐进增强",
+        "6. View Transition 属于备选研究，不是本轮默认方案",
+        "后续落地验证边界"
+      ]
+    },
+    {
+      "path": "research/curricula-expansion-2026-10-01.md",
+      "bytes": 3972,
+      "lines": 34,
+      "sha256": "b29c959a3480300e51dc604112429b6b0d0112c22f288d89626c03fe2cf3974b",
+      "title": "培养方案补充检索与页面接入",
+      "headings": [
+        "培养方案补充检索与页面接入",
+        "本轮成果",
+        "仍未覆盖的范围",
+        "来源与核验记录",
+        "页面改进与验证入口"
+      ]
+    },
+    {
+      "path": "research/curricula-followup-2026-10-02.md",
+      "bytes": 5213,
+      "lines": 41,
+      "sha256": "b9d27605461116808c1b997cd8fd2c4d52f6d6ea211ce094e5f6b0087595b562",
+      "title": "培养方案继续检索及完成核对",
+      "headings": [
+        "培养方案继续检索及完成核对",
+        "新取得原件",
+        "补齐既有扫描目录",
+        "本科覆盖及访问边界",
+        "页面及维护改进"
+      ]
+    },
+    {
+      "path": "research/curricula-followup-2026-11-30.md",
+      "bytes": 14969,
+      "lines": 52,
+      "sha256": "c0e2d1a736ffcb0d659c1ec338d5b623e2a662fff36f74d7adb189c908daf559",
+      "title": "培养方案补充检索（2026-11-30）",
+      "headings": [
+        "培养方案补充检索（2026-11-30）",
+        "研究生验证码附件补全",
+        "本科生院2017级历史原件",
+        "人工智能学院2025版与香涛空表复查"
+      ]
+    },
+    {
+      "path": "research/curricula-followup-2026-12-01.md",
+      "bytes": 12141,
+      "lines": 98,
+      "sha256": "ae0976009faaf82d30ab91b8c586b89280d1c5a2b61dc8a70622e20792a80692",
+      "title": "培养方案补充检索（2026-12-01）\r",
+      "headings": [
+        "培养方案补充检索（2026-12-01）\r",
+        "待核的2023年辅修材料\r",
+        "待核的2024年微专业课程清单\r",
+        "教务入口会话复核\r",
+        "数字经济与贸易微专业页面复核\r",
+        "2024级资源智能提取双学士项目\r",
+        "2018级网络工程中外合作办学原件的专业标注\r",
+        "未归档专业的招生时间线\r",
+        "智能医学微专业\r",
+        "2026年微专业课程清单\r",
+        "数字人文与新媒体微专业\r",
+        "人工智能微专业\r",
+        "三份微专业原件\r",
+        "2023年智能建造微专业课程表\r",
+        "生物智能、金融科技与智能交通微专业\r",
+        "创新创业管理和智能医学微专业\r",
+        "光电信息与材料物理线索\r",
+        "本科生院五份微专业原件\r",
+        "材料与冶金计算仿真原件来源复核\r",
+        "2025年微专业课程清单\r",
+        "2020级计算机辅修课程表复核\r",
+        "工程管理辅修缺口\r",
+        "马德里康普顿斯学院专业介绍补充\r",
+        "公共艺术合作办学与储能专业线索\r"
+      ]
+    },
+    {
+      "path": "research/curricula-graduate-followup-2026-10-02.md",
+      "bytes": 12599,
+      "lines": 128,
+      "sha256": "b04e75e5dc5893b1bec8c908f7eb0d072a246e652034a360cfd3d1b0d2c50c97",
+      "title": "研究生培养方案历史与留学版本追加核验（2026-10-02）\r",
+      "headings": [
+        "研究生培养方案历史与留学版本追加核验（2026-10-02）\r",
+        "计算机科学与技术学院：2024级研究生培养方案（附件1）\r",
+        "计算机科学与技术学院：2024级研究生培养方案（附件2）\r",
+        "城市建设学院：2024级设计研究生培养方案\r",
+        "化学与化工学院：2024版学术学位研究生培养方案\r",
+        "化学与化工学院：2024版专业学位研究生培养方案\r",
+        "化学与化工学院：2024版留学研究生培养方案\r",
+        "人工智能与自动化学院：2024版研究生培养方案\r",
+        "人工智能与自动化学院：2024版留学研究生培养方案\r",
+        "适用边界\r",
+        "未取得的线索\r",
+        "第二批新增PDF：外语2024与生科2024/2025\r",
+        "化工2017留学生中英文DOCX已取得\r"
+      ]
+    },
+    {
+      "path": "research/curricula-graduate-sources-2026-09-30.md",
+      "bytes": 12334,
+      "lines": 114,
+      "sha256": "4a0c79068f983a9e76892d1b1699d9a481696e44bd15f7c0260c9b52eb478890",
+      "title": "研究生培养方案补充检索\r",
+      "headings": [
+        "研究生培养方案补充检索\r",
+        "已归档的真正新增版本\r",
+        "化工正文位置\r",
+        "城建正文位置\r",
+        "来源扩展与现有重复来源\r",
+        "访问边界\r",
+        "19个已有研究生培养单位逐院复核表\r",
+        "可扩展的历史与留学原件线索（未导入当年方案）\r",
+        "全校2018历史汇编已取得\r",
+        "2025化工留学研究生原件已独立归档\r"
+      ]
+    },
+    {
+      "path": "research/curricula-scanned-headings-2026-10-02.md",
+      "bytes": 2352,
+      "lines": 35,
+      "sha256": "e9c4a2a7825e8eae5fb588579d41a889a6de6a18bf4bf8c424ff69d9d82be15d",
+      "title": "2026扫描版研究生方案目录核验",
+      "headings": [
+        "2026扫描版研究生方案目录核验",
+        "计算机科学与技术学院",
+        "数学与系统科学学院"
+      ]
+    },
+    {
+      "path": "research/curricula-specialized-followup-2026-10-02.md",
+      "bytes": 5036,
+      "lines": 39,
+      "sha256": "38e879fd7a253c6c4c80dc3829944df17ccb9151f7e67dac32eb6d9d3c72bc8c",
+      "title": "医学、自动化、数理学院培养方案继续检索",
+      "headings": [
+        "医学、自动化、数理学院培养方案继续检索",
+        "实际新增原件",
+        "本科缺口与实测证据",
+        "人工智能与自动化学院",
+        "医学部与公共卫生",
+        "数学与物理",
+        "访问状态边界"
+      ]
+    },
+    {
+      "path": "research/curricula-specialized-sources-2026-09-30.md",
+      "bytes": 5418,
+      "lines": 30,
+      "sha256": "d1bcc60318f7386fdfb521f18ddc3f87c80eef7eaa9b089e37c80f6da504fb2f",
+      "title": "本科培养方案专项补充检索",
+      "headings": [
+        "本科培养方案专项补充检索",
+        "已新增官方原件",
+        "去重及检索边界",
+        "网络验证说明"
+      ]
+    },
+    {
+      "path": "research/curricula-undergrad-followup-2026-10-02.md",
+      "bytes": 7315,
+      "lines": 60,
+      "sha256": "1c840cc8f612147c3f792305a48ed837799f91474f59df58b5de97c92422e60b",
+      "title": "本科培养方案缺口再检索：材料、冶能、机械、管理、艺术、体育",
+      "headings": [
+        "本科培养方案缺口再检索：材料、冶能、机械、管理、艺术、体育",
+        "材料学院：目录可见，专业原页要求认证",
+        "冶金与能源：5条原页均为专业或项目介绍",
+        "机械：本科及规范/资源目录未列普通专业完整方案",
+        "管理：本科目录共17条，完整公开方案仍缺",
+        "艺术：教学动态78条，全部6页检查",
+        "体育：教学教务34条，全部4页检查",
+        "进一步可用于页面的可靠查询来源"
+      ]
+    },
+    {
+      "path": "research/curricula-undergraduate-sources-2026-09-30.md",
+      "bytes": 7643,
+      "lines": 42,
+      "sha256": "7eb8fc88d9461088cd7bbc086df9f75e88b607dbaa8cc47150b340f58bd83547",
+      "title": "本科缺口学院官方培养方案检索",
+      "headings": [
+        "本科缺口学院官方培养方案检索",
+        "已新增并核验的完整官方原件",
+        "医学部迁移附件恢复（额外新增2份）",
+        "逐学院检索结果与排除理由",
+        "网络核验方法"
+      ]
+    },
+    {
+      "path": "research/grade-display-community.md",
+      "bytes": 6982,
+      "lines": 60,
+      "sha256": "410b471a6dda68056624289b6fa0b428dff636dc6c3478a5363aff1eb72f4653",
+      "title": "社区成绩展示方案调研",
+      "headings": [
+        "社区成绩展示方案调研",
+        "精选案例",
+        "1. 武科大助手：同校产品参照",
+        "2. 福大助手：学期摘要 + 成绩卡片",
+        "3. ZJUCoursetrace：按学期组织的成绩详情",
+        "4. GPA Simulator：学期分块与绩点回溯",
+        "针对当前 Wiki 的建议（尚未实现）",
+        "验证边界"
+      ]
+    },
+    {
+      "path": "research/wenku8-flutter-motion-audit-2026-11-23.md",
+      "bytes": 69046,
+      "lines": 191,
+      "sha256": "30094eb920b88f7ccfe0bb88f5bc9f8414d420d66c33614c667d5e218fd165d4",
+      "title": "Wenku8_Flutter 动效全层级源码审计",
+      "headings": [
+        "Wenku8_Flutter 动效全层级源码审计",
+        "1. 动效时序与属性",
+        "2. 按页面层级追踪",
+        "3. 跟手、状态与中断",
+        "4. 对照武科大 Wiki 安卓端",
+        "5. 阅读器翻页与听书",
+        "6. 版本差异和公开范围",
+        "平台和玻璃控件的调用边界",
+        "附录 A　89 个语义图标",
+        "附录 B　逐文件证据索引"
+      ]
+    },
+    {
+      "path": "research/wiki-contribution-guide-2026-09-24.md",
+      "bytes": 7673,
+      "lines": 49,
+      "sha256": "5bfd2260b4ebc1db2db2887225569b8dabd74dbc9a31aa1a67e705cf64602152",
+      "title": "Wiki 贡献指南社区调研",
+      "headings": [
+        "Wiki 贡献指南社区调研",
+        "一手社区资料",
+        "推荐正文结构",
+        "本项目落地要点",
+        "一份简短自检",
+        "本轮落地与验证"
+      ]
+    },
+    {
+      "path": "research/wiki-framework-options.md",
+      "bytes": 9904,
+      "lines": 69,
+      "sha256": "d41a1a93caccefccd4691c740f271d223c715b69dd101c239fbf701f46c2dfce",
+      "title": "WUST Wiki 框架候选调查",
+      "headings": [
+        "WUST Wiki 框架候选调查",
+        "结论与决策条件",
+        "官方事实比较",
+        "参考站和博客源码审阅",
+        "Vue 组件复用的边界",
+        "中文搜索与运行版本",
+        "对校园知识库的工程建议"
+      ]
+    },
+    {
+      "path": "sources/wust-2024-freshman-guide.md",
+      "bytes": 2880,
+      "lines": 47,
+      "sha256": "1297811d4f43c7e5476a35b75201898526f56b8e473de840073c59031ff46f82",
+      "title": "《WUST 2024 级新生宝典》来源索引",
+      "headings": [
+        "《WUST 2024 级新生宝典》来源索引",
+        "来源身份",
+        "章节与 PDF 页码",
+        "使用优先级",
+        "已发现的时间差异",
+        "隐私与版权处理"
+      ]
+    },
+    {
+      "path": "templates/article.md",
+      "bytes": 265,
+      "lines": 20,
+      "sha256": "81b05bc6c96456426687329721f3e82132de1046973df231c5b938c45815bc24",
+      "title": "条目名称",
+      "headings": [
+        "核实并发布后填写，格式 YYYY-MM-DD；未填写时不会进入最近更新。",
+        "updated: '2026-09-12'",
+        "适用范围",
+        "正文",
+        "来源"
+      ]
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 7907,
+      "lines": 87,
+      "sha256": "e18eed7beac1e04b86f37818d3f30cb9e8d8923ca8ec8f6acabccf5aa8c1651c",
+      "title": "第三方来源\r",
+      "headings": [
+        "第三方来源\r",
+        "正文组件：blog-v3\r",
+        "blog-v3 原版示例组件\r",
+        "栏目与首页入口：西邮 Wiki\r",
+        "CO 导航：xupt-nav\r",
+        "导航图标：Lucide\r",
+        "文档框架：Docus\r",
+        "安卓教务与校园服务：WUSTFoundation\r",
+        "周边去处地图\r"
+      ]
+    },
+    {
+      "path": "vendor/blog-v3/example.md",
+      "bytes": 32937,
+      "lines": 1166,
+      "sha256": "7957f338c3916e2938c730bd9895670217b9999b9d4d8ab962fb4091f2f49264",
+      "title": "组件样式示例",
+      "headings": [
+        "type: story\r",
+        "在 Markdown 中使用组件\r",
+        "通过 CSS 类名控制样式\r",
+        "Markdown 语法组件\r",
+        "链接 `ProseA`\r",
+        "代码 `ProseCode`\r",
+        "代码块 `ProsePre`\r",
+        "表格 `ProseTable`\r",
+        "脚注\r",
+        "数学公式\r",
+        "许可协议和侧栏插槽\r",
+        "乐谱渲染播放\r",
+        "图表渲染\r",
+        "自定义组件\r",
+        "Alert\r",
+        "Badge\r",
+        "BlogHeader\r",
+        ":blur[Blur]\r",
+        "CardList\r",
+        "Chat\r",
+        "Copy\r",
+        "EmojiClock\r",
+        "FeedCard 和 FeedGroup\r",
+        "Folding\r",
+        "Key\r",
+        "LinkBanner\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "LinkCard\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "Pic\r",
+        "mirror: # 是否借助第三方图片加载服务，见源代码\r",
+        "zoom: false # 是否开启灯箱缩放，默认开启\r",
+        "Poetry\r",
+        "Quote\r",
+        "Tab\r",
+        "一个简单的 Tab\r",
+        "Tab\r",
+        "Timeline\r",
+        "Tip\r",
+        "VideoEmbed\r",
+        "组件使用方法\r",
+        "组件的不完美性\r"
+      ]
+    },
+    {
+      "path": "vendor/blog-v3/README.md",
+      "bytes": 6184,
+      "lines": 55,
+      "sha256": "cd06eb19cafd3ca807a854112a5bc6c2ecc636c5e54b1410b3f2593a37854274",
+      "title": "blog-v3 完整组件迁移",
+      "headings": [
+        "blog-v3 完整组件迁移",
+        "文件位置",
+        "必要适配",
+        "验证记录（2026-09-13）",
+        "许可"
+      ]
+    },
+    {
+      "path": "vendor/eat-in-wust/README.md",
+      "bytes": 582,
+      "lines": 8,
+      "sha256": "d3e0e85bb7768d3228736ff35933dcb2198c52a44ee8a3cfa06e88197e8b61a9",
+      "title": "吃在武科匿名读取客户端",
+      "headings": [
+        "吃在武科匿名读取客户端"
+      ]
+    },
+    {
+      "path": "vendor/xupt-nav/README.md",
+      "bytes": 5030,
+      "lines": 40,
+      "sha256": "53d19cae6abb7f2472b4e8bb714d3565229d9e7a62748c41a151a57a9e4e24b7",
+      "title": "CO 导航上游快照与武科大适配",
+      "headings": [
+        "CO 导航上游快照与武科大适配",
+        "精确快照",
+        "原版实现与适配边界",
+        "许可与维护"
+      ]
+    },
+    {
+      "path": "vendor/xupt-nav/upstream-README.md",
+      "bytes": 596,
+      "lines": 27,
+      "sha256": "aa3e40546153fdd68d044eb64ab4e29c439bb84d8649be2f65b9385a096bc449",
+      "title": "CO导航 - 西邮导航服务",
+      "headings": [
+        "CO导航 - 西邮导航服务",
+        "本地开发",
+        "方式一",
+        "方式二",
+        "方式三"
+      ]
+    },
+    {
+      "path": "vendor/xupt-wiki/pages/blog.md",
+      "bytes": 282,
+      "lines": 24,
+      "sha256": "235e49f15d2daa01a63709a24a22cd55a1b48ab9f93e2aab9a6922efb5dacaea",
+      "title": "个人博客列表",
+      "headings": []
+    },
+    {
+      "path": "vendor/xupt-wiki/pages/index.md",
+      "bytes": 359,
+      "lines": 25,
+      "sha256": "5bc34093602a65dcad4990b9ea29e938f762d7cb6f67e5e206f18ca28e7337d3",
+      "title": "实验室列表",
+      "headings": []
+    },
+    {
+      "path": "vendor/xupt-wiki/README.md",
+      "bytes": 6661,
+      "lines": 64,
+      "sha256": "f2ad797c2f988abd1f12108fe657a925e87674d48ec27b280926cc72d5f377ae",
+      "title": "西邮 Coder 原版组件迁移",
+      "headings": [
+        "西邮 Coder 原版组件迁移",
+        "APP 列表模板补充（2026-09-13）",
+        "原版复用范围",
+        "必要适配",
+        "行为与数据边界",
+        "检查",
+        "许可"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Android/README.md",
+      "bytes": 9328,
+      "lines": 130,
+      "sha256": "8481b6d2c4a8e9848c46256604ffa2a60247e0ec31b8d3de0e03d1a2d7ff3fb0",
+      "title": "WUSTFoundation Android",
+      "headings": [
+        "WUSTFoundation Android",
+        "使用",
+        "实现与来源",
+        "构建",
+        "视觉识别",
+        "验证",
+        "验证边界",
+        "许可"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Android/THIRD_PARTY_NOTICES.md",
+      "bytes": 1078,
+      "lines": 14,
+      "sha256": "8a6d3364ce8bd694335ec92b0f1e81a55d049cf5d10af00cd5c5f8fb87e8da05",
+      "title": "第三方来源",
+      "headings": [
+        "第三方来源"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Android/VERIFICATION.md",
+      "bytes": 6268,
+      "lines": 77,
+      "sha256": "804626a2f2a9259d69e466a773ee55ace8aba833586e9329efdc596d7d77062a",
+      "title": "APK 验证记录",
+      "headings": [
+        "APK 验证记录",
+        "登录行为",
+        "当前版本已验证",
+        "此前已完成的 Android 验证",
+        "原因及修复",
+        "验证边界",
+        "复核入口"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/CreditProgress.md",
+      "bytes": 2311,
+      "lines": 37,
+      "sha256": "c11965533480659d06046ec57938519511fc3fc4bf5ff944124653fbfd05dcfe",
+      "title": "学分完成情况查询\r",
+      "headings": [
+        "学分完成情况查询\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/Exams.md",
+      "bytes": 9148,
+      "lines": 146,
+      "sha256": "894257b03f363c37730978cede20a67e6b13e2b5edb0a4694a1fa731c5c36e11",
+      "title": "本科生考试安排查询\r",
+      "headings": [
+        "本科生考试安排查询\r",
+        "网页入口与当前证据\r",
+        "App 调用流程\r",
+        "返回内容\r",
+        "日期时间与提醒边界\r",
+        "空结果、错误与限制\r",
+        "Demo\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/Grades.md",
+      "bytes": 8755,
+      "lines": 168,
+      "sha256": "4d254f36d6ac8babebaac340a9d31650974eabc6efacf0a28b6c02844ce53e86",
+      "title": "本科生课程成绩查询\r",
+      "headings": [
+        "本科生课程成绩查询\r",
+        "实际入口与验证范围\r",
+        "App 接入步骤\r",
+        "查询条件与服务器字段\r",
+        "返回字段及示例\r",
+        "校验与边界\r",
+        "Demo\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/LaundryLogin.md",
+      "bytes": 7250,
+      "lines": 110,
+      "sha256": "494f2abfa4aa955c5c949fe2b5ae22ffb7b4d19a749b5b466c423b614b0dd049",
+      "title": "胖乖生活登录\r",
+      "headings": [
+        "胖乖生活登录\r",
+        "短信登录与复用\r",
+        "有效期\r",
+        "查询洗衣机\r",
+        "使用中订单与剩余时间\r",
+        "按剩余时间校正\r",
+        "独立测试\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/Library.md",
+      "bytes": 2923,
+      "lines": 42,
+      "sha256": "afc0016ef23fc8005ec1d1e9a577cddc7ac8c09bf671401537323a7051ad6731",
+      "title": "图书馆只读接口接入\r",
+      "headings": [
+        "图书馆只读接口接入\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/Login.md",
+      "bytes": 23915,
+      "lines": 321,
+      "sha256": "8beb173ca4dc9319fa3555b1c171ad5c066133bc916a3e7cf5e76f10db1b627a",
+      "title": "登录与会话接入\r",
+      "headings": [
+        "登录与会话接入\r",
+        "新版统一认证的学号登录\r",
+        "能做什么\r",
+        "认证过程中会遇到的凭据\r",
+        "一个账号使用一个 client\r",
+        "App 必须实现凭据存储\r",
+        "首次登录和状态分支\r",
+        "返回值示例\r",
+        "短信验证\r",
+        "复用与恢复\r",
+        "读取学生信息\r",
+        "错误处理\r",
+        "并发、取消、退出和切换账号\r",
+        "手动低层接口\r",
+        "Demo 操作\r",
+        "验证状态\r",
+        "watchOS 后续边界\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/Notices.md",
+      "bytes": 12673,
+      "lines": 225,
+      "sha256": "38b56abaf428ebf4deabe66fd5faa574dfa672c1058a554c3c739d0f1bce4b2c",
+      "title": "学校通知接入\r",
+      "headings": [
+        "学校通知接入\r",
+        "1. 通知来源\r",
+        "2. 读取第一页与后续页面\r",
+        "3. 日期规则\r",
+        "4. 读取详情：优先纯文本\r",
+        "5. 原始 PDF 整体返回\r",
+        "原版快速预览由 App 展示\r",
+        "6. 错误与会话边界\r",
+        "7. Demo 与当前验证状态\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/SecondClass.md",
+      "bytes": 3003,
+      "lines": 68,
+      "sha256": "b2624d33dccf3589df75a5fe76f52d35c287230ffc93ba098ada76ed477cdd3a",
+      "title": "第二课堂成绩单\r",
+      "headings": [
+        "第二课堂成绩单\r",
+        "App 调用\r",
+        "返回内容\r",
+        "数据来源与验证\r",
+        "Demo\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/SliderCaptcha.md",
+      "bytes": 3648,
+      "lines": 60,
+      "sha256": "1aae9931645a09b51d2609842d39e537e515158a24c74e7909c9519bac2fef81",
+      "title": "新版统一认证与自动滑块\r",
+      "headings": [
+        "新版统一认证与自动滑块\r",
+        "运行 Demo\r",
+        "App 调用\r",
+        "单独使用滑块模块\r",
+        "验证范围\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/TeachingCalendar.md",
+      "bytes": 8329,
+      "lines": 173,
+      "sha256": "8fdeb44827048e1ddb361969662e82a5c200f1261e9097b89f31d4be70649a45",
+      "title": "教学周与日期接入\r",
+      "headings": [
+        "教学周与日期接入\r",
+        "数据来源\r",
+        "1. 通过已有登录客户端校准\r",
+        "2. 返回值示例\r",
+        "3. 一次校准后在本地换算\r",
+        "4. 学期外和异常返回\r",
+        "5. 缓存与更新由 App 决定\r",
+        "6. 周次日期和调休是不同的数据\r",
+        "7. 低层接口与 Demo\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/Timetable.md",
+      "bytes": 13711,
+      "lines": 246,
+      "sha256": "e0d70421ecf95c23f4c16e8bec3c44666a70556bab6a94befc0fa521aa8e97ae",
+      "title": "本科生课表接入\r",
+      "headings": [
+        "本科生课表接入\r",
+        "1. 复用账号的登录客户端\r",
+        "2. 让用户选择服务器提供的学期\r",
+        "3. 获取整学期课表\r",
+        "4. 理解与筛选结果\r",
+        "5. 恢复与错误处理\r",
+        "6. 自行管理会话的低层入口\r",
+        "7. Demo 审核入口\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/TimetableAcceptance.md",
+      "bytes": 3420,
+      "lines": 40,
+      "sha256": "61e253b86555ce9da82091a6dc38f103b2d08aff0187f89dde2cdc2f35846fa9",
+      "title": "课表第一版验收记录\r",
+      "headings": [
+        "课表第一版验收记录\r",
+        "已通过的正常路径\r",
+        "已写入但尚未运行的回归\r",
+        "保留的兼容边界\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/TimetablePlan.md",
+      "bytes": 17541,
+      "lines": 239,
+      "sha256": "db8eb771963870bac9cd645cb9d18b3ff42fef5d62ea4153e225c24b8a303d36",
+      "title": "本科生课表模块实施计划\r",
+      "headings": [
+        "本科生课表模块实施计划\r",
+        "1. 第一版交付目标\r",
+        "2. 已确认事实与待核实项\r",
+        "3. 文件与职责\r",
+        "4. 数据模型\r",
+        "AcademicTerm\r",
+        "CourseMeeting\r",
+        "Timetable\r",
+        "5. 解析流程\r",
+        "6. 请求服务与公开入口\r",
+        "7. 包与 App 边界\r",
+        "8. 实施与学习顺序\r",
+        "9. 一次性集中验证范围\r",
+        "10. 本轮结束标准\r",
+        "原库依据\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/TrainingPlan.md",
+      "bytes": 7054,
+      "lines": 120,
+      "sha256": "f434279de65d3508f9370c054527735e779b2b6f70eb45ff97e8d181ffcfb01d",
+      "title": "本科生培养方案\r",
+      "headings": [
+        "本科生培养方案\r",
+        "入口与范围\r",
+        "App 调用\r",
+        "返回内容\r",
+        "显示与深色模式\r",
+        "错误与当前边界\r",
+        "Demo 审核\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/Documentation/WatchOSPlan.md",
+      "bytes": 9194,
+      "lines": 133,
+      "sha256": "af1061d3d944c210b619dae8047c205cf57b838b0597e4093e40e06880a655aa",
+      "title": "watchOS 后续支持规划\r",
+      "headings": [
+        "watchOS 后续支持规划\r",
+        "1. 能力边界\r",
+        "2. 当前证据和不能直接下结论的部分\r",
+        "3. 两条取数路径\r",
+        "A：导入凭据，Watch 自己取数\r",
+        "B：iPhone 取数，向 Watch 同步数据\r",
+        "4. WatchConnectivity 和跨设备职责\r",
+        "5. 包的分层调整\r",
+        "6. Watch 客户端接口方向\r",
+        "7. 过期、退出和账号切换\r",
+        "8. 实施顺序和验收\r",
+        "官方依据\r"
+      ]
+    },
+    {
+      "path": "WUSTFoundation-android/README.md",
+      "bytes": 2487,
+      "lines": 44,
+      "sha256": "1be1e1efdb077be29c4ea07243400edb49f4e5198ba37e6542c2ec98d0828133",
+      "title": "WUSTFoundation\r",
+      "headings": [
+        "WUSTFoundation\r",
+        "TODO\r"
+      ]
+    }
+  ]
+}

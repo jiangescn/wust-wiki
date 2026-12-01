@@ -56,9 +56,9 @@ export function parseSchoolSchedule(html) {
 }
 
 export async function readSchoolSchedule(client) {
-  const response = await client.request(timetableUrl)
+  const response = await client.request(timetableUrl, { sameOriginOnly: true })
   const html = response.bytes.toString('utf8')
-  if (new URL(response.url).origin !== 'https://bkjx.wust.edu.cn' || /lyuapServer\/login|<title[^>]*>\s*登录/.test(html)) {
+  if (new URL(response.url).origin !== 'https://bkjx.wust.edu.cn' || new URL(response.url).pathname === '/jsxsd/sso.jsp' || /(?:lyuapServer|authserver)\/login|<title[^>]*>\s*登录/.test(html)) {
     return { state: 'needs_action', message: '教务系统仍要求登录，未读取课表。请在官方入口检查认证状态。' }
   }
   const result = parseSchoolSchedule(html)

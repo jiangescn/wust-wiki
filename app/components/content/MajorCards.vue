@@ -5,7 +5,22 @@ import { majorColleges } from '~/data/majors'
 
 const props = defineProps<{ college: keyof typeof majorColleges }>()
 const group = computed(() => majorColleges[props.college])
-const teachingBuilding = computed(() => (group.value as { teachingBuilding?: string } | undefined)?.teachingBuilding ?? '待核实')
+const place = computed(() => {
+  const college = group.value
+  if ('teachingBuilding' in college) {
+    return {
+      label: 'teachingBuildingLabel' in college ? college.teachingBuildingLabel : props.college === 'madridComplutense'
+        ? '学院地点（2026）'
+        : props.college === 'mathematicsAndSystemsScience' || props.college === 'physicsAndMechanics'
+          ? '原理学院楼宇（2024）'
+          : '教学楼参考（2024）',
+      value: college.teachingBuilding,
+    }
+  }
+  return college.location === '待核实'
+    ? { label: '校区与教学楼', value: '待核实' }
+    : { label: 'locationLabel' in college ? college.locationLabel : '学院地点', value: college.location }
+})
 </script>
 
 <template>
@@ -13,7 +28,7 @@ const teachingBuilding = computed(() => (group.value as { teachingBuilding?: str
     <BlurCard v-for="major in group.majors" :key="major.name" :name="major.name" :tags="major.tags" flip class="major-card" tabindex="0" :aria-label="`${major.name}，翻面查看学院与官网`">
       <template #back>
         <div class="major-address"><small>所属学院</small><XuptLink :link="group.website" :text="group.name" /></div>
-        <div class="major-address"><small>教学楼</small><span>{{ teachingBuilding }}</span></div>
+        <div class="major-address"><small>{{ place.label }}</small><span>{{ place.value }}</span></div>
         <XuptLink class="major-official" :link="major.url" :text="major.label" />
       </template>
     </BlurCard>

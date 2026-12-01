@@ -35,9 +35,9 @@ export function parseSchoolGrades(html) {
 }
 
 export async function readSchoolGrades(client) {
-  const response = await client.request(gradeUrl)
+  const response = await client.request(gradeUrl, { sameOriginOnly: true })
   const html = response.bytes.toString('utf8')
-  if (new URL(response.url).origin !== new URL(gradeUrl).origin || /lyuapServer\/login|<title[^>]*>\s*登录/.test(html)) return { state: 'needs_action', message: '学校登录已失效，请重新扫码。' }
+  if (new URL(response.url).origin !== new URL(gradeUrl).origin || new URL(response.url).pathname === '/jsxsd/sso.jsp' || /(?:lyuapServer|authserver)\/login|<title[^>]*>\s*登录/.test(html)) return { state: 'needs_action', message: '学校登录已失效，请重新扫码。' }
   const result = parseSchoolGrades(html)
   if (!result) return { state: 'needs_adapter', message: '成绩页面格式暂未适配，未将其当作空成绩。请使用教务系统查询。' }
   return { state: 'complete', message: '', result }

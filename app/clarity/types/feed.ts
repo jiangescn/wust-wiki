@@ -18,7 +18,7 @@ export interface FeedEntry {
 	/** 博客技术架构 */
 	archs?: Arch[]
 	/** 申请/评论日期；主动收录时使用收录日期 */
-	date: string
+	date?: string
 	/** 博主备注 */
 	comment?: string
 	/** 错误信息 */

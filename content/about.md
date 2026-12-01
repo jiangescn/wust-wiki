@@ -2,6 +2,7 @@
 title: 关于我们
 description: WUST Wiki
 status: published
+updated: '2026-12-01'
 ---
 
 武汉科技大学非官方校园生活指南。

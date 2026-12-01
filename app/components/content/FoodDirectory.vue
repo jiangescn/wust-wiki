@@ -123,7 +123,12 @@ async function showStall(stall: FoodStall) {
 function backToStalls() { activeStall.value = undefined; query.value = ''; void loadList() }
 watch([canteenId, tab], () => { activeStall.value = undefined; clearFilters(); void loadList() })
 watch([query, floorId, sort, shopSort], () => { visibleCount.value = 12 })
-onMounted(initialize)
+function recoverConnection() {
+  if (loading.value) return
+  if (initialError.value) void initialize()
+  else if (error.value) void loadList()
+}
+onMounted(() => { void initialize(); window.addEventListener('online', recoverConnection) })
 
 const detailOpen = ref(false)
 const selectedId = ref('')
@@ -166,7 +171,11 @@ async function loadComments(append = false) {
 }
 function preview(url: string) { if (url) { previewUrl.value = url; previewOpen.value = true } }
 watch(detailOpen, open => { if (!open) { detailRequest++; commentsRequest++ } })
-onBeforeUnmount(() => { listRequest++; initRequest++; detailRequest++; commentsRequest++ })
+onBeforeUnmount(() => {
+  listRequest++; initRequest++; detailRequest++; commentsRequest++
+  window.removeEventListener('online', recoverConnection)
+  api.dispose()
+})
 </script>
 
 <template>
@@ -243,7 +252,7 @@ onBeforeUnmount(() => { listRequest++; initRequest++; detailRequest++; commentsR
       </div>
     </template>
     <noscript>请启用 JavaScript 以读取最新菜单与评价。</noscript>
-    <div class="food-footnote">菜单持续整理中，未收录不代表没有售卖。评价是同学的个人体验，可结合日期与评分人数参考。</div>
+    <div class="food-footnote">菜单持续更新。评价来自同学的用餐体验，可结合日期与评分人数参考。</div>
 
     <UModal v-model:open="detailOpen" :title="detail?.name || '菜品详情'" :description="detail?.locationText || '查看菜品信息与同学评价'" :ui="{ content: 'max-w-2xl', body: 'overflow-y-auto' }">
       <template #close="{ ui }"><UButton :class="ui.close()" color="neutral" variant="ghost" icon="i-lucide-x" aria-label="关闭菜品详情" /></template>
@@ -267,7 +276,7 @@ onBeforeUnmount(() => { listRequest++; initRequest++; detailRequest++; commentsR
           <div v-if="commentsCursor" class="food-more"><UButton variant="outline" color="neutral" :loading="commentsLoading" @click="loadComments(true)">更多评价</UButton></div>
         </div>
       </template>
-      <template #footer><span class="food-detail-hint">想分享用餐体验？可在「吃在武科」小程序中评分、发表评价。</span></template>
+      <template #footer><span class="food-detail-hint food-detail-footer">想分享用餐体验？可在「吃在武科」小程序中评分、发表评价。</span></template>
     </UModal>
     <UModal v-model:open="previewOpen" title="图片预览" :ui="{ content: 'max-w-4xl' }"><template #close="{ ui }"><UButton :class="ui.close()" color="neutral" variant="ghost" icon="i-lucide-x" aria-label="关闭图片预览" /></template><template #body><img class="food-preview" :src="previewUrl" alt="放大的菜品或评价图片"></template></UModal>
   </WikiMotion>
@@ -331,7 +340,7 @@ onBeforeUnmount(() => { listRequest++; initRequest++; detailRequest++; commentsR
 .food-state > span { color: var(--ui-text-muted); font-size: .8rem; }
 .food-state-icon { font-size: 1.5rem !important; }
 .food-skeleton { height: 9rem; }
-.food-footnote { color: var(--ui-text-muted); font-size: .75rem; line-height: 1.8; padding-top: 1.25rem; margin-top: 1.5rem; border-top: 1px solid var(--ui-border); }
+.food-footnote { color: var(--ui-text-muted); font-size: .75rem; line-height: 1.8; padding-block: 1.25rem; margin-top: 1.5rem; border-top: 1px solid var(--ui-border); }
 .food-detail-cover { display: block; width: 100%; cursor: zoom-in; margin-bottom: 1.25rem; }
 .food-detail-cover .food-image { width: 100%; }
 .food-detail-price { font-size: 1.2rem; font-weight: 600; }
@@ -339,6 +348,7 @@ onBeforeUnmount(() => { listRequest++; initRequest++; detailRequest++; commentsR
 .food-description { color: var(--ui-text-muted); font-size: .85rem; line-height: 1.8; margin-top: .9rem; }
 .food-detail-title { font-size: 1rem; font-weight: 600; }
 .food-detail-hint { color: var(--ui-text-muted); font-size: .75rem; line-height: 1.6; margin: .35rem 0 1rem; }
+.food-detail-footer { display: block; margin: 0; }
 .food-no-comments { color: var(--ui-text-muted); font-size: .85rem; padding: 1.5rem 0; }
 .food-detail-skeleton { height: 15rem; }
 .food-comment-skeleton { height: 7rem; }

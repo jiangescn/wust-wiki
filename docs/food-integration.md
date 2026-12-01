@@ -30,6 +30,16 @@
 
 ## 本地运行
 
+### 请求恢复与 Android 阅读器
+
+`app/utils/food-client.ts` 在原匿名客户端外增加恢复策略，原 `vendor/eat-in-wust/client.mjs` 快照保持不变。单次读取上限为 15 秒；网络失败、读取响应体超时或 HTTP 502/503/504 时，等待 700 毫秒后只重试一次。404、其他业务错误及正常响应中的无效 JSON 不重试。离开页面时取消正在进行的请求和后续重试。浏览器恢复联网时，仅重新加载处于失败状态的食堂列表或当前目录。
+
+Android 的文章来自 `wiki-reader.zip`，页面源为 `https://appassets.androidplatform.net`。`ArticleReader.java` 将 `/api/food/` 交给 `FoodReaderProxy.java`，后者只转发公开 GET 路径到固定的 `https://wiki.wustacm.com/api/food/`，保留编码后的分页参数，不转发 WebView Cookie 或 Authorization，不跟随重定向。JSON 与图片均按流读取，响应不缓存，关闭流时释放连接；连接超时为 5 秒，JSON 读取超时为 10 秒，图片读取超时为 20 秒。网络错误返回带状态码的 JSON，避免把不存在的本地资源误报为无效 JSON。
+
+这属于阅读器的系统网络适配，店铺、菜单、评价和分页继续共用现有 Vue 页面，没有增加另一套 Dart 业务实现。食堂数据仍需要联网；更新网页不会自动更新已安装 APK，Android 必须重新打包阅读器资源与原生转发代码。
+
+回归检查：`node --test scripts/food-client.test.mjs scripts/food-proxy.test.mjs` 覆盖恢复上限、响应体超时、取消与永久错误；`scripts/qa-food.cjs` 另覆盖首次请求失败自动恢复、持续失败停止及恢复联网后重新加载。`mobile/tests/FoodReaderProxyTest.java` 可与 `FoodReaderProxy.java` 一同使用 JDK 17 编译运行，覆盖公开路径、编码分页参数、匿名读取、禁止重定向和网络错误。实际 Android 验证还需检查菜单、排行、评价及图片。
+
 `pnpm dev`：Nitro 的 `server/api/food/[...path].get.ts` 提供代理。
 
 `pnpm generate` 后执行 `pnpm preview:static`：预览脚本复用同一个代理模块，同时提供静态页面。使用终端显示的端口进入 `/life/food`。
@@ -44,7 +54,17 @@
 
 网页不提供评分/评论发布。现有小程序 wx.login 认证不能当作浏览器登录使用。
 
-## 本轮验证（2026-09-22）
+## 验证记录
+
+### 修复回归（2026-12-01，本地）
+
+内容检查、类型检查通过；独立构建目录静态生成 104 条路由。食堂请求、代理和静态预览测试 11 项通过，JDK 17 的阅读器转发测试通过。Edge 实际交互回归通过，涵盖真实店铺与菜单、详情、排行与评价分页、图片预览、390px 手机宽度与深色模式，以及注入首请求失败后的自动恢复、持续失败停止和联网事件恢复。
+
+底部说明改为“菜单持续更新。评价来自同学的用餐体验，可结合日期与评分人数参考。”，使用直接陈述；上下内边距统一为 20px。详情弹窗的底部说明清除额外外边距，使用容器上下各 16px 的内边距。桌面 1440px 和手机 390px 宽度的浏览器测量均对称；Android 阅读器随本次资源重新打包。
+
+Android API 37 x86_64 模拟器安装 `0.6.16-foodfix` 本地测试包后，验证了店铺、菜单、详情与评价、原图预览、排行和最新评价；关闭模拟器网络后显示连接失败，恢复网络后评价自动重新出现。ARM64 与 x86_64 包构建通过；ARM64 真机未验证。测试包使用本机调试签名，未发布正式更新，网页未上线。对应源码、截图、验证记录和 SHA-256 位于 `dist/android/WUST-Wiki-0.6.16-foodfix-*`，旧包保留。
+
+### 接入验证（2026-09-22）
 
 - `pnpm check:content`、`pnpm check:xupt`、`pnpm typecheck` 通过；静态生成 108 条路由。
 - `node --test scripts/food-proxy.test.mjs scripts/food-preview.test.mjs`：5 项通过，覆盖路径限制、匿名转发、媒体不缓存、网络错误，以及图片流中断、客户端在上游响应前后取消请求时静态预览仍可继续服务。后一项需要先生成静态产物。

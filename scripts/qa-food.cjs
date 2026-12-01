@@ -215,6 +215,23 @@ const base = process.env.WIKI_QA_URL || 'http://127.0.0.1:4187';
     await page.waitForTimeout(300);
     assert.equal(await page.getByText('QA 过期响应不得出现', { exact: true }).count(), 0);
     await page.unroute('**/api/food/stalls/feed?*');
+    let initialAttempts = 0;
+    await page.route('**/api/food/canteens', route => ++initialAttempts === 1 ? route.abort('timedout') : route.continue());
+    await page.reload();
+    await waitCards();
+    assert.equal(initialAttempts, 2, 'initial network failure recovers once without reload');
+    await page.unroute('**/api/food/canteens');
+    initialAttempts = 0;
+    await page.route('**/api/food/canteens', route => {
+      initialAttempts++;
+      return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { message: 'QA 食堂暂时不可用' } }) });
+    });
+    await page.reload();
+    await page.getByText('QA 食堂暂时不可用', { exact: true }).waitFor();
+    assert.equal(initialAttempts, 2, 'persistent failure stops automatically');
+    await page.unroute('**/api/food/canteens');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await waitCards();
     assert.deepEqual(errors, []);
     console.log('PASS: live shop directory/lazy menus/search/floor/sort/pagination, rankings, public reviews, media, detail, scope switch, mobile/dark, failure recovery, empty state and stale-response isolation');
   } finally { await browser.close(); }

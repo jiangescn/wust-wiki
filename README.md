@@ -35,6 +35,8 @@ pnpm dev
 
 启动后访问终端输出的地址即可实时预览。
 
+若需要在预览期间同时运行类型检查或构建，使用 `node scripts/dev-preview.mjs`。此入口默认监听 `127.0.0.1:4408`，将构建文件和内容数据库隔离到 `.cache/wiki-preview/`，避免共享 `.nuxt/` 与内容数据库被重建后导致文章 404；支持 `--port` 指定其他端口。同一隔离目录只运行一个预览进程。
+
 ### 常用命令
 
 | 命令 | 说明 |
@@ -69,6 +71,8 @@ pnpm dev
 
 详细的写作规范、元数据格式与提交流程请参考 [贡献指南](./content/contributing.md)。
 
+普通文章正文下方会显示元数据 `updated` 中的最后更新日期（`YYYY-MM-DD`），未填写时不显示。修改文章内容后请按实际更新时间维护此字段。
+
 ## 构建 Android 客户端
 
 需先在仓库根目录生成静态内容与移动端资源，再使用 Flutter 构建 APK：
@@ -91,6 +95,8 @@ flutter build apk --release
 更多移动端功能与发版说明见 [mobile/README.md](./mobile/README.md)。
 
 ## 目录概览
+
+维护入口：[维护速查](./docs/maintenance-index.md) · [维护手册与项目记录](./docs/maintenance-handbook.md) · [文档总目录](./docs/documentation-catalog.md)。
 
 ```text
 ├── content/    # Wiki 文章（Markdown）

@@ -1,6 +1,9 @@
 import { createUpstreamClient, form, jsonPost, inputValue, pngData } from './login-template-http.mjs'
 import { readSchoolSchedule } from './school-schedule.mjs'
 import { readSchoolGrades } from './school-grades.mjs'
+import { createSchoolTeachingSession } from './school-teaching-session.mjs'
+
+import { isNewSchoolLogin, openSchoolLogin, pollSchoolQr, schoolSsoService, startSchoolQr } from './school-portal.mjs'
 
 const passport = 'https://passport2.chaoxing.com'
 const kb = 'https://kb.chaoxing.com'
@@ -15,24 +18,25 @@ const ok = result => [0, 200, 10000, 11000].includes(result?.code)
 
 export const templateProviders = [
   { id: 'chaoxing', title: '学习通扫码', scanner: '学习通 App', description: '扫码后获取当前课表 UUID 和本周课程。', boundary: '遇到二次验证或登录态未传递时停止，转到官方页面完成。', officialUrl: passport + '/login?refer=' + encodeURIComponent(kb + '/res/pc/curriculum/schedule.html') },
-  { id: 'wust', title: '学校微信扫码', scanner: '微信', description: '扫码后读取学校当前学期课表。', boundary: '直接连接学校认证与教务系统，读取全学期排课和课表备注。', officialUrl: teaching },
+  { id: 'wust', title: '学校统一认证扫码', scanner: '学校认证门户提示的扫码应用', description: '扫码后读取学校当前学期课表。', boundary: '直接连接学校认证与教务系统，读取全学期排课和课表备注。', officialUrl: teaching },
   { id: 'helper', title: '武科大助手扫码', scanner: '微信', description: '参考助手客户端的扫码接口，尝试读取本科课表。', boundary: '这是第三方助手服务器；遇到绑定或二次验证时停止。', officialUrl: teaching },
 ]
 
-export function createLoginAdapter(provider, fetchImpl = fetch, { authenticateOnly = false, readGrades = readSchoolGrades } = {}) {
+export function createLoginAdapter(provider, fetchImpl = fetch, { authenticateOnly = false, readGrades = readSchoolGrades, readIdentity } = {}) {
   const origins = provider === 'chaoxing' ? [passport, kb] : provider === 'wust' ? [auth, 'https://bkjx.wust.edu.cn'] : provider === 'helper' ? [helper] : []
   if (!origins.length) throw new Error('UNKNOWN_PROVIDER')
   const client = createUpstreamClient(origins, fetchImpl)
   let secret = {}
-  const close = () => { secret = {}; client.close() }
+  let studentId
+  let session = provider === 'wust' && authenticateOnly ? createSchoolTeachingSession(client, teaching, { readGrades }) : undefined
+  const close = () => { secret = {}; studentId = undefined; session ? session.close() : client.close() }
   const stop = (message, state = 'needs_action') => ({ state, message })
   return {
     close,
+    ...(session ? { snapshotTeaching: () => session.snapshotTeaching() } : {}),
     async read(resource) {
-      if (provider !== 'wust' || !authenticateOnly) throw new Error('INVALID_RESOURCE')
-      if (resource === 'schedule') return readSchoolSchedule(client)
-      if (resource === 'grades') return readGrades(client)
-      throw new Error('INVALID_RESOURCE')
+      if (!session || !['schedule', 'grades'].includes(resource)) throw new Error('INVALID_RESOURCE')
+      return session.read(resource)
     },
     async start() {
       if (provider === 'chaoxing') {
@@ -43,7 +47,19 @@ export function createLoginAdapter(provider, fetchImpl = fetch, { authenticateOn
         return { state: 'waiting', qr: pngData('data:image/png;base64,' + image.bytes.toString('base64')), message: '请用学习通 App 扫码，并核对手机上的登录提示。', lifetime: 150_000 }
       }
       if (provider === 'wust') {
-        await client.text(auth + '/lyuapServer/login?service=' + encodeURIComponent(teaching))
+        const page = await openSchoolLogin(client, schoolSsoService)
+        if (isNewSchoolLogin(page.url)) {
+          const { context, view } = await startSchoolQr(client, page)
+          secret = { schoolQr: context }
+          if (authenticateOnly) {
+            session = createSchoolTeachingSession(client, schoolSsoService, {
+              portal: true,
+              readGrades,
+              verifyRenewedIdentity: readIdentity && (async () => Boolean(studentId && await readIdentity(client) === studentId)),
+            })
+          }
+          return view
+        }
         const data = await client.json(auth + '/lyuapServer/weChat/CreateQRcode?businessType=login&platformType=wx')
         if (typeof data.uuid !== 'string' || data.uuid.length > 256) throw new Error('LOGIN_PAGE_CHANGED')
         secret = { state: data.uuid }
@@ -72,6 +88,18 @@ export function createLoginAdapter(provider, fetchImpl = fetch, { authenticateOn
         return { state: Number(status.type) === 4 ? 'scanned' : 'waiting', message: Number(status.type) === 4 ? '已扫码，请在学习通 App 中确认登录。' : '等待学习通扫码。' }
       }
       if (provider === 'wust') {
+        if (secret.schoolQr) {
+          const result = await pollSchoolQr(client, secret.schoolQr)
+          if (result.state !== 'authenticated') return result
+          secret = {}
+          if (session && readIdentity) {
+            studentId = await readIdentity(client)
+            return studentId ? { ...result, message: '学校认证成功，已确认教务身份。' } : stop('教务系统仍要求登录，请返回学校认证页。')
+          }
+          const schedule = await (session ? session.read('schedule') : readSchoolSchedule(client))
+          if (schedule.state !== 'complete') return schedule
+          return authenticateOnly ? result : schedule
+        }
         const pollOptions = jsonPost({ state: secret.state })
         delete pollOptions.headers.Platform
         pollOptions.headers['X-Requested-With'] = 'XMLHttpRequest'
@@ -88,6 +116,7 @@ export function createLoginAdapter(provider, fetchImpl = fetch, { authenticateOn
         const html = response.bytes.toString('utf8')
         if (/lyuapServer\/login|<title[^>]*>\s*登录/.test(html)) return stop('学校扫码认证已响应，但教务系统仍要求登录，需继续核对票据交换。')
         secret = {}
+        session?.setGrant(ticket.tgt)
         return authenticateOnly ? { state: 'authenticated', message: '' } : await readSchoolSchedule(client)
       }
       const status = await client.json(helperPath + 'wechatLogin/status', jsonPost({ state: secret.state }))

@@ -36,6 +36,8 @@ export const majorColleges = {
     address: '湖北省武汉市青山区和平大道947号（2026 年搬迁后地址待核实）',
     location: '待核实',
     locationSource: '',
+    teachingBuilding: '黄家湖校区 · 教十三楼',
+    teachingBuildingLabel: '本科实验室（2026）',
     website: 'https://dx.wust.edu.cn/',
     majors: [
       { name: '电子信息工程', tags: '电子,电信', url: 'https://dx.wust.edu.cn/', label: '学院官网' },
@@ -63,6 +65,8 @@ export const majorColleges = {
     address: '湖北省武汉市洪山区黄家湖西路10号',
     location: '待核实',
     locationSource: '',
+    teachingBuilding: '黄家湖校区 · 教六楼',
+    teachingBuildingLabel: '原医学部楼宇（2024）',
     website: 'https://sph.wust.edu.cn/',
     majors: [
       { name: '预防医学', tags: '预防', url: 'https://sph.wust.edu.cn/', label: '学院官网' },
@@ -103,6 +107,8 @@ export const majorColleges = {
     address: '湖北省武汉市青山区和平大道947号',
     location: '待核实',
     locationSource: '',
+    teachingBuilding: '青山校区 · 教一楼、教四楼',
+    teachingBuildingLabel: '实验用房项目（2025）',
     website: 'https://jxzdh.wust.edu.cn/',
     majors: [
       { name: '机械工程', tags: '机械', url: 'https://jxzdh.wust.edu.cn/', label: '学院官网' },
@@ -157,6 +163,8 @@ export const majorColleges = {
     address: '湖北省武汉市青山区和平大道947号',
     location: '待核实',
     locationSource: '',
+    teachingBuilding: '黄家湖校区 · 教十三楼',
+    teachingBuildingLabel: '本科实验室（2026）',
     website: 'https://aia.wust.edu.cn/',
     majors: [
       { name: '电气工程及其自动化', tags: '电气', url: 'https://aia.wust.edu.cn/', label: '学院官网' },
@@ -182,6 +190,7 @@ export const majorColleges = {
     address: '湖北省武汉市洪山区黄家湖西路10号',
     location: '待核实',
     locationSource: '',
+    teachingBuilding: '黄家湖校区 · 教二楼',
     website: 'https://maths.wust.edu.cn/',
     majors: [
       { name: '信息与计算科学', tags: '信计', url: 'https://lixueyuan.wust.edu.cn/', label: '学院官网' },
@@ -191,8 +200,9 @@ export const majorColleges = {
   physicalEducation: {
     name: '体育学院',
     address: '湖北省武汉市洪山区黄家湖西路10号',
-    location: '待核实',
-    locationSource: '',
+    location: '黄家湖校区 · 北区体育活动中心',
+    locationSource: 'https://www.wust.edu.cn/__local/F/60/90/AAB81F127AA8E71BF425AA9B286_E4F97E77_4B9C7.pdf',
+    locationLabel: '新生辅导员办公室（2026）',
     website: 'https://tyxy.wust.edu.cn/',
     majors: [
       { name: '运动训练', tags: '运训', url: 'https://tyxy.wust.edu.cn/', label: '学院官网' },
@@ -216,6 +226,7 @@ export const majorColleges = {
     address: '湖北省武汉市洪山区黄家湖西路10号',
     location: '待核实',
     locationSource: '',
+    teachingBuilding: '黄家湖校区 · 教二楼',
     website: 'https://wlylx.wust.edu.cn/',
     majors: [
       { name: '光电信息科学与工程', tags: '光电', url: 'https://wlylx.wust.edu.cn/', label: '学院官网' },
@@ -226,8 +237,9 @@ export const majorColleges = {
   metallurgyAndEnergy: {
     name: '冶金与能源学院',
     address: '湖北省武汉市青山区和平大道947号',
-    location: '待核实',
-    locationSource: '',
+    location: '青山校区 · 教六楼',
+    locationSource: 'https://yn.wust.edu.cn/info/1321/9871.htm',
+    locationLabel: '学生工作办公室（2026）',
     website: 'https://yn.wust.edu.cn/',
     majors: [
       { name: '冶金工程', tags: '冶金', url: 'https://yn.wust.edu.cn/', label: '学院官网' },
@@ -265,8 +277,8 @@ export const majorColleges = {
   resourcesAndEnvironmentalEngineering: {
     name: '资源与环境工程学院',
     address: '湖北省武汉市青山区和平大道947号',
-    location: '待核实',
-    locationSource: '',
+    location: '青山校区 · 教五楼',
+    locationSource: 'https://cree.wust.edu.cn/__local/B/C7/31/9A564311C6ED882530676CF391B_D35EDD11_22948.pdf',
     website: 'https://cree.wust.edu.cn/',
     majors: [
       { name: '安全工程', tags: '安全', url: 'https://cree.wust.edu.cn/', label: '学院官网' },

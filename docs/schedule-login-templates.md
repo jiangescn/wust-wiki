@@ -60,7 +60,7 @@ pnpm dev:login
 
 学校：[当前认证脚本](https://auth.wust.edu.cn/assets/js/app.8ac2ab125e78c30ed179.js)、[vendor](https://auth.wust.edu.cn/assets/js/vendor.167b3acdf49d24548614.js)、[教务实际入口](https://bkjx.wust.edu.cn/jsxsd/)。创建 GET `/lyuapServer/weChat/CreateQRcode?businessType=login&platformType=wx`；JSON POST `/lyuapServer/weChat/wx/CheckScan`；form POST `/lyuapServer/v1/tickets`，固定 service 为 `https://bkjx.wust.edu.cn/jsxsd/`、loginType 为 `3`。学校 `/jsxsd/` 未登录响应实际跳转到携带此 service 的认证页面。当前扫码流程已实测建立教务会话，无需仿制额外加密请求头。课表来源：[用户提供的教务外壳](https://bkjx.wust.edu.cn/jsxsd/framework/xsMain.jsp)及其中实际加载的[学期课表](https://bkjx.wust.edu.cn/jsxsd/xskb/xskb_list.do)。
 
-助手参考目录：`C:/Users/LEGION/OneDrive - Default Directory/文档/ChatGPT/武科大助手/recovery/jadx/sources/com/example/wusthelper/`。依据 `request/NewApiHelper.java`、`request/WustApi.java`、`bean/javabean/data/WechatLoginStartData.java`、`TokenData.java`、`CourseData.java`、`mvp/presenter/LoginPresenter.java`。创建/状态为 `/UnderGraduate/Support/wechatLogin/start`、`/status`，课表为 `/UnderGraduate/Support/getCoursesPage`，固定上游 `https://lyzyy.love:8081`。
+助手参考目录：`<本地反编译目录>/jadx/sources/com/example/wusthelper/`。依据 `request/NewApiHelper.java`、`request/WustApi.java`、`bean/javabean/data/WechatLoginStartData.java`、`TokenData.java`、`CourseData.java`、`mvp/presenter/LoginPresenter.java`。创建/状态为 `/UnderGraduate/Support/wechatLogin/start`、`/status`，课表为 `/UnderGraduate/Support/getCoursesPage`，固定上游 `https://lyzyy.love:8081`。
 
 此前的可行性和匿名分享方案见 [schedule-feasibility.md](schedule-feasibility.md)。
 

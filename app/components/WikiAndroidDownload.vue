@@ -50,16 +50,18 @@ onBeforeUnmount(() => clearTimeout(closeTimer))
     arrow
     @update:open="updateOpen"
   >
-    <button
-      type="button"
-      class="wiki-entry cursor-pointer text-left"
-      @pointerenter="onPointerEnter"
-      @pointerleave="onPointerLeave"
-    >
-      <span class="wiki-entry-emoji" aria-hidden="true">📲</span>
-      <span class="wiki-entry-title">安卓 App</span>
-      <span class="wiki-entry-description">扫码或下载 APK</span>
-    </button>
+    <slot :trigger-events="{ pointerenter: onPointerEnter, pointerleave: onPointerLeave }">
+      <button
+        type="button"
+        class="wiki-entry cursor-pointer text-left"
+        @pointerenter="onPointerEnter"
+        @pointerleave="onPointerLeave"
+      >
+        <span class="wiki-entry-emoji" aria-hidden="true">📲</span>
+        <span class="wiki-entry-title">安卓 App</span>
+        <span class="wiki-entry-description">扫码或下载 APK</span>
+      </button>
+    </slot>
 
     <template #content>
       <div
@@ -89,6 +91,7 @@ onBeforeUnmount(() => clearTimeout(closeTimer))
   display: block;
   width: 100%;
   height: auto;
+  border-radius: 0;
   opacity: 1;
 }
 </style>

@@ -1,5 +1,25 @@
 # 后续 Agent 工作指引
 
+## 安卓统一认证现状补充（2026-11-25，0.6.3）
+
+当前维护统一认证SSO，再为各业务维护独立Cookie；原TGT REST配置端点本次核对返回404，正式调用使用authserver受控ST签发，不把教务Cookie冒充TGT。统一认证过期才用保存密码；明确密码错误、锁定或密码过期立即停止，清除已拒绝密码并阻止自动重复提交，用户手动更新才恢复。临时失败上限仍为累计5次。
+
+统一过程状态源在mobile/lib/foundation/progress.dart，登录、教务和校园服务显示实际阶段与等待时间。完整合同见mobile/migration/api.md和unified-0.6.3.md。已验证四项取票、图书馆和第二课堂查询；校车业务卡片解析返回invalid_schedule，不能声称校车查询已通过。0.6.1验证码统计和此前验收均须保留版本与环境边界。
+
+## 安卓 Dart 现状补充（2026-11-25）
+
+0.6.0 已将业务迁至 `mobile/lib/foundation/` 的 Dart 实现，Android 只保留系统能力；下方0.5.0的Swift构建说明属于历史记录，不是当前Flutter构建步骤。保留 `WUSTFoundation-android/Sources/` 原始快照，当前业务问题应修复Dart源码，不修改生成目录或直接改APK。
+
+0.6.0手机现场滑块失败（业务码0）已推翻“模拟器曾成功即可代表手机可用”的假设。0.6.1 修复轨迹末点精度、变速与小幅漂移、实际采样计时及短距离运动耗时下限；首次加四次登录重试限制保持。统计与同图同坐标诊断见 `mobile/migration/slider-0.6.1.md`，完整接口见 `mobile/migration/api.md`。成功率必须报告样本量、环境及学校业务码1计数，不把HTTP200、定位分数或匿名验证码成功等同真实账号登录／手机验收。
+
+## 安卓 0.5.0 补充（2026-11-24）
+
+`mobile/` 的四栏正式界面已接入本机 WUSTFoundation 登录与教务查询，说明见 `mobile/foundation-integration.md`。用户已确认采用此方案，并按原库已有功能补齐入口。保留有效会话、过期用本机加密密码自动重登；首次失败后最多重试 4 次，累计 5 次失败停止。原网页/微信登录作为可选方式保留，继续调用已有后端。
+
+原始 Swift 快照保留在 `WUSTFoundation-android/Sources/`，修改适配生成器及 `Android/swift/`；不要通过改生成目录或删运行库代替源码修复。`mobile/scripts/build-foundation.sh` 生成两个架构的运行库；Flutter 入口在 `mobile/lib/local_academic.dart`。图书馆、校车和第二课堂的 TGT 授权要求须明确展示，不以教务 Cookie 冒充。
+
+`dist` 当前是指向 `.output/public` 的目录联接，`dist/android` 保存安装包。`mobile/scripts/package-android.py` 交付 APK、完整对应源码、验证记录与校验值，不包含凭据、构建缓存和签名私钥；旧包保留。重新生成静态站点前注意备份这些本地交付产物。此补充仅描述已完成的本地移动端集成，不代表上线发布。
+
 适用范围：本项目全目录。交接基线：2026-09-13。此文件记录项目约定；用户后续明确指令优先。修改前核对当前文件，不把交接记录当作实时检查结果。
 
 ## 1. 用户意图与实现原则
@@ -7,6 +27,7 @@
 - 项目是 WUST（武汉科技大学）校园 Wiki，当前工作以参考站移植、组件拼接和必要适配为主。
 - 优先找到原项目实现，复用组件、依赖、样式和数据结构。不要为已有功能重新写一个近似版本；确实无法兼容时，说明原因，把改动限制在接口边界。
 - 保持简洁，搭建框架与入口即可，不添加大量口号、重复介绍或虚构的校园正文。
+- 页面提示使用简短、直接的陈述，禁止“未……不代表……”这类绕弯的否定句式。
 - 保留现有参考站分类、首页 14 个入口及页面路径，除非用户明确要求更换。2026-09-24 按用户要求移除“校园墙”文章及首页、顶部菜单入口。CO 导航外链已按用户要求替换为站内 `/navigation`“武科大导航”，采用现有 Wiki 风格。参考站实际是**西邮 Wiki**，不要混写为西电。
 - 西邮实验室、博客等参考名单不等于 WUST 信息；保留来源标记，不擅自改成“武科大名单”。未知联系人、地址、群号、域名、仓库等不猜测。
 - 默认完成本地开发与验证。发布、推送或部署需用户明确授权，不把实现请求自动扩展为上线。
@@ -31,11 +52,11 @@
 | 首页 | 保留 14 个原有入口和最近更新，末位新增安卓 App 下载卡片。卡片悬停或点按时显示下载链接和二维码 |
 | `/navigation` | 武科大导航；参考 CO 导航分组与布局，沿用 Wiki 外壳、主题、字体与卡片风格，支持 78 个入口搜索；其中“发现更多”8 组52项，在线学习6项（含“你缺失的那门计算机课”）。每项配本地 Lucide 图标；来源见 `docs/navigation-sources.md` 与 `docs/navigation-discovery-sources.md`，GPL-3.0 上游快照及适配说明见 `vendor/xupt-nav/` |
 | 校园正文 | 以框架和待补充条目为主，不能宣称 WUST 信息已经核实完整 |
-| `/coder/`、`/coder/blog` | 继续复用西邮原版卡片组件和动画；两页均已开始使用用户提供的武科大条目 |
+| `/coder/`、`/coder/blog` | 俱乐部复用西邮原版卡片；博客复用 blog-v3 FeedCard 悬浮友链卡片；两页均使用武科大条目 |
 | `/components` | 早期三个适配组件的演示，仍保留 |
 | `/blog-components`、`/previews/example` | 同一完整博客组件示例页；迁入原正文、27 个正文组件、BlogHeader 及相关依赖 |
 
-Coder 组件移植已在博客组件迁移后完成。运行副本在 `app/xupt/`，源码快照在 `vendor/xupt-wiki/`。`/coder/` 通过 `WustLabList.vue` 装配武科大数据并直接复用原版 LabItem、BlurCard 与 Link；`/coder/blog` 通过 `WustBlogList.vue` 装配武科大数据并直接复用 BlogCard。不要恢复旧的自写翻面按钮。修改动画前核对上游 BlurCard、BlogCard 和博客列表的 TransitionGroup。
+Coder 组件移植已在博客组件迁移后完成。运行副本在 `app/xupt/`，源码快照在 `vendor/xupt-wiki/`。`/coder/` 通过 `WustLabList.vue` 装配武科大数据并直接复用原版 LabItem、BlurCard 与 Link；`/coder/blog` 通过 `WustBlogList.vue` 装配武科大数据，自 2026-09-26 按用户要求直接复用 blog-v3 FeedCard 的渐变友链卡片与悬浮框；标题、域名、简介置于浮层，日期未知时不显示。不要恢复旧的自写翻面按钮。修改动画前核对上游 BlurCard、BlogCard 和博客列表的 TransitionGroup。
 
 参考来源：
 
@@ -81,7 +102,7 @@ Coder 组件移植已在博客组件迁移后完成。运行副本在 `app/xupt/
 - 示例页保留段落组件与标题锚点，正文关闭默认 Prose 映射，避免 Docus 表格等样式覆盖原博客样式。Chat、Timeline 依赖段落插槽结构，修改渲染方式时必须回归验证。
 - 原文章与可复用样式作用于 `.blog-components` 范围，正文使用 `.article.md-tech`。迁入其他文档时核对实际容器和样式覆盖；仅注册组件不能保证外观完全一致。
 - 样式范围必须使用 `:where(.blog-components)`，避免前缀提高优先级后覆盖原组件的图片高度和代码块行号留白。KaTeX CSS 版本须与 rehype-katex 实际渲染版本一致，当前为 0.16.47；不一致会使分数等公式重叠。对应布局回归脚本为 `scripts/qa-blog-layout.cjs`。
-- 当前 27 个正文组件中，25 个保持源文件原样；FeedCard/FeedGroup 仅改类型导入路径。改动后同步更新迁移清单，不继续沿用过期的一致性声明。
+- 当前 27 个正文组件中，25 个保持源文件原样；FeedCard/FeedGroup 改类型导入路径，FeedCard 另将日期设为可选并条件渲染。改动后同步更新迁移清单，不继续沿用过期的一致性声明。
 - BlogHeader 使用 `useBlogComponentConfig` 隔离博客与 Docus 的 header 配置。
 - `BlogInlineCodeBridge.vue` 将当前 Content 版本的行内代码插槽转换为原组件的 `code` 属性；不要删掉后只检查构建成功，需查看行内代码是否真正显示。
 - `rehype-meta-slots` 提取侧栏和许可内容，由示例页显式渲染；保留具名插槽。

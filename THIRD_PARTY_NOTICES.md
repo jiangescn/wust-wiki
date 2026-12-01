@@ -34,7 +34,7 @@ SOFTWARE.
 
 ## blog-v3 原版示例组件
 
-`vendor/blog-v3/components/` 保存同一提交全部 27 个正文组件的原始快照，`app/clarity/` 为运行副本，另含 BlogHeader、图片工具、按钮和灯箱依赖；原许可证见 `vendor/blog-v3/LICENSE`。运行副本中 25 个正文组件与上游逐字节一致，FeedCard/FeedGroup 仅调整类型导入路径；其他必要适配详见 `vendor/blog-v3/README.md`。
+`vendor/blog-v3/components/` 保存同一提交全部 27 个正文组件的原始快照，`app/clarity/` 为运行副本，另含 BlogHeader、图片工具、按钮和灯箱依赖；原许可证见 `vendor/blog-v3/LICENSE`。运行副本中 25 个正文组件与上游逐字节一致，FeedCard/FeedGroup 调整类型导入路径，FeedCard 另允许省略未知日期；其他必要适配详见 `vendor/blog-v3/README.md`。
 
 组合函数、工具、Tippy 插件、Markdown 插件、Shiki 配置及相关 SCSS 也取自该提交。`patches/plain-shiki.patch` 直接沿用上游补丁。样式只引入所需的变量与运行规则，不引入原站全局布局重置。
 

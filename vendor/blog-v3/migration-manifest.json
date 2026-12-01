@@ -48,7 +48,8 @@
       "component": "FeedCard.vue",
       "source": "app/components/content/FeedCard.vue",
       "runtime": "app/clarity/components/FeedCard.vue",
-      "unchanged": false
+      "unchanged": false,
+      "adaptation": "Local type import; optional date rendered only when supplied; focusin opens the existing tooltip for keyboard users. Original styles and tooltip structure retained."
     },
     {
       "component": "FeedGroup.vue",

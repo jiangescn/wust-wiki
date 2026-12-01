@@ -13,10 +13,10 @@ export const campusApps = {
       desc: '校园身份、签到打卡、请假等事务',
       icon: '/images/app/today.jpg',
     },
-    perfect: {
-      text: '完美校园',
-      desc: '宿舍电费等缴费；充值前确认楼栋与账户。',
-      icon: '/images/app/perfectpng.png',
+    wiki: {
+      text: '武科大 Wiki',
+      desc: '安卓客户端：课表、成绩、校园服务与离线 Wiki',
+      icon: '/favicon.svg',
     },
     assistant: {
       text: '武科大助手',

@@ -12,7 +12,7 @@ export const wikiLifeCategory: NavigationCategory = {
     { title: '校友博客', icon: 'lucide:notebook-pen', description: '看看大家在写什么', url: '/coder/blog' },
     { title: '快递与外卖', icon: 'lucide:package', description: '收货地址与取件指南', url: '/life/delivery' },
     { title: '入学准备', icon: 'lucide:luggage', description: '新生报到与校园生活', url: '/campus/enrollment', keywords: ['迎新'] },
-    { title: '手机必备 APP', icon: 'lucide:smartphone', description: '学习与生活应用', url: '/campus/apps', keywords: ['武科大助手', '今日校园', '完美校园'] },
+    { title: '手机必备 APP', icon: 'lucide:smartphone', description: '学习与生活应用', url: '/campus/apps', keywords: ['武科大助手', '今日校园', '武科大 Wiki', '安卓客户端'] },
   ],
 }
 

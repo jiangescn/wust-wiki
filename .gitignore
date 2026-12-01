@@ -12,3 +12,34 @@ dist/
 artifacts/
 tmp/
 docs/curricula/
+
+# Credentials, private signing material, and local session data.
+*.key
+*.pem
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+keystore.properties
+.netrc
+credentials.json
+secrets.json
+*.har
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Binary release assets and local reference material.
+*.apk
+*.aab
+*.apks
+*.idsig
+/WUSTFoundation-android/
+/docs/academic-password-api.md

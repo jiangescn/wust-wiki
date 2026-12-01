@@ -4,7 +4,8 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isIP } from 'node:net'
 import { createLoginStore } from './utils/login-template-store.mjs'
-import { createAcademicStore } from './utils/academic-store.mjs'
+import { createAcademicStore, passwordActions } from './utils/academic-store.mjs'
+import { openAcademicSessionStorage } from './utils/academic-session-storage.mjs'
 
 const apiPath = '/api/login-template'
 
@@ -22,7 +23,7 @@ function readBody(request) {
 }
 
 // A single process behind the existing HTTPS reverse proxy. Upstream auth logic
-// is shared with the local template; no credentials or course data go to disk.
+// is shared with the local template. Production can encrypt teaching sessions on disk.
 export function createScheduleServer({ origin, allowedOrigins = [], store = createLoginStore(), academicStore = createAcademicStore(), now = Date.now }) {
   const site = new URL(origin)
   if (site.protocol !== 'https:' || site.origin !== origin || site.username || site.password) throw new Error('SCHEDULE_ORIGIN must be an exact HTTPS origin')
@@ -37,19 +38,18 @@ export function createScheduleServer({ origin, allowedOrigins = [], store = crea
   }
   const cleanup = setInterval(sweep, 60_000)
   cleanup.unref()
-  function allow(request, start) {
+  function allow(request, kind = 'requests') {
     sweep()
     // The dedicated loopback-only proxy overwrites this header, never appends it.
     const supplied = request.headers['x-real-ip']
     const peer = typeof supplied === 'string' && isIP(supplied) ? supplied : request.socket.remoteAddress
     if (!clients.has(peer)) {
       if (clients.size >= 2048) return false
-      clients.set(peer, { until: now() + 60_000, requests: 0, starts: 0 })
+      clients.set(peer, { until: now() + 60_000, requests: 0, starts: 0, passwords: 0 })
     }
     const entry = clients.get(peer)
-    if (!start) entry.requests++
-    if (start) entry.starts++
-    return entry.requests <= 180 && (!start || entry.starts <= 6)
+    entry[kind]++
+    return entry[kind] <= { requests: 180, starts: 6, passwords: 12 }[kind]
   }
   const server = createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -73,18 +73,22 @@ export function createScheduleServer({ origin, allowedOrigins = [], store = crea
         }
         if (request.method !== 'POST') return json(405, { error: 'POST required' })
         if (!request.headers['content-type']?.startsWith('application/json')) return json(400, { error: 'JSON required' })
-        if (!allow(request, false)) { response.setHeader('Retry-After', '60'); return json(429, { error: 'Too many requests' }) }
+        if (!allow(request)) { response.setHeader('Retry-After', '60'); return json(429, { error: 'Too many requests' }) }
         if (Number(request.headers['content-length'] || 0) > 2048) return json(413, { error: 'Body too large' })
         let body
         try { body = JSON.parse(await readBody(request)) } catch { return json(400, { error: 'Invalid body' }) }
         if (path === '/api/academic') {
-          if (body?.action === 'start' && !allow(request, true)) { response.setHeader('Retry-After', '60'); return json(429, { message: '请求较多，请一分钟后重试。' }) }
+          if (body?.action === 'start' && !allow(request, 'starts')) { response.setHeader('Retry-After', '60'); return json(429, { message: '请求较多，请一分钟后重试。' }) }
+          if (passwordActions.has(body?.action) && !allow(request, 'passwords')) {
+            response.setHeader('Retry-After', '60')
+            return json(429, { state: 'error', code: 'rate_limited', message: '登录请求较多，请一分钟后重试。' })
+          }
           const result = await academicStore.handle({ body, authorization: request.headers.authorization, origin: request.headers.origin })
           return json(result.status, result.data)
         }
         if (!body || !['inspect', 'start', 'poll', 'clear'].includes(body.action)) return json(400, { error: 'Invalid action' })
         if (body.action === 'start' && body.provider !== 'wust') return json(400, { error: 'Only school login is enabled' })
-        if (body.action === 'start' && !allow(request, true)) { response.setHeader('Retry-After', '60'); return json(429, { error: 'Too many login attempts' }) }
+        if (body.action === 'start' && !allow(request, 'starts')) { response.setHeader('Retry-After', '60'); return json(429, { error: 'Too many login attempts' }) }
         // A random capability for this API session, not a school credential.
         // Required for cross-site static Wikis where third-party cookies may be blocked.
         const authorization = request.headers.authorization || ''
@@ -114,7 +118,12 @@ export function createScheduleServer({ origin, allowedOrigins = [], store = crea
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const server = createScheduleServer({ origin: process.env.SCHEDULE_ORIGIN, allowedOrigins: (process.env.SCHEDULE_ALLOWED_ORIGINS || '').split(',').filter(Boolean) })
+  const storage = openAcademicSessionStorage(process.env.SCHEDULE_SESSION_DIR, process.env.SCHEDULE_SESSION_KEY_FILE)
+  const server = createScheduleServer({
+    origin: process.env.SCHEDULE_ORIGIN,
+    allowedOrigins: (process.env.SCHEDULE_ALLOWED_ORIGINS || '').split(',').filter(Boolean),
+    academicStore: createAcademicStore({ storage }),
+  })
   server.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('School schedule service ready'))
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { server.close(); server.closeAllConnections() })
 }
