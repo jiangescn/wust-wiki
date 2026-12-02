@@ -7,7 +7,7 @@ useSeo({
   type: 'website',
 })
 const { data: updates } = await useAsyncData('recent-updates', () => queryCollection('docs')
-  .where('status', '=', 'published').where('updated', 'IS NOT NULL')
+  .where('status', '=', 'published').where('indexable', '=', true).where('path', 'NOT LIKE', '%/.navigation%').where('updated', 'IS NOT NULL')
   .where('path', '<>', '/changelog')
   .order('updated', 'DESC').order('path', 'ASC').select('path', 'title', 'updated').limit(5).all())
 </script>
@@ -21,10 +21,10 @@ const { data: updates } = await useAsyncData('recent-updates', () => queryCollec
           <UButton to="/navigation" size="xl" color="neutral" variant="soft" class="rounded-full">武科大导航</UButton>
         </div>
       </div>
-      <img src="/favicon.svg" alt="" class="wiki-hero-logo" width="156" height="156">
+      <img src="/favicon.svg" alt="WUST Wiki" class="wiki-hero-logo" width="156" height="156">
     </section>
     <section class="wiki-entry-grid" aria-label="校园指南入口">
-      <NuxtLink v-for="item in homeEntries" :key="item.to" :to="item.to" class="wiki-entry">
+      <NuxtLink v-for="item in homeEntries" :key="item.to" :to="item.pending ? undefined : item.to" :aria-disabled="item.pending || undefined" class="wiki-entry">
         <span class="wiki-entry-emoji" aria-hidden="true">{{ item.icon }}</span>
         <h2>{{ item.title }}</h2><p>{{ item.description }}</p>
       </NuxtLink>

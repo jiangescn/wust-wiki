@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // The chosen flat layout shares the archived catalog and document URLs.
 import catalog from '~/data/curricula.json'
+import readingNotes from '~/data/curricula-reading-notes.json'
+const notes: Record<string, string> = readingNotes
+const readingNote = (doc: { url: string, note?: string }) => notes[doc.url] ?? doc.note
 import DirectoryState from '../DirectoryState.vue'
 import WikiMotion from '../WikiMotion.vue'
 import { curriculumLabel, curriculumTitle as title } from '~/utils/curriculum-labels'
@@ -96,7 +99,7 @@ async function clearFilters() {
                 <details v-if="doc.provenance || doc.note" class="flat-document-note">
                   <summary>来源与版本说明</summary>
                   <p v-if="doc.provenance">{{ doc.provenance }}</p>
-                  <p v-if="doc.note">{{ doc.note }}</p>
+                  <p v-if="readingNote(doc)">{{ readingNote(doc) }}</p>
                 </details>
                 <div class="flat-actions">
                   <a :href="documentLink(doc)" :target="isDownload(doc.format) ? undefined : '_blank'" rel="noopener noreferrer" :download="isDownload(doc.format) ? `${curriculumLabel(doc.title)}.${doc.format.toLowerCase()}` : undefined">{{ isDownload(doc.format) ? `下载 ${doc.format}` : doc.format === '网页' ? '查看网页 ↗' : '查看 PDF ↗' }}</a>
@@ -112,7 +115,7 @@ async function clearFilters() {
                   <details v-if="doc.provenance || doc.note" class="flat-document-note">
                     <summary>来源与版本说明</summary>
                     <p v-if="doc.provenance">{{ doc.provenance }}</p>
-                    <p v-if="doc.note">{{ doc.note }}</p>
+                    <p v-if="readingNote(doc)">{{ readingNote(doc) }}</p>
                   </details>
                   <div class="flat-actions">
                   <a :href="documentLink(doc)" :target="isDownload(doc.format) ? undefined : '_blank'" rel="noopener noreferrer" :download="isDownload(doc.format) ? `${curriculumLabel(doc.title)}.${doc.format.toLowerCase()}` : undefined">{{ isDownload(doc.format) ? `下载 ${doc.format}` : doc.format === '网页' ? '查看网页 ↗' : '查看 PDF ↗' }}</a>

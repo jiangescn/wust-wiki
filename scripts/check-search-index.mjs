@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse } from 'parse5'
 
@@ -8,9 +8,11 @@ const live = /^https?:\/\//.test(source)
 const site = new URL(live ? source : process.env.NUXT_SITE_URL || 'https://wiki.wustacm.com')
 const excluded = [
   '/campus/anecdote', '/campus/feedback', '/study', '/life', '/links',
-  '/blog-components', '/components',
+  '/blog-components', '/components', '/life/delivery',
 ]
+const metadataPages = ['/campus/.navigation', '/study/.navigation', '/life/.navigation', '/coder/.navigation']
 const redirects = {
+  '/study/labs': '/coder',
   '/study/clubs': '/coder',
   '/study/gpa': '/study/grades',
   '/previews/example': '/blog-components',
@@ -46,6 +48,10 @@ async function page(path) {
     title: doc.find(n => n.tagName === 'title')?.childNodes?.map(n => n.value).join(''),
     description: attr(doc.find(n => n.tagName === 'meta' && attr(n, 'name') === 'description') || {}, 'content'),
     links: doc.filter(n => n.tagName === 'a').map(n => attr(n, 'href')),
+    mainLinks: doc.filter(n => n.tagName === 'main').flatMap(n => [...nodes(n)]).filter(n => n.tagName === 'a').map(n => attr(n, 'href')),
+    articleLinks: doc.filter(n => attr(n, 'class')?.split(' ').includes('wiki-article-list')).flatMap(n => [...nodes(n)]).filter(n => n.tagName === 'a').map(n => attr(n, 'href')),
+    text: doc.filter(n => n.nodeName === '#text').map(n => n.value).join(' '),
+    headings: doc.filter(n => ['h2', 'h3'].includes(n.tagName)).map(n => [...nodes(n)].filter(n => n.nodeName === '#text').map(n => n.value).join('')),
   }
 }
 
@@ -60,7 +66,7 @@ for (const [, loc, lastmod] of urls) {
   sitemap.set(url.pathname, lastmod)
 }
 
-for (const path of [...excluded, ...Object.keys(redirects)]) {
+for (const path of [...excluded, ...Object.keys(redirects), ...metadataPages]) {
   assert(!sitemap.has(path), path + ' should be absent from the sitemap')
 }
 for (const path of ['/campus/accommodation', '/campus/enrollment', '/study/curriculum']) {
@@ -103,6 +109,38 @@ for (const path of [...sitemap.keys(), '/articles']) {
 for (const path of excluded) {
   assert(checked.get(path).robots.some(rule => /\bnoindex\b/i.test(rule)), path + ' needs noindex while remaining accessible')
 }
+for (const path of [...metadataPages, '/life/delivery', '/campus/anecdote', '/study/labs']) {
+  assert(!homepage.mainLinks.includes(path), path + ' must not be promoted on the homepage')
+}
+const articles = checked.get('/articles')
+for (const path of [...metadataPages, ...excluded, ...Object.keys(redirects)]) {
+  assert(!articles.articleLinks.includes(path), path + ' must not be listed as an article')
+}
+assert(articles.articleLinks.length > 0, 'article list must remain populated')
+assert.equal(checked.get('/campus/enrollment').headings.filter(text => text === '办理档案移交手续').length, 1)
+assert(!/档窄|单虫|报道期间日前/.test(checked.get('/campus/enrollment').text))
+for (const path of ['/life/food', '/campus/map', '/study/grades', '/study/status']) {
+  assert(checked.get(path).description, path + ' needs a public description')
+}
+for (const path of metadataPages) {
+  if (live) assert.equal((await request(new URL(path, site))).status, 404, path + ' must return HTTP 404')
+  else await assert.rejects(access(join(source, path.slice(1), 'index.html')), { code: 'ENOENT' })
+}
+const rawPages = ['/raw/blog-components.md', '/raw/campus/anecdote.md', '/raw/campus.md', '/raw/life/delivery.md']
+if (live) {
+  for (const path of rawPages) {
+    const response = await request(new URL(path, site))
+    assert.equal(response.status, 200, path + ' must remain readable')
+    assert.match(response.headers.get('x-robots-tag') || '', /\bnoindex\b/i, path + ' must exclude raw content from indexing')
+  }
+} else {
+  const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'))
+  assert(config.headers.some(rule => rule.source === '/raw/:path*' && rule.headers.some(header => header.key.toLowerCase() === 'x-robots-tag' && /\bnoindex\b/.test(header.value))))
+  const catalog = JSON.parse(await readFile(new URL('../app/data/curricula.json', import.meta.url), 'utf8'))
+  const notes = JSON.parse(await readFile(new URL('../app/data/curricula-reading-notes.json', import.meta.url), 'utf8'))
+  const urls = new Set(catalog.records.flatMap(record => record.documents.map(doc => doc.url)))
+  for (const url of Object.keys(notes)) assert(urls.has(url), 'Reading note without a catalog document: ' + url)
+}
 
 if (live) {
   const alias = 'https://wust-wiki.vercel.app'
@@ -120,5 +158,6 @@ if (live) {
 
 console.log(JSON.stringify({
   source, sitemapUrls: sitemap.size, withLastmod: [...sitemap.values()].filter(Boolean).length,
-  excludedPagesChecked: excluded.length, productionRedirectsChecked: live ? 6 : 0,
+  excludedPagesChecked: excluded.length, metadataPagesChecked: metadataPages.length,
+  rawHeadersChecked: live ? rawPages.length : 0, productionRedirectsChecked: live ? 7 : 0,
 }))

@@ -126,7 +126,7 @@ diff --git a/server/routes/sitemap.xml.ts b/server/routes/sitemap.xml.ts
 -        // Skip pages with sitemap: false in frontmatter
 -        if (meta.sitemap === false) continue
 +        // Keep pages marked noindex and redirect sources out of the sitemap.
-+        if (page.indexable === false || meta.sitemap === false) continue
++        if (page.status === 'draft' || page.indexable === false || meta.sitemap === false) continue
 @@ -49,4 +50,8 @@
 -        // Add lastmod if available (modifiedAt from content)
 -        if (meta.modifiedAt && typeof meta.modifiedAt === 'string') {

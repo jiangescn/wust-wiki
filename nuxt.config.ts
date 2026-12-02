@@ -85,11 +85,16 @@ export default defineNuxtConfig({
         handler: fileURLToPath(new URL('./server/handlers/indexnow-key.ts', import.meta.url)).replaceAll('\\', '/'),
       }]
     : [],
+  routeRules: {
+    '/raw/**': { headers: { 'X-Robots-Tag': 'noindex, follow' } },
+    '/study/labs': { redirect: { to: '/coder', statusCode: 301 } },
+  },
   nitro: {
     prerender: {
       failOnError: true,
+      ignore: [/\/\.navigation(?:\/|$)/],
       autoSubfolderIndex: true,
-      routes: ['/previews/example', ...(indexNowPath ? [indexNowPath] : [])],
+      routes: ['/components', '/previews/example', ...(indexNowPath ? [indexNowPath] : [])],
     },
   },
 })

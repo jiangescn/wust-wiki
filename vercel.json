@@ -3,18 +3,56 @@
   "redirects": [
     {
       "source": "/",
-      "has": [{ "type": "host", "value": "wust-wiki\\.vercel\\.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "wust-wiki\\.vercel\\.app"
+        }
+      ],
       "destination": "https://wiki.wustacm.com/",
       "statusCode": 301
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "wust-wiki\\.vercel\\.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "wust-wiki\\.vercel\\.app"
+        }
+      ],
       "destination": "https://wiki.wustacm.com/:path*",
       "statusCode": 301
     },
-    { "source": "/study/clubs", "destination": "/coder", "statusCode": 301 },
-    { "source": "/study/gpa", "destination": "/study/grades", "statusCode": 301 },
-    { "source": "/previews/example", "destination": "/blog-components", "statusCode": 301 }
+    {
+      "source": "/study/clubs",
+      "destination": "/coder",
+      "statusCode": 301
+    },
+    {
+      "source": "/study/gpa",
+      "destination": "/study/grades",
+      "statusCode": 301
+    },
+    {
+      "source": "/previews/example",
+      "destination": "/blog-components",
+      "statusCode": 301
+    },
+    {
+      "source": "/study/labs",
+      "destination": "/coder",
+      "statusCode": 301
+    }
+  ],
+  "headers": [
+    {
+      "source": "/raw/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    }
   ]
 }

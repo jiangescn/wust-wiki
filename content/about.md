@@ -2,10 +2,12 @@
 title: 关于我们
 description: WUST Wiki
 status: published
-updated: '2026-12-01'
+updated: '2026-12-02'
 ---
 
 武汉科技大学非官方校园生活指南。
+
+本站由 [jiangescn](https://github.com/jiangescn) 维护。资料补充与纠错请[提交 Issue](https://github.com/jiangescn/wust-wiki/issues)，参与编辑可查看[贡献指南](/contributing)。
 
 ## 致谢
 

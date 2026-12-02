@@ -2,7 +2,7 @@
 title: 贡献指南
 description: 提供资料、纠正错误，或直接参与编写 WUST Wiki
 status: published
-updated: '2026-09-24'
+updated: '2026-12-02'
 ---
 
 发现过期的办事入口、手里有缺少的培养方案，或者想补充自己熟悉的校园生活经验，都可以参与。改正一个错字、补上一条来源，也是一份贡献。
@@ -79,7 +79,7 @@ status: draft
 在这里列出通知或资料的链接与日期。
 ```
 
-`draft` 表示仍待补充，页面仍会公开显示。关键内容补齐并核对后改为 `published`，再填写 `updated: 'YYYY-MM-DD'`，使用本次实际修改日期；这一日期用于首页“最近更新”的排序。资料本身的年份另写在正文中。
+`draft` 表示仍待补充，页面仍可打开，但不进入站点地图、全部文章和最近更新，并添加 noindex。正式文章如需保留公开访问但不提交搜索收录，可设置 `indexable: false`；演示页和重定向来源也应排除推荐。关键内容补齐并核对后改为 `published`，再填写 `updated: 'YYYY-MM-DD'`，使用本次实际修改日期；这一日期用于首页“最近更新”的排序。资料本身的年份另写在正文中。
 
 正文支持常用 Markdown。站内链接使用 `/campus/accommodation` 这样的页面路径；图片放入 `public/images/` 对应主题目录，引用时从 `/images/` 开始。需要图注、折叠块或标签页时，参考[完整正文组件示例](/blog-components)；普通文章使用 `::blog-pic`、`::blog-folding`、`::blog-tab` 等带 `blog-` 前缀的名称。
 

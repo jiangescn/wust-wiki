@@ -10,6 +10,9 @@ definePageMeta({
 })
 
 const route = useRoute()
+if (route.path.split('/').includes('.navigation')) {
+  throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
+}
 const { locale, isEnabled, t } = useDocusI18n()
 const { isOpen } = useAssistant()
 const appConfig = useAppConfig()
@@ -21,7 +24,7 @@ const [{ data: page }, { data: surround }] = await Promise.all([
   useAsyncData(`wiki-doc:${route.path}:surround`, () => {
     return queryCollectionItemSurroundings(collectionName.value as keyof Collections, route.path, {
       fields: ['description'],
-    })
+    }).where('path', 'NOT LIKE', '%/.navigation%').where('status', '=', 'published').where('indexable', '=', true)
   }),
 ])
 
@@ -42,7 +45,7 @@ useSeo({
   modifiedAt: page.value.updated ?? (typeof page.value.meta?.modifiedAt === 'string' ? page.value.meta.modifiedAt : undefined),
   breadcrumbs,
 })
-if (page.value.indexable === false) {
+if (page.value.status === 'draft' || page.value.indexable === false) {
   useSeoMeta({ robots: 'noindex, follow' })
 }
 watch(() => navigation?.value, () => {

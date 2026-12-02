@@ -67,7 +67,7 @@ export const campusApps = {
     },
     run: {
       text: '步道乐跑',
-      desc: '校园跑，每学期的要求不太一样 步道乐骑，步道乐摇',
+      desc: '校园跑记录与运动打卡',
       icon: '/images/app/run.png'
     },
     academic: {
