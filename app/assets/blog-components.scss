@@ -26,12 +26,20 @@
 // The Docus shell already supplies the document gutter.
 .wiki-prose > .article { margin: 0; min-width: 0; }
 
-// Two classroom examples share the row without changing upstream CardList.
-:where(.blog-components) .card-list.classroom-cards > :is(ul, ol) {
+// Two-card rows on curriculum and delivery pages reuse upstream CardList.
+:where(.blog-components) .card-list:is(.classroom-cards, .delivery-cards) > :is(ul, ol) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 @media (max-width: 600px) {
-  :where(.blog-components) .card-list.classroom-cards > :is(ul, ol) {
+  :where(.blog-components) .card-list:is(.classroom-cards, .delivery-cards) > :is(ul, ol) {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+:where(.blog-components).wiki-prose .article .delivery-timeline > .timeline-body {
+  width: 100%;
+}
+
+:where(.blog-components).wiki-prose .article .delivery-food-link {
+  margin-inline: 0;
 }

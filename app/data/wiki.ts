@@ -5,7 +5,7 @@ export const homeEntries = [
   { title: '防骗指南', icon: '🚨', description: '线上付款要谨慎', to: '/campus/anti-fraud' },
   { title: '手机必备 APP', icon: '📱', description: '课堂学习、组织培训、生活 APP', to: '/campus/apps' },
   { title: '课程安排', icon: '📚', description: '课程表、课表查询', to: '/study/curriculum' },
-  { title: '快递与外卖', icon: '📦', description: '资料核实中', to: '/life/delivery', pending: true },
+  { title: '快递与外卖', icon: '📦', description: '快递收寄与外卖取餐', to: '/life/delivery' },
   { title: '美食推荐', icon: '🍽️', description: '😋', to: '/life/food' },
   { title: '武科大俱乐部', icon: '🔬', description: '校园俱乐部、社团与交流群', to: '/coder' },
   { title: '个人博客', icon: '✍️', description: '校友技术博客汇总', to: '/coder/blog' },

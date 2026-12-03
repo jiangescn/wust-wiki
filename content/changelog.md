@@ -2,8 +2,12 @@
 title: 更新日志
 description: 站点更新记录
 status: published
-updated: '2026-12-02'
+updated: '2026-12-03'
 ---
+
+## 2026-12-03
+
+- 发布[快递与外卖](/life/delivery)，介绍黄家湖校区快递收寄和外卖取餐。
 
 ## 2026-12-02
 
