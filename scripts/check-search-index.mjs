@@ -6,10 +6,11 @@ import { parse } from 'parse5'
 const source = process.argv[2] || '.output/public'
 const live = /^https?:\/\//.test(source)
 const site = new URL(live ? source : process.env.NUXT_SITE_URL || 'https://wiki.wustacm.com')
-const excluded = [
-  '/campus/anecdote', '/campus/feedback', '/study', '/life', '/links',
-  '/blog-components', '/components', '/life/delivery',
+const listedDrafts = ['/campus/anecdote', '/life/delivery']
+const unlistedPages = [
+  '/campus/feedback', '/study', '/life', '/links', '/blog-components', '/components',
 ]
+const excluded = [...listedDrafts, ...unlistedPages]
 const metadataPages = ['/campus/.navigation', '/study/.navigation', '/life/.navigation', '/coder/.navigation']
 const redirects = {
   '/study/labs': '/coder',
@@ -113,13 +114,14 @@ for (const path of [...metadataPages, '/life/delivery', '/campus/anecdote', '/st
   assert(!homepage.mainLinks.includes(path), path + ' must not be promoted on the homepage')
 }
 const articles = checked.get('/articles')
-for (const path of [...metadataPages, '/blog-components', '/components', ...Object.keys(redirects)]) {
+for (const path of [...metadataPages, ...unlistedPages, ...Object.keys(redirects)]) {
   assert(!articles.articleLinks.includes(path), path + ' must not be listed as an article')
 }
-for (const path of excluded.filter(path => !['/blog-components', '/components'].includes(path))) {
+for (const path of listedDrafts) {
   assert(articles.articleLinks.includes(path), path + ' draft must remain in the article directory')
 }
 assert(articles.articleLinks.length > 0, 'article list must remain populated')
+assert.equal(articles.articleLinks.at(-1), '/changelog', 'changelog should appear at the end of the directory')
 assert.equal(checked.get('/campus/enrollment').headings.filter(text => text === '办理档案移交手续').length, 1)
 assert(!/档窄|单虫|报道期间日前/.test(checked.get('/campus/enrollment').text))
 for (const path of ['/life/food', '/campus/map', '/study/grades', '/study/status']) {

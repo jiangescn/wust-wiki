@@ -23,12 +23,12 @@ const base = process.env.WIKI_QA_URL || 'http://127.0.0.1:4178';
     await page.goto(base + '/campus/anti-fraud', { waitUntil: 'domcontentloaded' });
     await ready();
     await check('/campus/anti-fraud');
-    for (const target of ['/campus', '/campus/accommodation', '/campus/anti-fraud', '/study/grades', '/study', '/life/food']) {
+    for (const target of ['/campus', '/campus/accommodation', '/campus/anti-fraud', '/study/grades', '/study/curriculum', '/life/food']) {
       await page.locator(`a[href="${target}"]`).first().click();
       await page.waitForURL(url => url.pathname.replace(/\/$/, '') === target);
       await check(target);
     }
-    await page.goBack(); await check('/study');
+    await page.goBack(); await check('/study/curriculum');
     await page.goForward(); await check('/life/food');
     assert.deepEqual(errors, []);
     console.log('PASS: one active document on direct load, section/child/cross-section navigation and browser history');

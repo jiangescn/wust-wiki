@@ -94,7 +94,11 @@ export default defineNuxtConfig({
       failOnError: true,
       ignore: [/\/\.navigation(?:\/|$)/],
       autoSubfolderIndex: true,
-      routes: ['/components', '/previews/example', ...(indexNowPath ? [indexNowPath] : [])],
+      routes: [
+        '/components', '/previews/example',
+        '/links', '/campus/feedback', '/study', '/life',
+        ...(indexNowPath ? [indexNowPath] : []),
+      ],
     },
   },
 })
