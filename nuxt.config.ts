@@ -86,7 +86,7 @@ export default defineNuxtConfig({
       }]
     : [],
   routeRules: {
-    '/raw/**': { headers: { 'X-Robots-Tag': 'noindex, follow' } },
+    '/raw/**': { robots: 'noindex, follow' },
     '/study/labs': { redirect: { to: '/coder', statusCode: 301 } },
   },
   nitro: {
