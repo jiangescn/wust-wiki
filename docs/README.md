@@ -63,7 +63,6 @@ pnpm dev
 | 导航链接的来源与核对 | [navigation-sources.md](./navigation-sources.md)、[navigation-discovery-sources.md](./navigation-discovery-sources.md) |
 | 竞赛目录、美食页面的资料出处 | [competition-catalog-sources.md](./competition-catalog-sources.md)、[food-integration.md](./food-integration.md) |
 | 路由、组件和内容状态 | 仓库根目录的 [README.md](../README.md)、[AGENTS.md](../AGENTS.md) |
-| 选型、写作与改动记录 | [research/](../research/) |
 
 这些说明按当时那次改动的实际情况写成，代码后来动过就未必同步，遇到对不上的地方以源码为准。
 

@@ -12,6 +12,7 @@ dist/
 artifacts/
 tmp/
 docs/curricula/
+/research/
 
 # Credentials, private signing material, and local session data.
 *.key

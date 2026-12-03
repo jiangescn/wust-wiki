@@ -88,30 +88,6 @@
 | [vendor/xupt-wiki/pages/index.md](<../vendor/xupt-wiki/pages/index.md>) | 实验室列表 |
 | [vendor/xupt-wiki/README.md](<../vendor/xupt-wiki/README.md>) | 西邮 Coder 原版组件迁移；APP 列表模板补充（2026-09-13）、原版复用范围、必要适配 |
 
-## 研究与历次核对
-
-| 文件 | 标题与内容入口 |
-| --- | --- |
-| [research/android-custom-courses.md](<../research/android-custom-courses.md>) | WUST Wiki 安卓端自定义课程调研；社区反馈、成熟学生课表和多来源日历、上游实现与官方说明 |
-| [research/campus-wiki-writing-2026-09-24.md](<../research/campus-wiki-writing-2026-09-24.md>) | 校园 Wiki 开篇写法参考；阅读记录、USTC 不完全入学指南、南科手册 |
-| [research/coder-implementation.md](<../research/coder-implementation.md>) | Coder 目录实现与验证；实现、验证 |
-| [research/component-motion-visual-audit-2026-09-24.md](<../research/component-motion-visual-audit-2026-09-24.md>) | WUST Wiki / 博客组件、动效与视觉优化研究；范围与判断方式、已有能力：避免重复建设、候选组件与页面优先级 |
-| [research/curricula-expansion-2026-10-01.md](<../research/curricula-expansion-2026-10-01.md>) | 培养方案补充检索与页面接入；本轮成果、仍未覆盖的范围、来源与核验记录 |
-| [research/curricula-followup-2026-10-02.md](<../research/curricula-followup-2026-10-02.md>) | 培养方案继续检索及完成核对；新取得原件、补齐既有扫描目录、本科覆盖及访问边界 |
-| [research/curricula-followup-2026-11-30.md](<../research/curricula-followup-2026-11-30.md>) | 培养方案补充检索（2026-11-30）；研究生验证码附件补全、本科生院2017级历史原件、人工智能学院2025版与香涛空表复查 |
-| [research/curricula-followup-2026-12-01.md](<../research/curricula-followup-2026-12-01.md>) | 培养方案补充检索（2026-12-01）；待核的2023年辅修材料、待核的2024年微专业课程清单、教务入口会话复核 |
-| [research/curricula-graduate-followup-2026-10-02.md](<../research/curricula-graduate-followup-2026-10-02.md>) | 研究生培养方案历史与留学版本追加核验（2026-10-02）；计算机科学与技术学院：2024级研究生培养方案（附件1）、计算机科学与技术学院：2024级研究生培养方案（附件2）、城市建设学院：2024级设计研究生培养方案 |
-| [research/curricula-graduate-sources-2026-09-30.md](<../research/curricula-graduate-sources-2026-09-30.md>) | 研究生培养方案补充检索；已归档的真正新增版本、化工正文位置、城建正文位置 |
-| [research/curricula-scanned-headings-2026-10-02.md](<../research/curricula-scanned-headings-2026-10-02.md>) | 2026扫描版研究生方案目录核验；计算机科学与技术学院、数学与系统科学学院 |
-| [research/curricula-specialized-followup-2026-10-02.md](<../research/curricula-specialized-followup-2026-10-02.md>) | 医学、自动化、数理学院培养方案继续检索；实际新增原件、本科缺口与实测证据、人工智能与自动化学院 |
-| [research/curricula-specialized-sources-2026-09-30.md](<../research/curricula-specialized-sources-2026-09-30.md>) | 本科培养方案专项补充检索；已新增官方原件、去重及检索边界、网络验证说明 |
-| [research/curricula-undergrad-followup-2026-10-02.md](<../research/curricula-undergrad-followup-2026-10-02.md>) | 本科培养方案缺口再检索：材料、冶能、机械、管理、艺术、体育；材料学院：目录可见，专业原页要求认证、冶金与能源：5条原页均为专业或项目介绍、机械：本科及规范/资源目录未列普通专业完整方案 |
-| [research/curricula-undergraduate-sources-2026-09-30.md](<../research/curricula-undergraduate-sources-2026-09-30.md>) | 本科缺口学院官方培养方案检索；已新增并核验的完整官方原件、医学部迁移附件恢复（额外新增2份）、逐学院检索结果与排除理由 |
-| [research/grade-display-community.md](<../research/grade-display-community.md>) | 社区成绩展示方案调研；精选案例、1. 武科大助手：同校产品参照、2. 福大助手：学期摘要 + 成绩卡片 |
-| [research/wenku8-flutter-motion-audit-2026-11-23.md](<../research/wenku8-flutter-motion-audit-2026-11-23.md>) | Wenku8_Flutter 动效全层级源码审计；1. 动效时序与属性、2. 按页面层级追踪、3. 跟手、状态与中断 |
-| [research/wiki-contribution-guide-2026-09-24.md](<../research/wiki-contribution-guide-2026-09-24.md>) | Wiki 贡献指南社区调研；一手社区资料、推荐正文结构、本项目落地要点 |
-| [research/wiki-framework-options.md](<../research/wiki-framework-options.md>) | WUST Wiki 框架候选调查；结论与决策条件、官方事实比较、参考站和博客源码审阅 |
-
 ## Wiki 页面正文
 
 | 文件 | 标题与内容入口 |
@@ -335,12 +311,6 @@
 | [mobile/reference-layout.md](<../artifacts/bing-search-discovery/mobile/reference-layout.md>) | 相同 |
 | [mobile/release-notes.txt](<../artifacts/bing-search-discovery/mobile/release-notes.txt>) | 相同 |
 | [README.md](<../artifacts/bing-search-discovery/README.md>) | 不同 |
-| [research/campus-wiki-writing-2026-09-24.md](<../artifacts/bing-search-discovery/research/campus-wiki-writing-2026-09-24.md>) | 相同 |
-| [research/coder-implementation.md](<../artifacts/bing-search-discovery/research/coder-implementation.md>) | 相同 |
-| [research/component-motion-visual-audit-2026-09-24.md](<../artifacts/bing-search-discovery/research/component-motion-visual-audit-2026-09-24.md>) | 相同 |
-| [research/grade-display-community.md](<../artifacts/bing-search-discovery/research/grade-display-community.md>) | 相同 |
-| [research/wiki-contribution-guide-2026-09-24.md](<../artifacts/bing-search-discovery/research/wiki-contribution-guide-2026-09-24.md>) | 相同 |
-| [research/wiki-framework-options.md](<../artifacts/bing-search-discovery/research/wiki-framework-options.md>) | 相同 |
 | [sources/wust-2024-freshman-guide.md](<../artifacts/bing-search-discovery/sources/wust-2024-freshman-guide.md>) | 不同 |
 | [templates/article.md](<../artifacts/bing-search-discovery/templates/article.md>) | 相同 |
 | [THIRD_PARTY_NOTICES.md](<../artifacts/bing-search-discovery/THIRD_PARTY_NOTICES.md>) | 不同 |
