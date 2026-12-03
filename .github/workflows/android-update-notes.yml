@@ -1,0 +1,61 @@
+name: Android update notes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-production-release
+  cancel-in-progress: false
+
+jobs:
+  update-notes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.11.3'
+      - name: Update current release notes on R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_PAGER: ''
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+        shell: python
+        run: |
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+          import tempfile
+
+          def checked(*args):
+              return subprocess.check_output(args, text=True, encoding="utf-8")
+
+          version = re.search(r"^version: ([0-9]+\.[0-9]+\.[0-9]+)\+", Path("mobile/pubspec.yaml").read_text(), re.M).group(1)
+          notes = Path("mobile/release-notes.txt").read_text(encoding="utf-8").strip()
+          if not 0 < len(notes) <= 6000:
+              raise ValueError("Provide release notes of up to 6000 characters.")
+          s3 = ("aws", "--endpoint-url", os.environ["R2_ENDPOINT"], "s3api")
+          target = ("--bucket", "wust-wiki-downloads", "--key", "wiki/latest.json")
+          with tempfile.TemporaryDirectory() as directory:
+              manifest_path = Path(directory) / "latest.json"
+              metadata = json.loads(checked(*s3, "get-object", *target, str(manifest_path)))
+              manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+              if manifest["versionName"] != version:
+                  raise ValueError("The published version differs from this checkout.")
+              manifest["notes"] = notes
+              manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+              checked(*s3, "put-object", *target, "--body", str(manifest_path),
+                      "--content-type", "application/json; charset=utf-8", "--cache-control", "no-store",
+                      "--if-match", metadata["ETag"])
+              public_path = Path(directory) / "public.json"
+              checked("dart", "mobile/scripts/download-update.dart", "https://download.wust.club/wiki/latest.json", str(public_path))
+              if json.loads(public_path.read_text(encoding="utf-8")) != manifest:
+                  raise ValueError("Public release notes do not match.")
+          print(f"Updated Android {version} notes; APK metadata preserved.")
