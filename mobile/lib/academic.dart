@@ -29,10 +29,12 @@ class AcademicApiException extends FormatException {
     this.status, {
     this.code,
     this.retryAfter,
+    this.details,
   });
   final int status;
   final String? code;
   final int? retryAfter;
+  final Json? details;
 }
 
 Future<Json>? _loading;
@@ -543,6 +545,25 @@ class AcademicStore extends ChangeNotifier {
     unawaited(loadAcademicOverview());
   }
 
+  Future<void> completeLocalOtp({
+    String? smsCode,
+    String? code,
+    String? enrollmentUri,
+  }) async {
+    final result = await sendLocal({
+      'action': 'mfa-complete',
+      if (smsCode != null) 'smsCode': smsCode,
+      if (code != null) 'code': code,
+      if (enrollmentUri != null) 'enrollmentUri': enrollmentUri,
+    });
+    if (result['username'] case final String username
+        when username.isNotEmpty) {
+      _courseOwner = _ownerKey(username);
+    }
+    await remember('local', 0);
+    unawaited(loadAcademicOverview());
+  }
+
   Future<void> loadAcademicOverview() async {
     final account = _academicAccount;
     for (final resource in ['schedule', 'grades']) {
@@ -639,6 +660,7 @@ class AcademicStore extends ChangeNotifier {
             ? 401
             : 502,
         code: error.code,
+        details: error.details,
       );
     }
   }

@@ -22,8 +22,23 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
           '正在恢复${schoolResourceLabel(event['service'] as String)}会话',
         'login' => '正在登录统一认证',
         'form' => '正在连接统一认证中心',
-        'challenge-session' || 'slider' || 'slider-movement' => '正在验证登录',
+        'challenge-loading' => '正在获取安全验证',
+        'challenge-session' => '正在处理安全验证',
+        'slider' => '正在完成滑块验证',
+        'slider-movement' => '正在提交安全验证',
+        'slider-retry' => '安全验证未通过，正在重试',
+        'password-submit' => '正在验证账号密码',
+        'login-retry' => '登录暂未完成，正在准备重试',
         'verifying-identity' => '正在验证学生身份',
+        'mfa-options' => '正在获取校外验证方式',
+        'mfa-sms-send' => '正在发送短信验证码',
+        'mfa-sms-check' => '正在验证短信验证码',
+        'mfa' => '正在验证校外登录',
+        'mfa-enrollment' => '正在绑定安全令牌',
+        'mfa-clock' => '正在校准动态码时间',
+        'mfa-next-code' => '正在等待新动态码',
+        'mfa-save' => '正在保存安全令牌',
+        'mfa-continue' => '验证已通过，正在完成登录',
         'authorizing' =>
           '正在为${schoolResourceLabel(event['service'] as String)}建立会话',
         _ => null,
@@ -136,6 +151,10 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
           ? '正在登录统一认证'
           : resource == 'inspect'
           ? '正在验证统一认证'
+          : resource == 'mfa-send-code'
+          ? '正在发送验证码'
+          : resource == 'mfa-complete'
+          ? '正在验证校外登录'
           : '正在查询${schoolResourceLabel(resource)}',
       resource: resource,
     );
@@ -156,7 +175,8 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
           if (identical(_loginOperation, operation)) _loginOperation = null;
         });
     _requests.add(operation);
-    if (action == 'login') _loginOperation = operation;
+    if (action == 'login' || {'mfa-send-code', 'mfa-complete'}.contains(action))
+      _loginOperation = operation;
     return operation;
   }
 
@@ -170,6 +190,36 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
     int generation,
   ) async {
     switch (input['action']) {
+      case 'mfa-send-code':
+        if (input['recover'] != null && input['recover'] is! bool) {
+          throw const FoundationException('invalid_input', '验证参数无效');
+        }
+        final prompt = await auth.sendOtpEnrollmentCode(
+          recover: input['recover'] == true,
+        );
+        _check(generation);
+        return {'ok': true, 'state': 'mfa-required', 'prompt': prompt};
+      case 'mfa-complete':
+        for (final key in ['smsCode', 'code', 'enrollmentUri']) {
+          if (input[key] != null && input[key] is! String) {
+            throw const FoundationException('invalid_input', '验证码格式无效');
+          }
+        }
+        await auth.completeOtp(
+          smsCode: input['smsCode'],
+          code: input['code'],
+          enrollmentUri: input['enrollmentUri'],
+        );
+        _check(generation);
+        return {
+          'ok': true,
+          'state': 'authenticated',
+          'sessionToken': 'local',
+          'expiresAt': 0,
+          'username': auth.username,
+          'unifiedVerified': true,
+          'academicVerified': auth.academicVerified,
+        };
       case 'login':
         if (input['username'] is! String || input['password'] is! String)
           throw const FoundationException('invalid_input', '请填写学号和密码。');

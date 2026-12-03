@@ -36,6 +36,7 @@ class MemoryPlatform implements FoundationPlatform {
       final account = arguments['username'];
       for (final prefix in [
         'password:',
+        'school-otp:',
         'session:',
         'dart-session:',
         'tgt:',

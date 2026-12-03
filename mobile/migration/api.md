@@ -12,6 +12,8 @@
 | --- | --- | --- |
 | `login` | `username,password` 非空字符串 | `ok:true,state:'authenticated',sessionToken:'local',expiresAt:0,unifiedVerified:true,academicVerified:bool,restoredWithPassword:false` |
 | `inspect` | 无 | 同上，restoredWithPassword 表示此次是否读取已存密码恢复 |
+| `mfa-send-code` | 可选 `recover:bool`，学校已绑定且用户选择短信绑定时为 true | `ok:true,state:'mfa-required',prompt:{enrollment,hasToken,phone,smsSent,retryAfter,automatic,verified}` |
+| `mfa-complete` | 可选 `smsCode`、`code` 或 `enrollmentUri`；自动续接时不传验证码 | `ok:true,state:'authenticated',sessionToken:'local',username,expiresAt:0,unifiedVerified:true,academicVerified:bool` |
 | `query` | `resource:String,options:Map={}` | `ok:true,state:'complete',result:Map,academicVerified:bool,unifiedVerified:bool`；教务另有 restoredWithPassword |
 | `logout` | 无 | `ok:true,state:'idle'`，取消并等待在途请求后清除当前学校账号凭据 |
 | `cancel` | 无 | `ok:true,state:'cancelled'` |
@@ -29,6 +31,10 @@ api.cancel();
 ```
 
 登录参数示例 `{'action':'login','username':'SYNTHETIC','password':'SYNTHETIC'}` 仅作格式说明，不应向真实学校提交占位凭据。离线验证应注入测试 transport/platform。
+
+校外验证返回 `FoundationException.details`，只包含界面所需的 `prompt` 字段。`mfa_required` 保留当前认证会话；不要再次调用 `login`，应通过以上两个 MFA action 继续。二维码、密钥、短信和动态码不进入进度事件或错误详情。实现与验证边界见 [校外 OTP 登录](otp-login.md)。
+
+`hasToken` 表示当前本机会话可用的令牌，与学校的绑定状态分开。首次没有本机令牌时，UI 默认提供短信绑定；点击「发送验证码」才请求短信。`FoundationProgress.phaseStartedAt` 在真实步骤或重试轮次变化时更新，`startedAt` 保留本次操作起点。
 
 ## resource 索引
 

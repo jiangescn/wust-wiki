@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/foundation/auth.dart';
+import 'package:wust_wiki/foundation/client.dart';
 import 'package:wust_wiki/foundation/auth_response.dart';
 import 'package:wust_wiki/foundation/transport.dart';
 import 'auth_test.dart' show MemoryPlatform;
@@ -75,6 +76,8 @@ class _Store extends MemoryPlatform {
 }
 
 class _Server {
+  bool mfa = false, otpComplete = false, rejectOtp = false;
+  int otpSubmissions = 0;
   bool wrongPassword = false, identityExpired = false, offline = false;
   int posts = 0, identityGets = 0, businessGets = 0;
   final services = <String>[];
@@ -102,6 +105,19 @@ class _Server {
         };
       } else if (uri.path.endsWith('verifySliderCaptcha.htl')) {
         body = {'errorCode': 1};
+      } else if (uri.path.endsWith('reAuthLoginView.do')) {
+        body = 'var reAuthParams = {"isMultifactor":"true", "service":null\n};';
+      } else if (uri.path.endsWith('changeReAuthType.do')) {
+        body = {
+          'code': '1',
+          'data': {'otpIsBind': true, 'systemTime': '2026-12-03 13:00:05'},
+        };
+      } else if (uri.path.endsWith('systemTime')) {
+        body = {'systemTime': '2026-12-03 13:00:05'};
+      } else if (uri.path.endsWith('reAuthSubmit.do')) {
+        otpSubmissions++;
+        otpComplete = !rejectOtp;
+        body = {'code': rejectOtp ? 'reAuth_failed' : 'reAuth_success'};
       } else if (uri.path == '/authserver/login') {
         identityGets++;
         final signedIn =
@@ -135,6 +151,12 @@ class _Server {
               '<input type="hidden" name="_eventId" value="submit">'
               '<input id="pwdEncryptSalt" value="1234567890ABCDEF"></form>';
         }
+      }
+      if (mfa &&
+          !otpComplete &&
+          uri.path == '/authserver/login' &&
+          status == 302) {
+        headers['location'] = '/authserver/reAuthCheck/reAuthLoginView.do';
       }
     } else if (uri.host == 'bkjx.wust.edu.cn') {
       businessGets++;
@@ -180,6 +202,133 @@ class _Http extends SchoolTransport {
 }
 
 void main() {
+  test('登录与 OTP 续接按真实请求更新可见阶段', () async {
+    final store = _Store(), server = _Server()..mfa = true;
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    final client = DartFoundationClient(store, authentication: auth);
+    final messages = <String>[];
+    final subscription = client.progress.listen((p) {
+      if (p != null) messages.add(p.message);
+    });
+    await expectLater(
+      client.request({
+        'action': 'login',
+        'username': 'synthetic-account',
+        'password': 'synthetic-password',
+      }),
+      throwsA(isA<FoundationException>()),
+    );
+    expect(
+      messages,
+      containsAllInOrder([
+        '正在连接统一认证中心',
+        '正在获取安全验证',
+        '正在处理安全验证',
+        '正在完成滑块验证',
+        '正在提交安全验证',
+        '正在验证账号密码',
+        '正在获取校外验证方式',
+      ]),
+    );
+    await client.request({'action': 'mfa-complete', 'code': '123456'});
+    expect(messages, containsAllInOrder(['正在验证校外登录', '验证已通过，正在完成登录']));
+    expect(client.currentProgress, isNull);
+    await subscription.cancel();
+    client.cancel();
+  });
+  test('密码和滑块仅提交一次，OTP 更正后续接 SSO 与教务', () async {
+    final store = _Store(), server = _Server()..mfa = true;
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    await expectLater(
+      auth.login('synthetic-account', 'synthetic-password'),
+      throwsA(
+        isA<FoundationException>().having(
+          (e) => e.code,
+          'code',
+          'mfa_required',
+        ),
+      ),
+    );
+    expect(server.posts, 1);
+    expect(auth.identityVerified, false);
+    await expectLater(
+      auth.ensureIdentity(),
+      throwsA(
+        isA<FoundationException>().having(
+          (e) => e.code,
+          'code',
+          'mfa_required',
+        ),
+      ),
+    );
+    server.rejectOtp = true;
+    await expectLater(
+      auth.completeOtp(code: '123456'),
+      throwsA(
+        isA<FoundationException>().having(
+          (e) => e.code,
+          'code',
+          'mfa_rejected',
+        ),
+      ),
+    );
+    server.rejectOtp = false;
+    await auth.completeOtp(code: '654321');
+    await auth.ensureIdentity();
+    await auth.ensureSession();
+    expect(server.posts, 1);
+    expect(server.otpSubmissions, 2);
+    expect(
+      server.calls.where((p) => p.endsWith('verifySliderCaptcha.htl')).length,
+      1,
+    );
+    expect(auth.academicVerified, true);
+    auth.cancel();
+  });
+  test('保存令牌自动完成二次验证，后续查询不残留等待状态', () async {
+    final store = _Store()..identity(), server = _Server()..mfa = true;
+    store.values['school-otp:synthetic-account'] =
+        'otpauth://totp/test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    await auth.ensureIdentity();
+    await auth.ensureIdentity();
+    expect(auth.identityVerified, true);
+    expect(server.posts, 0);
+    expect(server.otpSubmissions, 1);
+    auth.cancel();
+  });
+  test('取消待验证会话后不能继续提交 OTP', () async {
+    final store = _Store()..identity(), server = _Server()..mfa = true;
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    await expectLater(
+      auth.ensureIdentity(),
+      throwsA(isA<FoundationException>()),
+    );
+    auth.cancel();
+    expect(
+      () => auth.completeOtp(code: '123456'),
+      throwsA(
+        isA<FoundationException>().having(
+          (e) => e.code,
+          'code',
+          'mfa_session_expired',
+        ),
+      ),
+    );
+    expect(server.otpSubmissions, 0);
+  });
   test(
     'SSO supplies per-service tickets and restores academic without reading a password',
     () async {
@@ -393,6 +542,7 @@ void main() {
       final store = _Store()..identity();
       for (final key in [
         'auth-blocked:',
+        'school-otp:',
         'business-session:library:',
         'business-session:shuttle:',
         'business-session:second-class:',

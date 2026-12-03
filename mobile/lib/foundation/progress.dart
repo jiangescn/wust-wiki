@@ -7,9 +7,11 @@ class FoundationProgress {
     required this.activeCount,
     this.resource,
     this.attempt,
-  });
+    DateTime? phaseStartedAt,
+  }) : phaseStartedAt = phaseStartedAt ?? startedAt;
   final String message;
   final DateTime startedAt;
+  final DateTime phaseStartedAt;
   final int activeCount;
   final String? resource;
   final int? attempt;
@@ -33,6 +35,7 @@ class FoundationProgressHub implements FoundationProgressSource {
     return FoundationProgress(
       message: current.message,
       startedAt: current.startedAt,
+      phaseStartedAt: current.phaseStartedAt,
       resource: current.resource,
       attempt: current.attempt,
       activeCount: _active.length,
@@ -60,6 +63,10 @@ class FoundationProgressHub implements FoundationProgressSource {
       message: message,
       resource: old.resource,
       startedAt: old.startedAt,
+      phaseStartedAt:
+          old.message == message && (attempt == null || attempt == old.attempt)
+          ? old.phaseStartedAt
+          : DateTime.now(),
       activeCount: _active.length,
       attempt: message.startsWith('正在查询') ? null : attempt ?? old.attempt,
     );

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:html/parser.dart' as html;
 import 'platform.dart';
 import 'auth_response.dart';
+import 'school_otp.dart';
 import 'slider.dart';
 import 'transport.dart';
 
@@ -23,6 +24,7 @@ class SchoolAuthentication {
   final Map<String, SchoolTransport> _business = {};
   final Map<String, Future<SchoolTransport>> _businessLoads = {};
   SchoolTransport? _session, _identity;
+  SchoolOtpSession? _pendingOtp;
   String? _username;
   bool _loaded = false,
       _valid = false,
@@ -72,6 +74,7 @@ class SchoolAuthentication {
     _businessLoads.clear();
     _session = null;
     _identity = null;
+    _pendingOtp = null;
     _valid = false;
     _identityValid = false;
   }
@@ -153,6 +156,7 @@ class SchoolAuthentication {
   Future<SchoolTransport> _restoreIdentity() async {
     final version = _version, account = await _account(_version);
     _check(version);
+    if (_pendingOtp != null) throw _pendingOtp!.required();
     await _observe({'stage': 'restoring-identity'});
     final blocked = await platform.load('auth-blocked:$account');
     _check(version);
@@ -200,6 +204,9 @@ class SchoolAuthentication {
         } on FormatException {
           http.close();
         } on FoundationException catch (error) {
+          if (identical(_pendingOtp?.http, http)) {
+            throw _otpFailure(error, version);
+          }
           http.close();
           if (error.code != 'identity_expired') rethrow;
         }
@@ -251,6 +258,9 @@ class SchoolAuthentication {
     _check(version);
     _identity = http;
     _identityValid = true;
+    if (identical(_pendingOtp?.http, http) && _pendingOtp!.verified) {
+      _pendingOtp = null;
+    }
     await _observe({'stage': 'identity', 'verified': true});
     return http;
   }
@@ -274,6 +284,9 @@ class SchoolAuthentication {
         await _authenticate(candidate, _username!, password, version);
         return _acceptIdentity(candidate, version);
       } catch (error) {
+        if (identical(_pendingOtp?.http, candidate)) {
+          throw _otpFailure(error, version);
+        }
         candidate.close();
         _check(version);
         if (error is FoundationException) {
@@ -301,6 +314,7 @@ class SchoolAuthentication {
         } else {
           rethrow;
         }
+        await _observe({'stage': 'login-retry', 'attempt': attempt + 1});
         await _pause(const Duration(seconds: 1), version);
       }
     }
@@ -356,6 +370,44 @@ class SchoolAuthentication {
       _status(response);
       if (response.bytes.length >= 12000000)
         throw const FoundationException('invalid_response', '统一认证响应过大。');
+      if (response.uri.path == '/authserver/reAuthCheck/reAuthLoginView.do') {
+        if (_pendingOtp?.verified == true) {
+          throw const FoundationException(
+            'mfa_session_expired',
+            '学校要求重新验证，请重新登录',
+          );
+        }
+        final multifactor = SchoolOtpSession.parseMultifactor(
+          response.text,
+          service,
+        );
+        if (multifactor == null) {
+          throw const FoundationException(
+            'interactive_login_required',
+            '请使用学校网页完成此次验证',
+          );
+        }
+        final otp = SchoolOtpSession(
+          http: http,
+          platform: platform,
+          account: _username!,
+          service: service,
+          multifactor: multifactor,
+          check: () => _check(version),
+          pause: (duration) => _pause(duration, version),
+          observe: _observe,
+        );
+        _pendingOtp = otp;
+        await otp.begin();
+        if (!otp.canSubmitAutomatically) throw otp.required();
+        await otp.submit();
+        await _observe({'stage': 'mfa-continue'});
+        response = await http.send(
+          _authURL.replace(queryParameters: {'service': service.toString()}),
+          followRedirects: false,
+        );
+        continue;
+      }
       final rejection = authenticationRejection(response.text);
       if (rejection != null) throw rejection;
       if (html.parse(response.text).querySelector('#pwdFromId') != null)
@@ -384,6 +436,74 @@ class SchoolAuthentication {
       );
     }
     throw const FoundationException('redirect_limit', '统一认证重定向次数过多。');
+  }
+
+  Future<Map<String, dynamic>> sendOtpEnrollmentCode({
+    bool recover = false,
+  }) async {
+    final otp = _pendingOtp;
+    if (otp == null)
+      throw const FoundationException('mfa_session_expired', '请重新登录');
+    if (!otp.initialized) await otp.begin();
+    await otp.sendCode(recover: recover);
+    return otp.prompt;
+  }
+
+  FoundationException _otpFailure(Object error, int version) {
+    _check(version);
+    final failure = error is FoundationException
+        ? error
+        : const FoundationException('mfa_failed', '验证未完成，请重试');
+    if ({
+      'mfa_session_expired',
+      'interactive_login_required',
+    }.contains(failure.code)) {
+      _pendingOtp?.http.close();
+      _pendingOtp = null;
+      return failure;
+    }
+    return FoundationException(
+      failure.code,
+      failure.message,
+      status: failure.status,
+      details: _pendingOtp?.prompt,
+    );
+  }
+
+  Future<SchoolTransport> completeOtp({
+    String? smsCode,
+    String? code,
+    String? enrollmentUri,
+  }) {
+    if (_identityOperation != null) {
+      throw const FoundationException('operation_in_progress', '正在验证，请稍候');
+    }
+    final otp = _pendingOtp, version = _version;
+    if (otp == null)
+      throw const FoundationException('mfa_session_expired', '请重新登录');
+    late final Future<SchoolTransport> operation;
+    operation =
+        (() async {
+              if (!otp.initialized) await otp.begin();
+              if (smsCode != null &&
+                  !otp.canSubmitAutomatically &&
+                  !otp.verified)
+                await otp.enroll(smsCode);
+              await otp.submit(code: code, enrollmentUri: enrollmentUri);
+              await _observe({'stage': 'mfa-continue'});
+              await _ticketResponse(otp.http, otp.service, version);
+              final result = await _acceptIdentity(otp.http, version);
+              if (identical(_pendingOtp, otp)) _pendingOtp = null;
+              return result;
+            })()
+            .catchError((Object error) {
+              throw _otpFailure(error, version);
+            })
+            .whenComplete(() {
+              if (identical(_identityOperation, operation))
+                _identityOperation = null;
+            });
+    return _identityOperation = operation;
   }
 
   Future<String> serviceTicket(String value) async {
@@ -469,6 +589,7 @@ class SchoolAuthentication {
     fields['captcha'] = '';
     fields.remove('passwordText');
     await _solveCaptcha(session, version);
+    await _observe({'stage': 'password-submit'});
     final completed = await session.send(
       login,
       method: 'POST',
@@ -771,6 +892,7 @@ class SchoolAuthentication {
           'https://auth.wust.edu.cn/authserver/common/openSliderCaptcha.htl',
         );
         final cookieBefore = session.cookies.header(cookieURL);
+        await _observe({'stage': 'challenge-loading'});
         final response = await session.send(
           Uri.parse(
             'https://auth.wust.edu.cn/authserver/common/openSliderCaptcha.htl',
@@ -892,6 +1014,7 @@ class SchoolAuthentication {
         if (attempt == 2 ||
             !{'slider_no_match', 'slider_rejected'}.contains(error.code))
           rethrow;
+        await _observe({'stage': 'slider-retry'});
       }
     }
   }

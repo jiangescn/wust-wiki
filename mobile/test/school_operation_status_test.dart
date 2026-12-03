@@ -10,6 +10,48 @@ class _Api extends FoundationProgressHub implements FoundationApi {
 }
 
 void main() {
+  test('同阶段更新保留计时，切换实际阶段记录新的开始时间', () {
+    final hub = FoundationProgressHub();
+    final id = hub.begin('正在连接统一认证中心', resource: 'login');
+    final initial = hub.currentProgress!;
+    hub.update(id, initial.message);
+    expect(hub.currentProgress!.phaseStartedAt, initial.phaseStartedAt);
+    hub.update(id, '正在验证账号密码');
+    expect(hub.currentProgress!.startedAt, initial.startedAt);
+    expect(
+      hub.currentProgress!.phaseStartedAt.isBefore(initial.phaseStartedAt),
+      false,
+    );
+    hub.finish(id);
+  });
+
+  testWidgets('长登录显示总等待与当前阶段计时，保留低性能模式反馈', (tester) async {
+    final api = _Api();
+    final now = DateTime.now();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Scaffold(
+            body: SchoolOperationStatus(
+              api,
+              fallback: FoundationProgress(
+                message: '正在验证账号密码',
+                startedAt: now.subtract(const Duration(seconds: 22)),
+                phaseStartedAt: now.subtract(const Duration(seconds: 7)),
+                activeCount: 1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('正在验证账号密码'), findsOneWidget);
+    expect(find.text('已等待 22 秒'), findsOneWidget);
+    expect(find.text('当前步骤 7 秒'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
   test(
     'Completion or cancellation of an old request cannot clear a newer status',
     () {

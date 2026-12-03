@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,6 +59,184 @@ void main() {
     });
   });
   tearDown(() => messenger.setMockMethodCallHandler(platform, null));
+
+  testWidgets('首次登录说明耗时，慢请求期间保留当前步骤与取消入口', (tester) async {
+    final pending = Completer<Json>();
+    final store = AcademicStore(
+      foundation: FakeFoundation((_) => pending.future),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LocalAcademicLogin(store, onLegacy: () {}, onClose: () {}),
+      ),
+    );
+    expect(find.text('首次登录需要连接学校并验证身份，耗时较长。'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'synthetic-account');
+    await tester.enterText(find.byType(TextField).last, 'synthetic-password');
+    await tester.tap(find.text('登录并保存'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('正在登录统一认证'), findsOneWidget);
+    expect(find.textContaining('已等待'), findsOneWidget);
+    expect(find.text('取消登录'), findsOneWidget);
+    pending.completeError(const FoundationException('cancelled', '已取消登录'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+  });
+
+  testWidgets('学校已绑定但本机没有令牌时，直接以短信验证为主要操作', (tester) async {
+    final actions = <Json>[];
+    final store = AcademicStore(
+      foundation: FakeFoundation((input) async {
+        actions.add(input);
+        throw const FoundationException(
+          'mfa_required',
+          '请完成校外验证',
+          details: {
+            'enrollment': false,
+            'hasToken': false,
+            'phone': '138****0000',
+            'smsSent': false,
+            'automatic': false,
+            'retryAfter': 0,
+          },
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LocalAcademicLogin(store, onLegacy: () {}, onClose: () {}),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'synthetic-account');
+    await tester.enterText(find.byType(TextField).last, 'synthetic-password');
+    await tester.tap(find.text('登录并保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('6 位动态码'), findsNothing);
+    expect(find.text('令牌丢失？短信验证'), findsNothing);
+    final send = find.widgetWithText(FilledButton, '发送验证码');
+    expect(send, findsOneWidget);
+    expect(actions, hasLength(1));
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(actions.last['action'], 'mfa-send-code');
+    expect(actions.last['recover'], true);
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+  });
+
+  testWidgets('校外首次绑定保留会话，短信完成后自动加载课表和成绩', (tester) async {
+    final actions = <String>[];
+    final store = AcademicStore(
+      foundation: FakeFoundation((input) async {
+        actions.add(input['action'] as String);
+        if (input['action'] == 'login') {
+          throw const FoundationException(
+            'mfa_required',
+            '请完成校外验证',
+            details: {
+              'enrollment': true,
+              'phone': '138****0000',
+              'smsSent': false,
+              'retryAfter': 0,
+            },
+          );
+        }
+        if (input['action'] == 'mfa-send-code')
+          return {
+            'prompt': {
+              'enrollment': true,
+              'phone': '138****0000',
+              'smsSent': true,
+              'retryAfter': 120,
+            },
+          };
+        if (input['action'] == 'mfa-complete') {
+          expect(input['smsCode'], '123456');
+          return {
+            'state': 'authenticated',
+            'unifiedVerified': true,
+            'username': 'synthetic-account',
+          };
+        }
+        return {
+          'state': 'complete',
+          'result': {'lessons': <Json>[], 'courses': <Json>[]},
+        };
+      }),
+    );
+    var closed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LocalAcademicLogin(
+          store,
+          onLegacy: () {},
+          onClose: () => closed = true,
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'synthetic-account');
+    await tester.enterText(find.byType(TextField).last, 'synthetic-password');
+    await tester.tap(find.text('登录并保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('绑定安全令牌'), findsOneWidget);
+    expect(find.text('统一认证密码'), findsNothing);
+    await tester.tap(find.text('发送验证码'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('s').evaluate(), isNotEmpty);
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.text('绑定并登录'));
+    await tester.pumpAndSettle();
+    expect(closed, true);
+    expect(actions, [
+      'login',
+      'mfa-send-code',
+      'mfa-complete',
+      'query',
+      'query',
+    ]);
+    expect(store.loggedIn, true);
+    expect(store.schedule, isNotNull);
+    expect(store.gradeCourses, isNotNull);
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+  });
+
+  testWidgets('已有令牌只输入动态码，验证失败可更正，不重新提交密码', (tester) async {
+    final actions = <String>[];
+    final store = AcademicStore(
+      foundation: FakeFoundation((input) async {
+        actions.add(input['action'] as String);
+        throw FoundationException(
+          input['action'] == 'login' ? 'mfa_required' : 'mfa_rejected',
+          input['action'] == 'login' ? '请完成校外验证' : '动态码未通过，请重试',
+          details: const {
+            'enrollment': false,
+            'smsSent': false,
+            'retryAfter': 0,
+          },
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LocalAcademicLogin(store, onLegacy: () {}, onClose: () {}),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'synthetic-account');
+    await tester.enterText(find.byType(TextField).last, 'synthetic-password');
+    await tester.tap(find.text('登录并保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('6 位动态码'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.text('继续登录'));
+    await tester.pumpAndSettle();
+    expect(find.text('动态码未通过，请重试'), findsOneWidget);
+    expect(actions, ['login', 'mfa-complete']);
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+  });
 
   test('重启恢复本机凭据，首次查询先校验，再通过本机接口查询', () async {
     final store = AcademicStore(foundation: foundation);

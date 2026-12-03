@@ -8,6 +8,10 @@ import android.graphics.pdf.PdfRenderer;
 import android.os.*;
 import android.security.keystore.*;
 import android.util.Base64;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.*;
@@ -242,6 +246,7 @@ final class NativeCapabilities implements AutoCloseable {
             }
             case "clearAccount": {
                 String account=args.getString("username"); SharedPreferences.Editor edit=preferences.edit();
+                edit.remove("school-otp:"+account);
                 for(String prefix:new String[]{"password:","session:","dart-session:","tgt:","union-session:","auth-blocked:","business-session:library:","business-session:shuttle:","business-session:second-class:"}) edit.remove(prefix+account);
                 if(account.equals(load("active-account"))) edit.remove("active-account");
                 if(!edit.commit()) throw new IOException(); return new JSONObject();
@@ -267,6 +272,7 @@ final class NativeCapabilities implements AutoCloseable {
                 byte[] padded=new byte[128]; System.arraycopy(plain,0,padded,128-plain.length,plain.length);
                 return new JSONObject().put("data",encoded(cipher.doFinal(padded)));
             }
+            case "otpQr": return otpQr(args);
             case "raster": return raster(args);
             case "ocr": {
                 byte[] data=bytes(args,"data"); Bitmap bitmap=BitmapFactory.decodeByteArray(data,0,data.length);
@@ -292,6 +298,28 @@ final class NativeCapabilities implements AutoCloseable {
             }
             default: throw new IllegalArgumentException();
         }
+    }
+    private JSONObject otpQr(JSONObject args) throws Exception {
+        String source=args.getString("data");
+        if(source.length()>1500000) throw new IllegalArgumentException();
+        if(source.startsWith("data:image/")) {
+            int comma=source.indexOf(',');
+            if(comma<0 || !source.substring(0,comma).endsWith(";base64")) throw new IllegalArgumentException();
+            source=source.substring(comma+1);
+        }
+        byte[] bytes=Base64.decode(source,Base64.DEFAULT);
+        BitmapFactory.Options bounds=new BitmapFactory.Options(); bounds.inJustDecodeBounds=true;
+        BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);
+        int width=bounds.outWidth,height=bounds.outHeight;
+        if(width<16 || height<16 || width>2048 || height>2048) throw new IllegalArgumentException();
+        Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+        if(bitmap==null) throw new IllegalArgumentException();
+        try {
+            int[] pixels=new int[width*height]; bitmap.getPixels(pixels,0,width,0,0,width,height);
+            String value=new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(width,height,pixels)))).getText();
+            if(!value.startsWith("otpauth://totp/") || value.length()>4096) throw new IllegalArgumentException();
+            return new JSONObject().put("value",value);
+        } finally { bitmap.recycle(); }
     }
     private JSONObject raster(JSONObject args) throws Exception {
         byte[] data=bytes(args,"data"); BitmapFactory.Options bounds=new BitmapFactory.Options(); bounds.inJustDecodeBounds=true;

@@ -88,15 +88,17 @@ class _RunningStatusState extends State<_RunningStatus> {
   @override
   Widget build(BuildContext context) {
     final p = widget.progress;
-    final seconds = DateTime.now()
-        .difference(p.startedAt)
-        .inSeconds
-        .clamp(0, 9999);
+    final now = DateTime.now();
+    final seconds = now.difference(p.startedAt).inSeconds.clamp(0, 9999);
     final colors = Theme.of(context).colorScheme;
     final reduced = WikiMotion.reduced(context);
     final elapsed = seconds < 60
         ? '${seconds} 秒'
         : '${seconds ~/ 60} 分 ${seconds % 60} 秒';
+    final phaseSeconds = now
+        .difference(p.phaseStartedAt)
+        .inSeconds
+        .clamp(0, 9999);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: DecoratedBox(
@@ -158,6 +160,8 @@ class _RunningStatusState extends State<_RunningStatus> {
                         runSpacing: 2,
                         children: [
                           Text('已等待 $elapsed'),
+                          if (p.phaseStartedAt != p.startedAt)
+                            Text('当前步骤 $phaseSeconds 秒'),
                           if (p.attempt != null) Text('第 ${p.attempt}/5 次尝试'),
                         ],
                       ),
