@@ -73,6 +73,10 @@ Coder 已由自行实现替换为原版迁移：`vendor/xupt-wiki/` 保存上游
 
 通过 Nuxt layer 使用其文档布局、内容导航和搜索。`patches/docus@5.13.0.patch` 是类型兼容补丁，许可证见 `licenses/docus-MIT.txt`。
 
+## 安卓高刷新率控制器：Wenku8 Flutter
+
+直接复用 [mikufoxxx/Wenku8_Flutter](https://github.com/mikufoxxx/Wenku8_Flutter) 提交 `ebcd7f1891b54a92fc045c372974d70ec829f10a` 的 `HighRefreshRateController.kt` 和 `RefreshRatePolicy.kt`。运行副本位于 `mobile/android/app/src/main/kotlin/com/wustacm/wiki/`，仅适配包名并为 Java 启动入口提供构造重载。原始快照见 `vendor/wenku8-high-refresh/`；上游许可和声明保留于 `mobile/licenses/Wenku8-LICENSE`、`Wenku8-NOTICE`，组合分发使用 GPL-3.0。生命周期装配、测试和记录由本项目补充。
+
 ## 安卓教务与校园服务：WUSTFoundation
 
 来源：https://github.com/xiaoka520/WUSTFoundation ，固定提交 `f421a1e3d4da364cdf773b1bd54433e2630dd10b`。

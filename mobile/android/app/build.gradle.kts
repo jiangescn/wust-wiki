@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 val releaseSigning = listOf(
@@ -28,6 +29,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    kotlinOptions { jvmTarget = "17" }
     signingConfigs {
         if (hasReleaseSigning) {
             create("wikiRelease") {
@@ -52,6 +54,7 @@ android {
 }
 flutter { source = "../.." }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.mlkit:text-recognition:16.0.1")
 }

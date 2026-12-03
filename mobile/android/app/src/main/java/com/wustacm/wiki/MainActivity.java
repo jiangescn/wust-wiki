@@ -18,6 +18,31 @@ public final class MainActivity extends FlutterActivity {
     private SharedPreferences countdowns;
     private NativeCapabilities capabilities;
     private WikiUpdateInstaller updater;
+    private HighRefreshRateController refreshRate;
+    @Override protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        refreshRate = new HighRefreshRateController(this);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (refreshRate != null) refreshRate.start();
+    }
+    @Override protected void onPause() {
+        if (refreshRate != null) refreshRate.stop();
+        super.onPause();
+    }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && refreshRate != null) refreshRate.refresh();
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (refreshRate != null) refreshRate.refresh();
+    }
+    @Override public void dump(String prefix, java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {
+        super.dump(prefix, fd, writer, args);
+        writer.println(prefix + "WikiRefreshRate=" + (refreshRate == null ? "uninitialized" : refreshRate.status()));
+    }
     @Override public String getInitialRoute() {
         if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0 && getIntent().getBooleanExtra("foundationAuthProbe",false)) {
             String mode=getIntent().getStringExtra("probeMode");
@@ -197,7 +222,11 @@ public final class MainActivity extends FlutterActivity {
         if(capabilities!=null && capabilities.onActivityResult(requestCode,resultCode,data)) return;
         super.onActivityResult(requestCode,resultCode,data);
     }
-    @Override protected void onDestroy() { if(capabilities!=null)capabilities.close(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        if (refreshRate != null) { refreshRate.stop(); refreshRate = null; }
+        if(capabilities!=null)capabilities.close();
+        super.onDestroy();
+    }
     private static final class Dorm implements PlatformView{
         private final WebView web;
         private final MethodChannel channel;
