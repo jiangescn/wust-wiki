@@ -23,6 +23,10 @@ for (const a of all(links,n=>n.tagName==='a')) {
   if(route.split('/').some(part=>part.startsWith('.'))) continue
   articles[route]={title:plain(a)}
 }
+const showcase = parse(read('.output/public/blog-components/index.html'))
+const showcaseTitle = all(showcase, n => n.tagName === 'h1')[0]
+if (!showcaseTitle || !plain(showcaseTitle).trim()) throw Error('缺少离线组件示例标题')
+articles['/blog-components'] = { title: plain(showcaseTitle).trim() }
 if(!articles['/campus/accommodation']) throw Error('缺少住宿正文')
 const data={times:campusTimes, articles,homeEntries,places:[...nearbyDefaultCampuses,...nearbyPlaces],navigation:[...navigationCategories,wikiLifeCategory,...navigationExtras], curricula:json('curricula'), contests:{2025:json('competitions-2025'),2024:json('competitions-2024')}}
 data.navigationIcons = buildNavigationIcons(data.navigation)

@@ -62,4 +62,6 @@ Android API 37 模拟器使用独立 `.otpsmoke` 包名和公开 RFC 合成密�
 
 正式版采用 `0.6.17+44`，不使用测试后缀。ARM64 实际版本码为 `2044`，x86_64 为 `4044`，可覆盖之前的正式包及两次测试包。在从正式 `main` 建立的隔离发版目录中，完整 `flutter test --no-pub` 共 144 项通过，`flutter analyze --no-pub lib test` 无问题。发布沿用 `android-v0.6.17` 标签触发 GitHub Actions 签名构建并更新 R2 下载清单。
 
+首次 CI 在重新生成网站目录后发现组件示例入口缺失：网页的全部文章索引已排除该示例，而安卓打包读取此索引。已修正 `build-native-data.mjs`，从生成的示例页读取标题并保留安卓离线目录入口；未更改网页索引策略或降低原导航测试要求。隔离目录完成 `pnpm install --frozen-lockfile`、`pnpm generate` 与安卓目录重新生成后，完整 144 项测试再次通过。
+
 源码：`lib/foundation/totp.dart`、`school_otp.dart`、`auth.dart`、`client.dart`，`lib/local_academic.dart`、`academic.dart`；Android QR 入口为 `NativeCapabilities.otpQr`。
