@@ -52,7 +52,6 @@ body { -webkit-font-smoothing: antialiased; }
 .wiki-article-group { margin-top:2rem;scroll-margin-top:calc(var(--ui-header-height) + 1rem); }
 .wiki-article-group h2 { font-size:1.25rem;font-weight:650; }
 .wiki-directory-draft { color:var(--ui-text-dimmed); }
-.wiki-header-draft [data-slot="childLinkLabel"], .wiki-header-draft [data-slot="linkLabel"] { color:var(--ui-text-dimmed); }
 .wiki-footer-note, .wiki-footer-links { font-size:.75rem;color:var(--ui-text-muted); }
 .wiki-footer-links { display:flex;flex-wrap:wrap;gap:1.2rem; }
 .wiki-footer-links a:hover { color:var(--ui-primary); }
