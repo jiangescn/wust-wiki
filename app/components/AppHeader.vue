@@ -1,10 +1,22 @@
 <script setup lang="ts">
-import { wikiNavigation } from '~/data/wiki'
+import type { ContentNavigationItem } from '@nuxt/content'
+const navigation = inject<Ref<ContentNavigationItem[]>>('navigation')
+const wikiNavigation = computed(() => (navigation?.value || []).map(item => ({
+  label: item.title,
+  ...(item.children ? {
+    children: item.children.map(page => ({
+      label: page.title,
+      to: page.path,
+      exact: true,
+      class: page.status === 'draft' ? 'wiki-header-draft' : undefined,
+    })),
+  } : { to: item.path, exact: true }),
+})))
 const { open: searchOpen } = useContentSearch()
 </script>
 
 <template>
-  <UHeader :ui="{ container: 'max-w-[1440px]', left: 'gap-6', center: 'hidden' }">
+  <UHeader :ui="{ container: 'max-w-[1440px]', left: 'gap-4', center: 'hidden', toggle: 'lg:flex xl:hidden', content: 'lg:block xl:hidden', overlay: 'lg:block xl:hidden' }">
     <template #left>
       <NuxtLink to="/" aria-label="WUST Wiki 首页"><AppHeaderLogo /></NuxtLink>
       <UContentSearchButton label="搜索" :collapsed="false" class="hidden md:flex">
@@ -17,7 +29,7 @@ const { open: searchOpen } = useContentSearch()
       </UContentSearchButton>
     </template>
     <template #right>
-      <UNavigationMenu :items="wikiNavigation" class="hidden lg:flex" :ui="{ link: 'text-sm' }" />
+      <UNavigationMenu :items="wikiNavigation" class="hidden xl:flex" :ui="{ link: 'text-sm px-2' }" />
       <UContentSearchButton class="md:hidden" />
       <UColorModeButton />
       <UButton

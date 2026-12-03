@@ -69,6 +69,8 @@ pnpm dev
 - **直接修改文章**：编辑 `content/` 下对应的 Markdown 文件并提交 Pull Request（目录与文件名的数字前缀仅用于排序，不进入 URL）。
 - **修改目录数据**：专业列表、武科大导航、俱乐部、校友博客、兴趣群等结构化数据位于 `app/data/`。
 
+文章分类与排序统一在 `app/data/article-categories.ts` 维护，顶部菜单、侧栏和全部文章共用；未完成条目保留并灰色显示。具体入口见[文章目录维护说明](./docs/article-directory.md)。
+
 详细的写作规范、元数据格式与提交流程请参考 [贡献指南](./content/contributing.md)。
 
 普通文章正文下方会显示元数据 `updated` 中的最后更新日期（`YYYY-MM-DD`），未填写时不显示。修改文章内容后请按实际更新时间维护此字段。

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ContentNavigationItem } from '@nuxt/content'
+import { buildDirectoryNavigation } from '~/data/article-categories'
 import { zh_cn } from '@nuxt/ui/locale'
 const locale = {
   ...zh_cn,
@@ -11,16 +11,9 @@ const locale = {
 }
 useHead({ htmlAttrs: { lang: 'zh-CN' }, link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }] })
 useSeoMeta({ titleTemplate: '%s · WUST Wiki', description: '武汉科技大学非官方校园生活指南' })
-// Section index documents (e.g. /campus) must not stay active on child pages.
-function exactDocumentLinks(items: ContentNavigationItem[]): ContentNavigationItem[] {
-  return items.map(item => ({
-    ...item,
-    exact: true,
-    ...(item.children ? { children: exactDocumentLinks(item.children) } : {}),
-  }))
-}
-const { data: navigation } = await useAsyncData('wiki-navigation-with-status', () => queryCollectionNavigation('docs', ['status']), {
-  transform: exactDocumentLinks,
+const { data: navigation } = await useAsyncData('wiki-directory', () => queryCollection('docs')
+  .where('path', 'NOT LIKE', '%/.navigation%').select('path', 'title', 'status', 'updated').all(), {
+  transform: buildDirectoryNavigation,
 })
 provide('navigation', navigation)
 </script>

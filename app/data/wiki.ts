@@ -11,15 +11,7 @@ export const homeEntries = [
   { title: '个人博客', icon: '✍️', description: '校友技术博客汇总', to: '/coder/blog' },
   { title: '兴趣群列表', icon: '👥', description: 'QQ 兴趣群汇总，一键加群', to: '/life/groups' },
   { title: '成绩与绩点', icon: '💯', description: '成绩查询、学分与绩点', to: '/study/grades' },
-  { title: '竞赛与证书', icon: '🏆', description: '竞赛资讯、证书考试', to: '/study/contest' },
+  { title: '竞赛', icon: '🏆', description: '学科竞赛目录与参赛认定', to: '/study/contest' },
   { title: '周边去处', icon: '🗺️', description: '学校周边吃喝玩乐', to: '/life/nearby' },
   { title: '趣闻', icon: '🤣', description: '内容整理中', to: '/campus/anecdote', pending: true },
-]
-
-export const wikiNavigation = [
-  { label: 'Coder', children: [{ label: '武科大俱乐部', to: '/coder' }, { label: '校友博客', to: '/coder/blog' }] },
-  { label: '校园', children: [{ label: '学校简介', to: '/campus' }, { label: '住宿生活', to: '/campus/accommodation' }, { label: '入学准备', to: '/campus/enrollment' }, { label: '防骗指南', to: '/campus/anti-fraud' }] },
-  { label: '学习', children: [{ label: '学习简介', to: '/study' }, { label: '课内学业', to: '/study/grades' }, { label: '实验室·兴趣小组', to: '/coder' }, { label: '竞赛与证书', to: '/study/contest' }] },
-  { label: '生活', children: [{ label: '生活简介', to: '/life' }, { label: '兴趣群展示', to: '/life/groups' }, { label: '美食推荐', to: '/life/food' }, { label: '快递·外卖', to: '/life/delivery' }] },
-  { label: '关于', children: [{ label: '全部文章', to: '/articles' }, { label: '友情链接', to: '/links' }, { label: '贡献指南', to: '/contributing' }, { label: '更新日志', to: '/changelog' }, { label: '关于我们', to: '/about' }] },
 ]

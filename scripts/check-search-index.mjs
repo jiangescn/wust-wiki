@@ -113,8 +113,11 @@ for (const path of [...metadataPages, '/life/delivery', '/campus/anecdote', '/st
   assert(!homepage.mainLinks.includes(path), path + ' must not be promoted on the homepage')
 }
 const articles = checked.get('/articles')
-for (const path of [...metadataPages, ...excluded, ...Object.keys(redirects)]) {
+for (const path of [...metadataPages, '/blog-components', '/components', ...Object.keys(redirects)]) {
   assert(!articles.articleLinks.includes(path), path + ' must not be listed as an article')
+}
+for (const path of excluded.filter(path => !['/blog-components', '/components'].includes(path))) {
+  assert(articles.articleLinks.includes(path), path + ' draft must remain in the article directory')
 }
 assert(articles.articleLinks.length > 0, 'article list must remain populated')
 assert.equal(checked.get('/campus/enrollment').headings.filter(text => text === '办理档案移交手续').length, 1)

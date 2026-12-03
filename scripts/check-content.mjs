@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
-import { homeEntries, wikiNavigation } from '../app/data/wiki.ts'
+import { homeEntries } from '../app/data/wiki.ts'
+import { articleCategories, directoryShortcuts } from '../app/data/article-categories.ts'
 
 async function files(dir) {
   const entries = await readdir(dir, { withFileTypes: true })
@@ -19,7 +20,9 @@ for (const file of pages) {
   if (/^updated:/m.test(text) && (!updated || Number.isNaN(Date.parse(updated)))) throw new Error(`Invalid updated date: ${file}`)
   documents.push({ file, text })
 }
-const links = [...homeEntries.map(entry => [entry.to, 'home']), ...wikiNavigation.flatMap(group => group.children.map(entry => [entry.to, group.label]))]
+const directoryPaths = articleCategories.flatMap(group => group.paths)
+if (new Set(directoryPaths).size !== directoryPaths.length) throw new Error('An article appears in multiple categories')
+const links = [...homeEntries.map(entry => [entry.to, 'home']), ...articleCategories.flatMap(group => group.paths.map(path => [path, group.title])), ...directoryShortcuts.map(entry => [entry.path, 'shortcut'])]
 for (const { file, text } of documents) {
   for (const match of text.matchAll(/(?:\]\(|(?:link|to)=['"])(\/[^\s)'"}]+)/g)) links.push([match[1], file])
 }
