@@ -2,6 +2,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { createLoginAdapter } from './login-template-adapters.mjs'
 import { createSchoolPasswordAdapter } from './school-password.mjs'
 import { restoreSchoolTeachingSession } from './school-teaching-session.mjs'
+import { isSchoolTerm } from './school-schedule.mjs'
 
 const passwordSteps = new Map([
   ['password_login', ['password_ready', 'password_captcha']],
@@ -158,6 +159,8 @@ export function createAcademicStore({
       const reply = (status, data) => ({ status, data })
       if (!body || (!['start', 'poll', 'inspect', 'query', 'logout'].includes(body.action) && !passwordActions.has(body.action))) return reply(400, { message: '无效请求。' })
       if (body.action === 'query' && !['grades', 'schedule'].includes(body.resource)) return reply(400, { message: '无效查询。' })
+      const scheduleTerm = body.action === 'query' && body.resource === 'schedule' ? body.term : undefined
+      if (scheduleTerm !== undefined && !isSchoolTerm(scheduleTerm)) return reply(400, { message: '请选择有效的课表学期。' })
       const token = /^Bearer ([a-f\d]{64})$/.exec(authorization)?.[1]
       const schoolPolicy = body.sessionPolicy === 'school'
       if (body.action === 'start' || body.action === 'password_start') {
@@ -240,17 +243,18 @@ export function createAcademicStore({
         finally { s.busy = false }
       }
       if (s.state !== 'authenticated') return reply(409, { message: '请先完成登录。' })
-      const cached = s.cache.get(body.resource)
+      const key = scheduleTerm === undefined ? body.resource : `schedule:${scheduleTerm}`
+      const cached = s.cache.get(key)
       if (cached && now() - cached.at < 60_000) return reply(200, { ...view(s, schoolPolicy), ...cached.data })
       if (s.busy) return reply(409, { message: '正在查询，请稍后重试。' })
       s.busy = true
       try {
-        const data = await s.adapter.read(body.resource)
+        const data = await s.adapter.read(body.resource, scheduleTerm)
         if (sessions.get(token) !== s || expired(s)) { remove(token); return reply(401, { message: '登录已到期，请重新登录。' }) }
         if (data.state === 'needs_action') { remove(token); return reply(401, { message: data.message }) }
         save(token, s)
-        if (data.state === 'complete') s.cache.set(body.resource, { at: now(), data: { ...data, fetchedAt: now() } })
-        return reply(200, { ...view(s, schoolPolicy), ...data, fetchedAt: s.cache.get(body.resource)?.data.fetchedAt })
+        if (data.state === 'complete') s.cache.set(key, { at: now(), data: { ...data, fetchedAt: now() } })
+        return reply(200, { ...view(s, schoolPolicy), ...data, fetchedAt: s.cache.get(key)?.data.fetchedAt })
       } catch { return reply(502, { message: '教务系统暂时无法查询，请稍后重试。' }) }
       finally { s.busy = false }
     },

@@ -6,25 +6,26 @@ import { isIP } from 'node:net'
 import { createLoginStore } from './utils/login-template-store.mjs'
 import { createAcademicStore, passwordActions } from './utils/academic-store.mjs'
 import { openAcademicSessionStorage } from './utils/academic-session-storage.mjs'
+import { COURSE_GRADE_STATS_BODY_LIMIT, COURSE_GRADE_STATS_PATH, createCourseGradeStats } from './utils/course-grade-stats.mjs'
 
 const apiPath = '/api/login-template'
 
-function readBody(request) {
+function readBody(request, limit) {
   return new Promise((resolveBody, reject) => {
     let size = 0
     const chunks = []
     request.on('data', chunk => {
       size += chunk.length
-      if (size <= 2048) chunks.push(chunk)
+      if (size <= limit) chunks.push(chunk)
     })
-    request.on('end', () => size > 2048 ? reject(new Error('BODY_LIMIT')) : resolveBody(Buffer.concat(chunks).toString('utf8')))
+    request.on('end', () => size > limit ? reject(new Error('BODY_LIMIT')) : resolveBody(Buffer.concat(chunks).toString('utf8')))
     request.on('error', reject)
   })
 }
 
 // A single process behind the existing HTTPS reverse proxy. Upstream auth logic
 // is shared with the local template. Production can encrypt teaching sessions on disk.
-export function createScheduleServer({ origin, allowedOrigins = [], store = createLoginStore(), academicStore = createAcademicStore(), now = Date.now }) {
+export function createScheduleServer({ origin, allowedOrigins = [], store = createLoginStore(), academicStore = createAcademicStore(), now = Date.now, courseGradeStats = createCourseGradeStats({ academicStore, now }) }) {
   const site = new URL(origin)
   if (site.protocol !== 'https:' || site.origin !== origin || site.username || site.password) throw new Error('SCHEDULE_ORIGIN must be an exact HTTPS origin')
   const origins = new Set([origin, ...allowedOrigins])
@@ -45,11 +46,11 @@ export function createScheduleServer({ origin, allowedOrigins = [], store = crea
     const peer = typeof supplied === 'string' && isIP(supplied) ? supplied : request.socket.remoteAddress
     if (!clients.has(peer)) {
       if (clients.size >= 2048) return false
-      clients.set(peer, { until: now() + 60_000, requests: 0, starts: 0, passwords: 0 })
+      clients.set(peer, { until: now() + 60_000, requests: 0, starts: 0, passwords: 0, courseStats: 0 })
     }
     const entry = clients.get(peer)
     entry[kind]++
-    return entry[kind] <= { requests: 180, starts: 6, passwords: 12 }[kind]
+    return entry[kind] <= { requests: 180, starts: 6, passwords: 12, courseStats: 60 }[kind]
   }
   const server = createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -59,10 +60,20 @@ export function createScheduleServer({ origin, allowedOrigins = [], store = crea
     response.setHeader('X-Robots-Tag', 'noindex, nofollow')
     const json = (status, body) => { response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); response.end(JSON.stringify(body)) }
     try {
-      const path = new URL(request.url, origin).pathname
+      const url = new URL(request.url, origin)
+      const path = url.pathname
       if (path === '/healthz' && request.method === 'GET') return json(200, { status: 'ok' })
       if (request.headers.host !== site.host) return json(403, { error: 'Host not allowed' })
-      if (path === apiPath || path === '/api/academic') {
+      if (path === COURSE_GRADE_STATS_PATH && request.method === 'GET') {
+        const parent = url.searchParams.get('parent')
+        const frame = origins.has(parent) && courseGradeStats.frame({ origin: parent, challengeId: url.searchParams.get('challenge') })
+        if (!frame) return json(404, { error: 'Verification request expired' })
+        response.removeHeader('X-Frame-Options')
+        response.writeHead(200, frame.headers)
+        response.end(frame.html)
+        return
+      }
+      if (path === apiPath || path === '/api/academic' || path === COURSE_GRADE_STATS_PATH) {
         if (!origins.has(request.headers.origin)) return json(403, { error: 'Origin not allowed' })
         response.setHeader('Access-Control-Allow-Origin', request.headers.origin)
         response.setHeader('Vary', 'Origin')
@@ -73,10 +84,16 @@ export function createScheduleServer({ origin, allowedOrigins = [], store = crea
         }
         if (request.method !== 'POST') return json(405, { error: 'POST required' })
         if (!request.headers['content-type']?.startsWith('application/json')) return json(400, { error: 'JSON required' })
-        if (!allow(request)) { response.setHeader('Retry-After', '60'); return json(429, { error: 'Too many requests' }) }
-        if (Number(request.headers['content-length'] || 0) > 2048) return json(413, { error: 'Body too large' })
+        const isCourseStats = path === COURSE_GRADE_STATS_PATH
+        if (!allow(request, isCourseStats ? 'courseStats' : 'requests')) { response.setHeader('Retry-After', '60'); return json(429, { error: 'Too many requests' }) }
+        const bodyLimit = isCourseStats ? COURSE_GRADE_STATS_BODY_LIMIT : 2048
+        if (Number(request.headers['content-length'] || 0) > bodyLimit) return json(413, { error: 'Body too large' })
         let body
-        try { body = JSON.parse(await readBody(request)) } catch { return json(400, { error: 'Invalid body' }) }
+        try { body = JSON.parse(await readBody(request, bodyLimit)) } catch { return json(400, { error: 'Invalid body' }) }
+        if (isCourseStats) {
+          const result = await courseGradeStats.handle({ body, authorization: request.headers.authorization, origin: request.headers.origin })
+          return json(result.status, result.data)
+        }
         if (path === '/api/academic') {
           if (body?.action === 'start' && !allow(request, 'starts')) { response.setHeader('Retry-After', '60'); return json(429, { message: '请求较多，请一分钟后重试。' }) }
           if (passwordActions.has(body?.action) && !allow(request, 'passwords')) {

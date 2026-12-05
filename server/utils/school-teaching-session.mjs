@@ -27,7 +27,7 @@ export function createSchoolTeachingSession(client, service, { tgt = '', portal 
   if (!services.has(service)) throw new Error('UNKNOWN_TEACHING_SERVICE')
   let grant = validTgt(tgt) ? tgt : ''
   let identityNeedsVerification = false
-  const read = resource => resource === 'schedule' ? readSchoolSchedule(client) : readGrades(client)
+  const read = (resource, term) => resource === 'schedule' ? readSchoolSchedule(client, term) : readGrades(client)
   const loginRequired = () => ({ state: 'needs_action', message: '学校登录已失效，请重新登录。' })
 
   async function verifyPendingIdentity() {
@@ -69,15 +69,15 @@ export function createSchoolTeachingSession(client, service, { tgt = '', portal 
       }
       return { service, tgt: grant, cookies, ...(portal ? { portal: true } : {}) }
     },
-    async read(resource) {
+    async read(resource, term) {
       if (!await verifyPendingIdentity()) return loginRequired()
       let result
-      try { result = await read(resource) } catch (err) {
+      try { result = await read(resource, term) } catch (err) {
         if (err.status !== 401) throw err
         result = loginRequired()
       }
       if (result.state !== 'needs_action' || !await renew()) return result
-      try { return await read(resource) } catch (err) {
+      try { return await read(resource, term) } catch (err) {
         if (err.status !== 401) throw err
         return result
       }

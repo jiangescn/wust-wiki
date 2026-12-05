@@ -34,9 +34,9 @@ export function createLoginAdapter(provider, fetchImpl = fetch, { authenticateOn
   return {
     close,
     ...(session ? { snapshotTeaching: () => session.snapshotTeaching() } : {}),
-    async read(resource) {
+    async read(resource, term) {
       if (!session || !['schedule', 'grades'].includes(resource)) throw new Error('INVALID_RESOURCE')
-      return session.read(resource)
+      return session.read(resource, term)
     },
     async start() {
       if (provider === 'chaoxing') {
