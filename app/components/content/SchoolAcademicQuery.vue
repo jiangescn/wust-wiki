@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AcademicView } from '~/types/academic'
 
-const props = defineProps<{ resource: 'schedule' | 'grades'; hasResult?: boolean }>()
+const props = defineProps<{ resource: 'schedule' | 'grades' | 'course-grade-stats'; hasResult?: boolean }>()
 const emit = defineEmits<{ result: [data: AcademicView]; logout: [] }>()
 const apiBase = useRuntimeConfig().public.scheduleApiBase.replace(/\/$/, '')
 const apiUrl = apiBase + '/api/academic'
@@ -12,13 +12,21 @@ const schoolManaged = ref(false)
 const pending = computed(() => ['waiting', 'scanned'].includes(view.value.state))
 const remaining = computed(() => Math.max(0, Math.ceil(((view.value.expiresAt || 0) - now.value) / 1000)))
 const schoolLoginUrl = computed(() => {
-  if (!pending.value || remaining.value === 0 || !view.value.schoolLoginUrl) return
+  if (props.resource === 'course-grade-stats' || !pending.value || remaining.value === 0 || !view.value.schoolLoginUrl) return
   try {
     const url = new URL(view.value.schoolLoginUrl)
     if (url.origin === 'https://auth.wust.edu.cn' && url.pathname === '/authserver/qrCode/qrCodeLogin.do' && !url.username && !url.password) return url.href
   } catch {}
 })
-const label = computed(() => props.resource === 'grades' ? '成绩' : '课表')
+const scanHint = computed(() => {
+  if (view.value.state === 'creating') return '正在准备学校认证…'
+  if (view.value.state === 'waiting' && view.value.qr) {
+    const hint = props.resource === 'course-grade-stats' ? '用微信或企业微信扫码并确认' : '用另一台设备扫码'
+    return `${hint} · ${remaining.value} 秒`
+  }
+  return view.value.message || '等待学校确认登录'
+})
+const label = computed(() => ({ grades: '成绩', schedule: '课表', 'course-grade-stats': '课程统计' })[props.resource])
 let token = '', expiresAt = 0, generation = 0, leaving = false, autoRefresh = true
 let activePoll: number | undefined, lastPollStart = -Infinity
 let pollTimer: ReturnType<typeof setTimeout> | undefined, ticker: ReturnType<typeof setInterval> | undefined
@@ -31,19 +39,50 @@ function persist() {
 function release(value: string) {
   if (value) void fetch(apiUrl, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${value}` }, body: '{"action":"logout"}', keepalive: true, signal: AbortSignal.timeout(10_000) }).catch(() => {})
 }
-async function call(action: string, ticket: number): Promise<AcademicView | null> {
-  const data = await $fetch<AcademicView>(apiUrl, { method: 'POST', credentials: 'omit', headers: token && action !== 'start' ? { Authorization: `Bearer ${token}` } : undefined, body: { action, sessionPolicy: 'school', ...(action === 'query' ? { resource: props.resource } : {}) }, timeout: 45_000, retry: 0 })
+async function call(action: string, ticket: number, scheduleTerm?: string): Promise<AcademicView | null> {
+  const courseStats = props.resource === 'course-grade-stats' && action === 'query'
+  const data = await $fetch<AcademicView>(courseStats ? apiBase + '/api/course-grade-stats' : apiUrl, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: token && action !== 'start' ? { Authorization: `Bearer ${token}` } : undefined,
+    body: courseStats ? { action: 'mine-timeline', ...(scheduleTerm && { scheduleTerm }) } : { action, sessionPolicy: 'school', ...(action === 'query' ? { resource: props.resource } : {}) },
+    timeout: courseStats ? 70_000 : 45_000,
+    retry: 0,
+  })
   if (leaving || ticket !== generation) { if (data.sessionToken) release(data.sessionToken); return null }
   if (data.sessionToken) token = data.sessionToken
   return data
 }
+function hasRequestStatus(cause: unknown, status: number) {
+  return typeof cause === 'object' && cause !== null && (
+    ('status' in cause && cause.status === status) || ('statusCode' in cause && cause.statusCode === status)
+  )
+}
 function fail(cause: unknown) {
   autoRefresh = false
   const e = cause as { status?: number; statusCode?: number; data?: { message?: string } }
-  if ((e.status || e.statusCode) === 401) { forgetToken(); emit('logout') }
-  error.value = e.data?.message || '暂时无法连接教务查询服务，请稍后重试。'
+  if (hasRequestStatus(cause, 401)) { forgetToken(); emit('logout') }
+  error.value = e.data?.message || (hasRequestStatus(cause, 429) ? '查询请求较多，请一分钟后重试。' : '暂时无法连接教务查询服务，请稍后重试。')
   if (!loggedIn.value) { release(token); forgetToken() }
   view.value = { state: 'error' }; busy.value = false; stopTimer()
+}
+async function loadCourseHistory(terms: string[], ticket: number) {
+  let failed = false
+  for (const term of terms) {
+    if (leaving || ticket !== generation) return
+    try {
+      const data = await call('query', ticket, term)
+      if (!data) return
+      const result = data.result
+      if (data.state === 'complete' && result && 'kind' in result && result.kind === 'timeline-term' && result.semester.term === term) {
+        emit('result', data)
+      } else failed = true
+    } catch (cause) {
+      if (hasRequestStatus(cause, 401) || hasRequestStatus(cause, 429)) throw cause
+      failed = true
+    }
+  }
+  if (failed && ticket === generation && !leaving) error.value = '部分往年课表暂时无法读取，请刷新课程统计后重试。'
 }
 async function query(ticket = generation) {
   busy.value = true; error.value = ''
@@ -52,8 +91,10 @@ async function query(ticket = generation) {
     if (!data) return
     view.value = data
     if (data.schoolManaged && !schoolManaged.value) rememberSession(data)
-    if (data.state === 'complete') emit('result', data)
-    else error.value = data.message || '暂无法读取教务数据。'
+    if (data.state !== 'complete') { error.value = data.message || '暂无法读取教务数据。'; return }
+    emit('result', data)
+    const result = data.result
+    if (result && 'kind' in result && result.kind === 'timeline') await loadCourseHistory(result.historyTerms, ticket)
   } catch (cause) { if (ticket === generation && !leaving) fail(cause) }
   finally { if (ticket === generation) busy.value = false }
 }
@@ -161,18 +202,19 @@ onBeforeUnmount(() => { document.removeEventListener('visibilitychange', onVisib
       <UButton :loading="busy" :disabled="busy || pending" @click="start">{{ loggedIn ? `刷新${label}` : '学校统一认证' }}</UButton>
       <UButton v-if="pending || (busy && !loggedIn)" color="neutral" variant="outline" @click="cancel">取消登录</UButton>
       <UButton v-if="loggedIn" color="neutral" variant="ghost" @click="logout">退出登录</UButton>
-      <slot name="actions" />
+      <slot name="actions" :busy="busy" />
       <a href="https://bkjx.wust.edu.cn/jsxsd/framework/xsMain.jsp" target="_blank" rel="noopener noreferrer">学校教务系统 ↗</a>
     </div>
-    <p v-if="loggedIn && !schoolManaged && expiresAt > now" class="session-note">登录保留至 {{ new Date(expiresAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }}</p>
+    <p v-if="resource !== 'course-grade-stats' && loggedIn && !schoolManaged && expiresAt > now" class="session-note">登录保留至 {{ new Date(expiresAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" role="alert" class="query-error">{{ error }}</p>
     <div v-if="pending || view.state === 'creating'" class="scan-panel">
       <UButton v-if="schoolLoginUrl" :to="schoolLoginUrl" target="_blank" rel="noopener noreferrer">打开学校认证</UButton>
       <p v-if="schoolLoginUrl && view.state !== 'scanned'">完成学校验证后，回到此页。</p>
       <img v-if="view.qr && pending" :src="view.qr" alt="学校统一认证登录二维码" width="240" height="240" referrerpolicy="no-referrer">
-      <p :role="view.state === 'scanned' ? 'status' : undefined">{{ view.state === 'scanned' ? view.message || '等待学校确认登录' : pending ? (view.qr ? `用另一台设备扫码 · ${remaining} 秒` : view.message || '等待学校确认登录') : '正在准备学校认证…' }}</p>
+      <p :role="view.state === 'scanned' ? 'status' : undefined">{{ scanHint }}</p>
     </div>
+    <slot name="results" :busy="busy" />
   </section>
 </template>
 

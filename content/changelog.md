@@ -2,8 +2,12 @@
 title: 更新日志
 description: 站点更新记录
 status: published
-updated: '2026-12-03'
+updated: '2026-12-06'
 ---
+
+## 2026-12-06
+
+- 新增[课程成绩统计](/study/course-grade-stats)，支持按教师、课程和学期查询，登录后可查看自己的课程和成绩。
 
 ## 2026-12-03
 
