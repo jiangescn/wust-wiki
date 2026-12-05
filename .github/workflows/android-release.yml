@@ -37,6 +37,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm generate
+          node --test mobile/scripts/article-directory.test.mjs
           node mobile/scripts/build-native-data.mjs
           node mobile/scripts/build-tools.mjs
           python3 mobile/scripts/build-reader.py
