@@ -5,6 +5,9 @@ import 'package:html/parser.dart' as html;
 import 'platform.dart';
 import 'auth_response.dart';
 import 'school_otp.dart';
+import 'school_passkey.dart';
+import 'school_otp_enrollment.dart';
+import 'school_key_reminder_time.dart';
 import 'slider.dart';
 import 'transport.dart';
 
@@ -25,6 +28,12 @@ class SchoolAuthentication {
   final Map<String, Future<SchoolTransport>> _businessLoads = {};
   SchoolTransport? _session, _identity;
   SchoolOtpSession? _pendingOtp;
+  SchoolKeyEnrollment? _keyEnrollment;
+  SchoolOtpEnrollment? _otpEnrollment;
+  bool _otpOperation = false;
+  int _otpGeneration = 0;
+  bool _keyOperation = false;
+  int _keyGeneration = 0;
   String? _username;
   bool _loaded = false,
       _valid = false,
@@ -75,6 +84,10 @@ class SchoolAuthentication {
     _session = null;
     _identity = null;
     _pendingOtp = null;
+    _keyEnrollment = null;
+    _otpEnrollment = null;
+    _otpGeneration++;
+    _keyGeneration++;
     _valid = false;
     _identityValid = false;
   }
@@ -104,7 +117,10 @@ class SchoolAuthentication {
   }
 
   Future<SchoolTransport> login(String username, String password) {
-    if (_operation != null || _identityOperation != null)
+    if (_operation != null ||
+        _identityOperation != null ||
+        _keyOperation ||
+        _otpOperation)
       throw const FoundationException('operation_in_progress', '已有登录操作正在进行。');
     if (username.trim().isEmpty || password.isEmpty)
       throw const FoundationException('invalid_input', '请填写学号和密码。');
@@ -160,7 +176,9 @@ class SchoolAuthentication {
     await _observe({'stage': 'restoring-identity'});
     final blocked = await platform.load('auth-blocked:$account');
     _check(version);
-    if (blocked != null) throw _blocked(blocked);
+    if (blocked != null &&
+        (await SchoolPasskey(platform, account).binding())?['enabled'] != true)
+      throw _blocked(blocked);
     if (_identityValid &&
         _identity != null &&
         !_identity!.closed &&
@@ -214,12 +232,268 @@ class SchoolAuthentication {
         _check(version);
       }
     }
+    final key = SchoolPasskey(platform, account);
+    final savedKey = await key.binding();
+    _check(version);
+    if (savedKey?['enabled'] == true) {
+      try {
+        return await _keyLogin(key, savedKey!, version);
+      } on FoundationException catch (error) {
+        if (!{
+          'passkey_rejected',
+          'passkey_unavailable',
+          'identity_expired',
+          'invalid_arguments',
+          'platform_failed',
+        }.contains(error.code))
+          rethrow;
+        if (error.code == 'passkey_rejected') await key.setEnabled(false);
+        _check(version);
+        await _observe({'stage': 'passkey-fallback'});
+      }
+    }
+    if (blocked != null) throw _blocked(blocked);
     final password = await platform.load('password:$account');
     _check(version);
     if (password == null || password.isEmpty)
       throw const FoundationException('login_required', '请填写统一认证密码后重新登录。');
     restoredWithPassword = true;
     return _passwordLogin(password, version);
+  }
+
+  Future<SchoolTransport> _keyLogin(
+    SchoolPasskey key,
+    Map<String, dynamic> saved,
+    int version,
+  ) async {
+    restoredWithPassword = false;
+    final http = _make();
+    try {
+      await _observe({'stage': 'passkey-login'});
+      final response = await key.login(http, saved);
+      _check(version);
+      await _ticketResponse(
+        http,
+        Uri.parse(schoolServices['academic']!),
+        version,
+        initial: response,
+      );
+      return await _acceptIdentity(http, version);
+    } catch (error) {
+      if (identical(_pendingOtp?.http, http)) throw _otpFailure(error, version);
+      http.close();
+      if (error is FoundationException && error.code == 'identity_expired') {
+        throw const FoundationException('passkey_rejected', '学校未接受本机密钥');
+      }
+      rethrow;
+    }
+  }
+
+  Future<SchoolTransport> loginWithKey(String account) {
+    if (_operation != null ||
+        _identityOperation != null ||
+        _keyOperation ||
+        _otpOperation) {
+      throw const FoundationException('operation_in_progress', '已有登录操作正在进行');
+    }
+    cancel();
+    _username = account.trim();
+    _loaded = true;
+    final version = _version;
+    late final Future<SchoolTransport> task;
+    task =
+        (() async {
+          final key = SchoolPasskey(platform, _username!);
+          final saved = await key.binding();
+          _check(version);
+          if (saved == null)
+            throw const FoundationException('passkey_missing', '请先登记本机密钥');
+          SchoolTransport identity;
+          try {
+            identity = await _keyLogin(key, saved, version);
+          } on FoundationException catch (error) {
+            if (!{
+              'passkey_rejected',
+              'passkey_unavailable',
+              'invalid_arguments',
+              'platform_failed',
+            }.contains(error.code))
+              rethrow;
+            if (error.code == 'passkey_rejected') await key.setEnabled(false);
+            _check(version);
+            final blocked = await platform.load('auth-blocked:$account');
+            if (blocked != null) throw _blocked(blocked);
+            final password = await platform.load('password:$account');
+            _check(version);
+            if (password == null || password.isEmpty) rethrow;
+            await _observe({'stage': 'passkey-fallback'});
+            restoredWithPassword = true;
+            identity = await _passwordLogin(password, version);
+          }
+          _check(version);
+          await platform.save('active-account', _username!);
+          _check(version);
+          return identity;
+        })().whenComplete(() {
+          if (identical(_identityOperation, task)) _identityOperation = null;
+        });
+    return _identityOperation = task;
+  }
+
+  Future<Map<String, dynamic>> manageKey(
+    String command, {
+    String? method,
+    String? code,
+  }) async {
+    if (command == 'cancel') {
+      _keyGeneration++;
+      _keyEnrollment?.http.close();
+      _keyEnrollment = null;
+      return {'state': 'cancelled'};
+    }
+    if (_keyOperation || _otpOperation)
+      throw const FoundationException('operation_in_progress', '密钥操作正在进行');
+    _keyOperation = true;
+    final version = _version;
+    try {
+      final account =
+          _username ??
+          await platform.load('active-account') ??
+          await platform.load('school-key-account');
+      _check(version);
+      if (account == null)
+        return {'state': 'unregistered', 'registered': false};
+      final key = SchoolPasskey(platform, account);
+      if (command == 'status') return {'state': 'ready', ...await key.status()};
+      if (command == 'reminder') {
+        final status = await key.status();
+        return {
+          'state': 'ready',
+          ...status,
+          if (status['registered'] != true && status['pending'] != true)
+            'remindAt': await SchoolKeyReminderTime(platform, account).read(),
+        };
+      }
+      if (command == 'disable' || command == 'enable') {
+        await key.setEnabled(command == 'enable');
+        return {'state': 'ready', ...await key.status()};
+      }
+      if (!{
+        'register',
+        'remove',
+        'recover',
+        'send',
+        'verify',
+      }.contains(command)) {
+        throw const FoundationException('invalid_input', '密钥操作无效');
+      }
+      if (command == 'recover') {
+        _keyEnrollment?.http.close();
+        _keyEnrollment = null;
+        _keyGeneration++;
+      }
+      if (_keyEnrollment == null) {
+        final identity = await ensureIdentity();
+        _check(version);
+        final http = _make()..cookies.import(identity.cookies.export());
+        final keyGeneration = ++_keyGeneration;
+        _keyEnrollment = SchoolKeyEnrollment(key, http, () {
+          _check(version);
+          if (keyGeneration != _keyGeneration)
+            throw const FoundationException('cancelled', '操作已取消');
+        });
+      }
+      await _observe({'stage': 'passkey-register'});
+      final result = switch (command) {
+        'send' => await _keyEnrollment!.sendCode(method ?? ''),
+        'verify' => await _keyEnrollment!.verify(method ?? '', code ?? ''),
+        _ => await _keyEnrollment!.run(command),
+      };
+      _check(version);
+      if (result['state'] != 'verification') {
+        _keyEnrollment!.http.close();
+        _keyEnrollment = null;
+      }
+      return result;
+    } finally {
+      _keyOperation = false;
+    }
+  }
+
+  Future<Map<String, dynamic>> manageOtp(
+    String command, {
+    String? method,
+    String? code,
+  }) async {
+    if (command == 'cancel') {
+      _otpGeneration++;
+      _otpEnrollment?.http.close();
+      _otpEnrollment = null;
+      return {'state': 'cancelled'};
+    }
+    if (_otpOperation || _keyOperation) {
+      throw const FoundationException('operation_in_progress', '学校验证正在进行');
+    }
+    if (!{'status', 'begin', 'send', 'verify'}.contains(command)) {
+      throw const FoundationException('invalid_input', '令牌操作无效');
+    }
+    _otpOperation = true;
+    final version = _version;
+    try {
+      final account = await _account(version);
+      if (await SchoolOtpEnrollment.isSaved(platform, account)) {
+        _check(version);
+        return {'state': 'bound', 'registered': true};
+      }
+      if (command == 'status')
+        return {'state': 'unregistered', 'registered': false};
+      if (_otpEnrollment == null) {
+        final identity = await ensureIdentity();
+        _check(version);
+        final http = _make()..cookies.import(identity.cookies.export());
+        final generation = ++_otpGeneration;
+        _otpEnrollment = SchoolOtpEnrollment(
+          platform,
+          account,
+          http,
+          () {
+            _check(version);
+            if (generation != _otpGeneration)
+              throw const FoundationException('cancelled', '操作已取消');
+          },
+          (duration) => _pause(duration, version),
+          _observe,
+        );
+      }
+      await _observe({
+        'stage': command == 'send'
+            ? 'mfa-sms-send'
+            : command == 'verify'
+            ? 'mfa-sms-check'
+            : 'otp-setup',
+      });
+      final result = switch (command) {
+        'send' => await _otpEnrollment!.sendCode(method ?? ''),
+        'verify' => await _otpEnrollment!.verify(method ?? '', code ?? ''),
+        _ => await _otpEnrollment!.run('bind'),
+      };
+      _check(version);
+      if (result['state'] == 'bound') {
+        _otpEnrollment!.http.close();
+        _otpEnrollment = null;
+      }
+      return result['state'] == 'verification'
+          ? {
+              'setup': true,
+              'enrollment': true,
+              'hasToken': false,
+              'automatic': false,
+              ...result,
+            }
+          : result;
+    } finally {
+      _otpOperation = false;
+    }
   }
 
   FoundationException _blocked(String code) => switch (code) {
@@ -611,7 +885,9 @@ class SchoolAuthentication {
     _check(version);
     final blocked = await platform.load('auth-blocked:$account');
     _check(version);
-    if (blocked != null) throw _blocked(blocked);
+    if (blocked != null &&
+        (await SchoolPasskey(platform, account).binding())?['enabled'] != true)
+      throw _blocked(blocked);
     if (_valid &&
         _session != null &&
         !_session!.closed &&

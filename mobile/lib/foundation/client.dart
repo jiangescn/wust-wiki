@@ -30,6 +30,10 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
         'password-submit' => '正在验证账号密码',
         'login-retry' => '登录暂未完成，正在准备重试',
         'verifying-identity' => '正在验证学生身份',
+        'passkey-login' => '正在使用本机密钥登录',
+        'passkey-fallback' => '密钥登录未完成，正在使用账号密码',
+        'passkey-register' => '正在处理学校密钥',
+        'otp-setup' => '正在准备安全令牌绑定',
         'mfa-options' => '正在获取校外验证方式',
         'mfa-sms-send' => '正在发送短信验证码',
         'mfa-sms-check' => '正在验证短信验证码',
@@ -137,18 +141,23 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
         const FoundationException('operation_in_progress', '正在登录统一认证，请稍候。'),
       );
     }
-    final pendingLogin = action == 'login'
+    final isLogin = action == 'login' || action == 'passkey-login';
+    final pendingLogin = isLogin
         ? _requests.toList()
         : <Future<Map<String, dynamic>>>[];
-    if (action == 'login') cancel();
+    if (isLogin) cancel();
     final resource = (input['resource'] is String
         ? input['resource'] as String
         : input['action'] is String
         ? input['action'] as String
         : 'service');
     final id = _progress.begin(
-      resource == 'login'
+      resource == 'login' || resource == 'passkey-login'
           ? '正在登录统一认证'
+          : resource == 'passkey'
+          ? '正在处理学校密钥'
+          : resource == 'otp'
+          ? '正在处理安全令牌'
           : resource == 'inspect'
           ? '正在验证统一认证'
           : resource == 'mfa-send-code'
@@ -175,7 +184,7 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
           if (identical(_loginOperation, operation)) _loginOperation = null;
         });
     _requests.add(operation);
-    if (action == 'login' || {'mfa-send-code', 'mfa-complete'}.contains(action))
+    if (isLogin || {'mfa-send-code', 'mfa-complete', 'otp'}.contains(action))
       _loginOperation = operation;
     return operation;
   }
@@ -190,6 +199,50 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
     int generation,
   ) async {
     switch (input['action']) {
+      case 'otp':
+        if (input['command'] is! String ||
+            input['method'] != null && input['method'] is! String ||
+            input['code'] != null && input['code'] is! String) {
+          throw const FoundationException('invalid_input', '令牌参数无效');
+        }
+        return {
+          'ok': true,
+          ...await auth.manageOtp(
+            input['command'],
+            method: input['method'],
+            code: input['code'],
+          ),
+        };
+      case 'passkey':
+        if (input['command'] is! String ||
+            input['method'] != null && input['method'] is! String ||
+            input['code'] != null && input['code'] is! String) {
+          throw const FoundationException('invalid_input', '密钥参数无效');
+        }
+        return {
+          'ok': true,
+          ...await auth.manageKey(
+            input['command'],
+            method: input['method'],
+            code: input['code'],
+          ),
+        };
+      case 'passkey-login':
+        if (input['account'] is! String ||
+            (input['account'] as String).trim().isEmpty) {
+          throw const FoundationException('invalid_input', '请选择已登记密钥的账号');
+        }
+        await auth.loginWithKey(input['account']);
+        _check(generation);
+        return {
+          'ok': true,
+          'state': 'authenticated',
+          'sessionToken': 'local',
+          'expiresAt': 0,
+          'username': auth.username,
+          'unifiedVerified': true,
+          'academicVerified': auth.academicVerified,
+        };
       case 'mfa-send-code':
         if (input['recover'] != null && input['recover'] is! bool) {
           throw const FoundationException('invalid_input', '验证参数无效');

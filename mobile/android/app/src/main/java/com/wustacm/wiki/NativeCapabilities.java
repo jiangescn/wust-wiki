@@ -38,6 +38,7 @@ final class NativeCapabilities implements AutoCloseable {
     private final Context context;
     private final SharedPreferences preferences;
     private final SecretKey storageKey;
+    private final SchoolKeyAuthenticator schoolKeys;
     private final ExecutorService workers = Executors.newFixedThreadPool(2);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Set<Request> pending = ConcurrentHashMap.newKeySet();
@@ -58,6 +59,7 @@ final class NativeCapabilities implements AutoCloseable {
             generator.generateKey();
         }
         storageKey=(SecretKey)store.getKey(alias,null);
+        schoolKeys=new SchoolKeyAuthenticator(context);
     }
     private final class Request implements Callback {
         private final Callback callback;
@@ -229,6 +231,10 @@ final class NativeCapabilities implements AutoCloseable {
     }
     private JSONObject perform(String operation,JSONObject args) throws Exception {
         switch(operation) {
+            case "passkeyCreate":
+            case "passkeySign":
+            case "passkeyExists":
+            case "passkeyDelete": return schoolKeys.perform(operation,args);
             case "load": { String value=load(args.getString("key")); return value==null?new JSONObject():new JSONObject().put("value",value); }
             case "save": {
                 if(!preferences.edit().putString(args.getString("key"),encrypt(args.getString("value"))).commit()) throw new IOException();

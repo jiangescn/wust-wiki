@@ -12,8 +12,11 @@
 | --- | --- | --- |
 | `login` | `username,password` 非空字符串 | `ok:true,state:'authenticated',sessionToken:'local',expiresAt:0,unifiedVerified:true,academicVerified:bool,restoredWithPassword:false` |
 | `inspect` | 无 | 同上，restoredWithPassword 表示此次是否读取已存密码恢复 |
+| `passkey-login` | `account` 已登记密钥的账号 | `ok:true,state:'authenticated',sessionToken:'local',expiresAt:0,username,unifiedVerified:true,academicVerified:bool` |
+| `passkey` | `command` 为 `status/register/send/verify/enable/disable/recover/remove/cancel`；发送或验证时带 `method:phone/email/otp`，验证另带 `code` | `state:ready/verification/registered/removed/cancelled`；状态带 `registered,enabled,pending,account,label`；验证提示带实际 `methods` 和可选 `retryAfter` |
 | `mfa-send-code` | 可选 `recover:bool`，学校已绑定且用户选择短信绑定时为 true | `ok:true,state:'mfa-required',prompt:{enrollment,hasToken,phone,smsSent,retryAfter,automatic,verified}` |
 | `mfa-complete` | 可选 `smsCode`、`code` 或 `enrollmentUri`；自动续接时不传验证码 | `ok:true,state:'authenticated',sessionToken:'local',username,expiresAt:0,unifiedVerified:true,academicVerified:bool` |
+| `otp` | `command:status/begin/send/verify/cancel`；发送或验证时带学校提供的 `method:phone/email/otp`，验证另带 `code` | `state:bound/unregistered/verification/cancelled`；`verification` 带 `setup:true,enrollment:true,methods,retryAfter?`，本机已有有效令牌时直接 `bound` |
 | `query` | `resource:String,options:Map={}` | `ok:true,state:'complete',result:Map,academicVerified:bool,unifiedVerified:bool`；教务另有 restoredWithPassword |
 | `logout` | 无 | `ok:true,state:'idle'`，取消并等待在途请求后清除当前学校账号凭据 |
 | `cancel` | 无 | `ok:true,state:'cancelled'` |
@@ -128,7 +131,7 @@ api.cancel();
 | openPdf | name?,base64 | `{ok:true}`，打开本机PDF视图 |
 | acceptanceStatus | 脱敏阶段字段 | `{}`，仅调试包，固定应用私有阶段文件 |
 
-原 wiki/native 的 restore/save（Wiki设置和课表缓存）、wechat/external，以及 wiki/article、wiki/dorm、wiki/school-portal 平台视图仍保留。业务不再调用 academic/cancelAcademic/foundationTools Swift 桥。
+原 wiki/native 的 restore/save（Wiki设置和课表缓存）、wechat/external，以及 wiki/article、wiki/school-portal 平台视图仍保留。宿舍验证改用独立的 wiki/human-verification 平台视图，查询由 Dart 调用，见[宿舍验证合同](dorm-verification.md)。业务不再调用 academic/cancelAcademic/foundationTools Swift 桥。
 
 ## 存储与迁移
 

@@ -5,7 +5,7 @@ import 'blog_surface.dart';
 
 class WikiAppearance extends ChangeNotifier {
   static const _platform = MethodChannel('wiki/native');
-  ThemeMode theme = ThemeMode.system;
+  ThemeMode theme = ThemeMode.dark;
   bool lowPerformance = false;
   bool openScheduleOnLaunch = false;
   bool _edited = false;
@@ -19,7 +19,7 @@ class WikiAppearance extends ChangeNotifier {
       if (_edited || _disposed || values == null) return;
       theme = ThemeMode.values.firstWhere(
         (mode) => mode.name == values['theme'],
-        orElse: () => ThemeMode.system,
+        orElse: () => ThemeMode.dark,
       );
       lowPerformance = values['lowPerformance'] == true;
       openScheduleOnLaunch = values['openScheduleOnLaunch'] == true;

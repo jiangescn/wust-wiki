@@ -233,7 +233,7 @@ class AcademicStore extends ChangeNotifier {
     return response['result'] as Json;
   }
 
-  bool localAvailable = false;
+  bool localAvailable = false, localSaved = false;
   bool localVerified = false, unifiedVerified = false;
   String token = '', campus = 'huangjiahu';
   final _pinnedHomeTools = <String>{};
@@ -355,9 +355,9 @@ class AcademicStore extends ChangeNotifier {
       final raw = await platform.invokeMapMethod<String, dynamic>('restore');
       if (raw != null) {
         localAvailable = raw['localAvailable'] == true;
+        localSaved = raw['localSaved'] == true;
         token = raw['token'] ?? '';
-        if (token == 'local' && raw['localSaved'] != true) token = '';
-        if (localAvailable && raw['localSaved'] == true) token = 'local';
+        if (token == 'local' && !localSaved) token = '';
         final client = foundation;
         if (token == 'local' && client is DartFoundationClient) {
           try {
@@ -529,6 +529,7 @@ class AcademicStore extends ChangeNotifier {
 
   Future<void> logout() async {
     final old = token;
+    localSaved = false;
     await remember('', 0);
     if (old.isNotEmpty) await api('logout', old);
   }
@@ -541,6 +542,18 @@ class AcademicStore extends ChangeNotifier {
       'password': password,
     });
     _courseOwner = _ownerKey(username.trim());
+    localSaved = true;
+    await ensureLocalOtp();
+    await remember('local', 0);
+    unawaited(loadAcademicOverview());
+  }
+
+  Future<void> loginWithKey(String account) async {
+    await remember('', 0);
+    await sendLocal({'action': 'passkey-login', 'account': account});
+    _courseOwner = _ownerKey(account.trim());
+    localSaved = true;
+    await ensureLocalOtp();
     await remember('local', 0);
     unawaited(loadAcademicOverview());
   }
@@ -559,6 +572,43 @@ class AcademicStore extends ChangeNotifier {
     if (result['username'] case final String username
         when username.isNotEmpty) {
       _courseOwner = _ownerKey(username);
+    }
+    await ensureLocalOtp();
+    await remember('local', 0);
+    unawaited(loadAcademicOverview());
+  }
+
+  Future<void> ensureLocalOtp() async {
+    final result = await sendLocal({'action': 'otp', 'command': 'begin'});
+    if (result['state'] != 'bound') {
+      throw AcademicApiException(
+        '请绑定安全令牌后完成首次登录',
+        0,
+        code: 'otp_enrollment_required',
+        details: {
+          ...result,
+          'setup': true,
+          'enrollment': true,
+          'hasToken': false,
+          'automatic': false,
+        },
+      );
+    }
+  }
+
+  Future<void> completeLocalOtpSetup(String method, String code) async {
+    final result = await sendLocal({
+      'action': 'otp',
+      'command': 'verify',
+      'method': method,
+      'code': code,
+    });
+    if (result['state'] != 'bound') {
+      throw const AcademicApiException(
+        '安全令牌尚未绑定，请重试',
+        0,
+        code: 'otp_enrollment_failed',
+      );
     }
     await remember('local', 0);
     unawaited(loadAcademicOverview());
@@ -643,7 +693,9 @@ class AcademicStore extends ChangeNotifier {
       final campusQuery =
           body['action'] == 'query' &&
           DartFoundationClient.campusResources.contains(body['resource']);
-      if (!campusQuery) {
+      if (!campusQuery &&
+          body['action'] != 'passkey' &&
+          body['action'] != 'otp') {
         localVerified = false;
         if (error.code == 'login_required' && token == 'local') {
           await remember('', 0);

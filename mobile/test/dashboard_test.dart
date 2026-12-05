@@ -134,7 +134,7 @@ void main() {
     );
   });
   tearDown(() => messenger.setMockMethodCallHandler(platform, null));
-  testWidgets('设置可手动切换主题并保存低性能模式', (t) async {
+  testWidgets('默认深色，可手动切换主题并保存低性能模式', (t) async {
     Map<String, dynamic> saved = {};
     messenger.setMockMethodCallHandler(platform, (call) async {
       if (call.method == 'saveAppearance') {
@@ -152,17 +152,18 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('设置'));
     await t.pumpAndSettle();
-    await t.tap(find.text('跟随系统'));
+    expect(Theme.of(t.element(find.text('主题'))).brightness, Brightness.dark);
+    await t.tap(find.text('深色'));
     await t.pumpAndSettle();
-    await t.tap(find.text('深色').last);
+    await t.tap(find.text('浅色').last);
     await t.pumpAndSettle();
     await t.tap(find.text('低性能模式'));
     await t.pumpAndSettle();
     final setting = t.element(find.text('低性能模式'));
-    expect(Theme.of(setting).brightness, Brightness.dark);
+    expect(Theme.of(setting).brightness, Brightness.light);
     expect(MediaQuery.disableAnimationsOf(setting), isTrue);
     expect(saved, {
-      'theme': 'dark',
+      'theme': 'light',
       'lowPerformance': true,
       'openScheduleOnLaunch': false,
     });
@@ -171,7 +172,7 @@ void main() {
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
     final dock = t.element(find.text('个人').last);
-    expect(Theme.of(dock).brightness, Brightness.dark);
+    expect(Theme.of(dock).brightness, Brightness.light);
     expect(MediaQuery.disableAnimationsOf(dock), isTrue);
   });
 

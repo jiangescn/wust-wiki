@@ -1,22 +1,28 @@
 import 'blog_surface.dart';
 import 'archive_motion.dart';
-import 'dart:async';
+import 'dorm_service.dart';
+import 'geetest_verification.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
+typedef DormVerifier =
+    Future<GeeTestProof?> Function(BuildContext, GeeTestChallenge);
 
 class DormPage extends StatefulWidget {
-  const DormPage({super.key});
+  const DormPage({this.serviceFactory, this.verify, super.key});
+  final DormService Function()? serviceFactory;
+  final DormVerifier? verify;
   @override
   State<DormPage> createState() => _DormState();
 }
 
 class _DormState extends State<DormPage> {
-  String area = 'A', room = '', message = '';
+  String area = 'A', room = '', message = '', phase = '';
   bool active = false;
   bool invalidRoom = false, failed = false;
-  Timer? poll;
+  DormService? _service;
+  int _request = 0;
 
-  void submit() {
+  Future<void> submit() async {
     if (active) return;
     if (!RegExp(r'^[0-9]{3,16}$').hasMatch(room)) {
       setState(() {
@@ -26,60 +32,69 @@ class _DormState extends State<DormPage> {
       return;
     }
     FocusScope.of(context).unfocus();
+    final request = ++_request;
+    final service = (widget.serviceFactory ?? DormService.new)();
+    _service = service;
+    final queryArea = area, queryRoom = room;
     setState(() {
       invalidRoom = false;
       failed = false;
       active = true;
+      message = '';
+      phase = '正在准备验证';
+    });
+    try {
+      final challenge = await service.challenge();
+      if (!mounted || request != _request) return;
+      GeeTestProof? proof;
+      if (challenge != null) {
+        setState(() => phase = '等待验证');
+        proof = await (widget.verify ?? showGeeTestVerification)(
+          context,
+          challenge,
+        );
+        if (!mounted || request != _request || proof == null) return;
+      }
+      setState(() => phase = '正在查询寝室');
+      final found = await service.query(queryArea, queryRoom, proof: proof);
+      if (!mounted || request != _request) return;
+      setState(() {
+        message = [
+          found.area + ' 区 · ' + found.room,
+          found.label,
+          if (found.people != null) found.people.toString() + ' 人',
+        ].join('\n');
+      });
+    } catch (error) {
+      if (mounted && request == _request)
+        setState(() {
+          failed = true;
+          message = error is FormatException
+              ? error.message.toString()
+              : '查询未完成，请重试';
+        });
+    } finally {
+      service.close();
+      if (identical(_service, service)) _service = null;
+      if (mounted && request == _request) setState(() => active = false);
+    }
+  }
+
+  void cancel() {
+    _request++;
+    _service?.close();
+    _service = null;
+    setState(() {
+      active = false;
       message = '';
     });
   }
 
   @override
   void dispose() {
-    poll?.cancel();
+    _request++;
+    _service?.close();
     super.dispose();
-  }
-
-  void connect(int id) {
-    final ch = MethodChannel('wiki/dorm/$id');
-    int attempts = 0;
-    bool busy = false;
-    poll?.cancel();
-    poll = Timer.periodic(const Duration(milliseconds: 500), (timer) async {
-      if (busy) return;
-      busy = true;
-      try {
-        final text = await ch.invokeMethod<String>('status');
-        if (!mounted || !active || timer != poll) {
-          timer.cancel();
-          return;
-        }
-        if (text != null && text.isNotEmpty) {
-          timer.cancel();
-          setState(() {
-            active = false;
-            message = text;
-          });
-        } else if (++attempts >= 240) {
-          timer.cancel();
-          setState(() {
-            active = false;
-            failed = true;
-            message = '验证超时，请重新查询。';
-          });
-        }
-      } on PlatformException {
-        timer.cancel();
-        if (mounted && active && timer == poll)
-          setState(() {
-            active = false;
-            failed = true;
-            message = '验证组件不可用，请重试。';
-          });
-      } finally {
-        busy = false;
-      }
-    });
   }
 
   @override
@@ -154,7 +169,7 @@ class _DormState extends State<DormPage> {
                   icon: Icon(
                     active ? Icons.verified_user_outlined : Icons.search,
                   ),
-                  label: Text(active ? '等待验证' : '查询寝室'),
+                  label: Text(active ? phase : '查询寝室'),
                 ),
               ),
             ],
@@ -197,29 +212,7 @@ class _DormState extends State<DormPage> {
             revision: message,
           ),
         ),
-      if (active) ...[
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 360,
-          child: AndroidView(
-            viewType: 'wiki/dorm',
-            creationParams: {'area': area, 'room': room},
-            creationParamsCodec: const StandardMessageCodec(),
-            onPlatformViewCreated: connect,
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            poll?.cancel();
-            poll = null;
-            setState(() {
-              active = false;
-              message = '';
-            });
-          },
-          child: const Text('取消验证'),
-        ),
-      ],
+      if (active) TextButton(onPressed: cancel, child: const Text('取消查询')),
     ],
   );
 }

@@ -73,7 +73,7 @@ public final class MainActivity extends FlutterActivity {
                 case "restore": restore(result); break;
                 case "loadAppearance": {
                     Map<String,Object> appearance = new java.util.HashMap<>();
-                    appearance.put("theme", prefs.getString("appearanceTheme", "system"));
+                    appearance.put("theme", prefs.getString("appearanceTheme", "dark"));
                     appearance.put("lowPerformance", prefs.getBoolean("lowPerformance", false));
                     appearance.put("openScheduleOnLaunch", prefs.getBoolean("openScheduleOnLaunch", false));
                     result.success(appearance);
@@ -147,9 +147,9 @@ public final class MainActivity extends FlutterActivity {
                 return new ArticleReader(context,new MethodChannel(messenger,"wiki/article/"+id),(String)values.get("path"),Boolean.TRUE.equals(values.get("dark")));
             }
         });
-        engine.getPlatformViewsController().getRegistry().registerViewFactory("wiki/dorm",new PlatformViewFactory(StandardMessageCodec.INSTANCE){
+        engine.getPlatformViewsController().getRegistry().registerViewFactory("wiki/human-verification",new PlatformViewFactory(StandardMessageCodec.INSTANCE){
             @Override public PlatformView create(Context context,int id,Object args){
-                return new Dorm(context,new MethodChannel(messenger,"wiki/dorm/"+id),(Map<?,?>)args);
+                return new GeeTestVerificationView(context,new MethodChannel(messenger,"wiki/human-verification/"+id),args instanceof Map?(Map<?,?>)args:java.util.Collections.emptyMap());
             }
         });
         engine.getPlatformViewsController().getRegistry().registerViewFactory("wiki/school-portal",new PlatformViewFactory(StandardMessageCodec.INSTANCE){
@@ -226,35 +226,5 @@ public final class MainActivity extends FlutterActivity {
         if (refreshRate != null) { refreshRate.stop(); refreshRate = null; }
         if(capabilities!=null)capabilities.close();
         super.onDestroy();
-    }
-    private static final class Dorm implements PlatformView{
-        private final WebView web;
-        private final MethodChannel channel;
-        private String error="";
-        private boolean disposed=false;
-        Dorm(Context context, MethodChannel channel,Map<?,?> args){
-            this.channel=channel;web=new WebView(context);configure(web);web.getSettings().setDomStorageEnabled(true);
-            String area=String.valueOf(args.get("area")),room=String.valueOf(args.get("room"));
-            channel.setMethodCallHandler((call,result)->{
-                if(!call.method.equals("status")){result.notImplemented();return;}
-                if(!error.isEmpty()){result.success(error);return;}
-                web.evaluateJavascript("document.querySelector('#query-status[data-state]')?.textContent ? Array.from(document.querySelector('#query-status').children,e=>e.textContent).join('\\n') : ''",raw->{
-                    try{Object text=new JSONTokener(raw).nextValue();result.success(text instanceof String?text:"");}
-                    catch(JSONException e){result.success("");}
-                });
-            });
-            if(!area.matches("[A-D]")||!room.matches("[0-9]{3,16}")){error="请检查区域和完整寝室号。";return;}
-            web.setWebViewClient(new WebViewClient(){
-                @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest r){return r.isForMainFrame()&&!"https://dorm.wustacm.com/".equals(r.getUrl().toString());}
-                @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame())error="无法连接宿舍查询服务，请重试。";}
-                @Override public void onPageFinished(WebView v,String url){
-                    if(disposed||!"https://dorm.wustacm.com/".equals(url))return;
-                    v.evaluateJavascript("(()=>{const f=document.querySelector('#query-form');if(!f)return false;document.querySelector('.page-shell').style.display='none';document.querySelector('#area').value="+JSONObject.quote(area)+";document.querySelector('#room').value="+JSONObject.quote(room)+";let tries=0;const t=setInterval(()=>{if(typeof captchaReady!=='undefined'&&captchaReady){clearInterval(t);f.requestSubmit()}else if(++tries>=80){clearInterval(t);document.querySelector('#query-status').dataset.state='error';const p=document.createElement('p');p.textContent='验证组件加载失败，请重新查询。';document.querySelector('#query-status').append(p)}},250);return true})()",out->{if(!"true".equals(out))error="宿舍验证页面暂不可用。";});
-                }
-            });
-            web.loadUrl("https://dorm.wustacm.com/");
-        }
-        @Override public View getView(){return web;}
-        @Override public void dispose(){disposed=true;channel.setMethodCallHandler(null);web.stopLoading();web.destroy();}
     }
 }

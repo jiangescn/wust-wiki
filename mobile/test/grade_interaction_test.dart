@@ -80,12 +80,9 @@ void main() {
     await t.pumpWidget(MaterialApp(home: GradeSelection(records)));
     await t.pumpAndSettle();
     expect(find.textContaining('4.00'), findsOneWidget);
-    await t.tap(find.byType(CheckboxListTile).first);
+    await t.tap(find.text('大学英语').first);
     await t.pumpAndSettle();
-    final rows = t
-        .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
-        .toList();
-    expect(rows.map((r) => r.selected), [true, false]);
+    final rows = t.widgetList<Checkbox>(find.byType(Checkbox)).toList();
     expect(rows.map((r) => r.value), [true, false]);
     expect(find.textContaining('2.00'), findsOneWidget);
   });

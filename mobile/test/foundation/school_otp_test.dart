@@ -34,6 +34,7 @@ class OtpPlatform extends MemoryPlatform {
 
 class OtpHttp extends SchoolTransport {
   bool bound = false, rejectSms = false, rejectOtp = false, expired = false;
+  bool rejectSend = false;
   int submissions = 0;
   final paths = <String>[];
   Map<String, String>? submitted;
@@ -60,7 +61,10 @@ class OtpHttp extends SchoolTransport {
           'userPhone': '13800000000',
         },
       },
-      'getDynamicCodeByReAuthOtp.do' => {'errCode': 1, 'data': 120},
+      'getDynamicCodeByReAuthOtp.do' => {
+        'errCode': rejectSend ? 0 : 1,
+        'data': 120,
+      },
       'checkDynamicCodeByReAuthOtp.do' => {
         'errCode': rejectSms ? 0 : 1,
         'data': 'synthetic-sign',
@@ -139,7 +143,11 @@ void main() {
       1,
     );
     await session.enroll('123456');
-    expect(platform.values, isEmpty);
+    expect(platform.values.containsKey('school-otp:synthetic'), false);
+    expect(
+      int.tryParse(platform.values['school-key-reminder:synthetic']!),
+      isNotNull,
+    );
     expect(jsonEncode(session.prompt), isNot(contains('secret')));
     expect(jsonEncode(session.prompt), isNot(contains('synthetic-image')));
     await session.submit();
@@ -152,6 +160,20 @@ void main() {
     expect(http.submitted?['service'], schoolServices['academic']);
     expect(platform.values['school-otp:synthetic'], syntheticUri);
     expect(session.verified, true);
+  });
+  test('短信申请未成功时不记录提醒时间', () async {
+    http.rejectSend = true;
+    await session.begin();
+    await expectLater(session.sendCode(), throwsA(isA<FoundationException>()));
+    expect(platform.values, isEmpty);
+    expect(session.sent, false);
+  });
+  test('提醒时间保存失败不改变短信验证流程', () async {
+    platform.failSave = true;
+    await session.begin();
+    await session.sendCode();
+    expect(session.sent, true);
+    expect(session.prompt['retryAfter'], inInclusiveRange(118, 120));
   });
   test('短信错误立即停止，不申请令牌也不提交 OTP', () async {
     http.rejectSms = true;
@@ -169,7 +191,7 @@ void main() {
     );
     expect(http.paths.any((p) => p.endsWith('getOtpToken.do')), false);
     expect(http.submissions, 0);
-    expect(platform.values, isEmpty);
+    expect(platform.values.containsKey('school-otp:synthetic'), false);
   });
   test('OTP 错误不保存、不自动重复提交，允许更正后继续', () async {
     http.bound = true;

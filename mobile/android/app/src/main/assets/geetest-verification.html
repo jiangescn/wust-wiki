@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}</style>
+</head>
+<body>
+<script>
+(() => {
+  let finished = false;
+  const send = (state, validation) => {
+    if (finished) return;
+    if (state === 'verified' || state === 'cancelled') finished = true;
+    window.WikiVerification.postMessage(JSON.stringify({state, ...(validation ? {validation} : {})}));
+  };
+  const script = document.createElement('script');
+  script.src = 'https://static.geetest.com/v4/gt4.js';
+  script.onerror = () => send('error');
+  script.onload = () => {
+    if (typeof window.initGeetest4 !== 'function') { send('error'); return; }
+    try {
+      window.initGeetest4({captchaId: __CAPTCHA_ID__, product: 'bind', language: 'zho', protocol: 'https://'}, captcha => {
+        captcha.onReady(() => { send('ready'); captcha.showCaptcha(); })
+          .onSuccess(() => {
+            const value = captcha.getValidate();
+            if (!value) { send('error'); return; }
+            send('verified', {lot_number: value.lot_number, captcha_output: value.captcha_output, pass_token: value.pass_token, gen_time: String(value.gen_time)});
+          })
+          .onClose(() => send('cancelled'))
+          .onFail(() => send('failure'))
+          .onError(() => send('error'));
+      });
+    } catch (_) { send('error'); }
+  };
+  document.head.appendChild(script);
+})();
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 name: wust_wiki
 description: 武科大 Wiki 安卓客户端
 publish_to: none
-version: 0.6.18+46
+version: 0.6.23+51
 environment:
   sdk: '>=3.9.0 <4.0.0'
 dependencies:

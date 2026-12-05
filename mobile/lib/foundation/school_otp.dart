@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'platform.dart';
 import 'totp.dart';
 import 'transport.dart';
+import 'school_key_reminder_time.dart';
 
 class SchoolOtpSession {
   SchoolOtpSession({
@@ -202,6 +203,7 @@ class SchoolOtpSession {
     sent = true;
     final delay = int.tryParse('${result['data']}') ?? 120;
     _sendAgainAt = DateTime.now().add(Duration(seconds: delay.clamp(1, 300)));
+    await SchoolKeyReminderTime(platform, account).smsSent(delay);
   }
 
   Future<void> enroll(String smsCode) async {

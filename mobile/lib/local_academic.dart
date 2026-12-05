@@ -38,6 +38,43 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
   Timer? resendTimer;
   FoundationProgress? waiting;
   String message = '';
+  String keyAccount = '';
+  String setupMethod = 'phone';
+  bool get settingUpOtp => mfa?['setup'] == true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(loadKey());
+  }
+
+  Future<void> loadKey() async {
+    try {
+      final saved = await widget.store.sendLocal({
+        'action': 'passkey',
+        'command': 'status',
+      });
+      if (mounted && saved['registered'] == true)
+        setState(() => keyAccount = saved['account'] as String);
+    } catch (_) {}
+  }
+
+  Future<void> keyLogin() async {
+    if (busy || keyAccount.isEmpty) return;
+    setState(() {
+      busy = true;
+      message = '';
+    });
+    try {
+      await widget.store.loginWithKey(keyAccount);
+      await finishLogin();
+    } catch (error) {
+      failed(error);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> login({bool restore = false}) async {
     if (busy) return;
     if (!restore && (account.text.trim().isEmpty || password.text.isEmpty)) {
@@ -59,6 +96,8 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
     try {
       if (restore) {
         await widget.store.api('inspect', 'local');
+        await widget.store.ensureLocalOtp();
+        await widget.store.remember('local', 0);
         if (widget.store.schedule == null ||
             widget.store.gradeCourses == null) {
           unawaited(widget.store.loadAcademicOverview());
@@ -66,7 +105,7 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
       } else {
         await widget.store.loginLocal(account.text.trim(), password.text);
       }
-      finishLogin();
+      await finishLogin();
     } catch (error) {
       failed(error);
     } finally {
@@ -78,7 +117,7 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
     }
   }
 
-  void finishLogin() {
+  Future<void> finishLogin() async {
     password.clear();
     verification.clear();
     otpUri.clear();
@@ -86,16 +125,36 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
     resendTimer?.cancel();
     if (!mounted) return;
     busy = false;
+    final store = widget.store;
+    final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     if (widget.onClose != null) {
       widget.onClose!();
     } else {
-      Navigator.pop(context);
+      navigator.pop();
     }
-    messenger.showSnackBar(const SnackBar(content: Text('统一认证登录成功')));
+    Json? saved;
+    try {
+      saved = await store.sendLocal({'action': 'passkey', 'command': 'status'});
+    } catch (_) {}
+    if (messenger.mounted &&
+        store.loggedIn &&
+        (saved == null ||
+            saved['registered'] == true ||
+            saved['pending'] == true)) {
+      messenger.showSnackBar(const SnackBar(content: Text('统一认证登录成功')));
+    }
   }
 
   void acceptPrompt(Json prompt) {
+    if (prompt['setup'] == true) {
+      final methods = (prompt['methods'] as List? ?? const []).cast<String>();
+      if (!methods.contains(setupMethod)) {
+        setupMethod = methods.contains('phone')
+            ? 'phone'
+            : methods.firstOrNull ?? 'phone';
+      }
+    }
     if (mfa == null) {
       otpEntry = prompt['enrollment'] == true || prompt['hasToken'] == false
           ? _OtpEntry.sms
@@ -130,7 +189,7 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
           code == 'credentials_rejected' || code == 'password_expired';
       if (passwordRejected) password.clear();
       message = switch (code) {
-        'mfa_required' => '',
+        'mfa_required' || 'otp_enrollment_required' => '',
         'credentials_rejected' => '账号或密码错误，请修改后重新登录',
         'password_expired' => '统一认证密码已过期，请修改后重新登录',
         _ => error is FormatException ? error.message.toString() : '登录未完成，请重试',
@@ -145,7 +204,11 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
       busy = true;
       message = '';
       waiting = FoundationProgress(
-        message: sendCode ? '正在发送短信验证码' : '正在验证校外登录',
+        message: sendCode
+            ? '正在发送验证码'
+            : settingUpOtp
+            ? '正在绑定安全令牌'
+            : '正在验证校外登录',
         startedAt: DateTime.now(),
         resource: sendCode ? 'mfa-send-code' : 'mfa-complete',
         activeCount: 1,
@@ -157,7 +220,22 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
       }
     });
     try {
-      if (sendCode) {
+      if (settingUpOtp) {
+        if (sendCode) {
+          final result = await widget.store.sendLocal({
+            'action': 'otp',
+            'command': 'send',
+            'method': setupMethod,
+          });
+          if (mounted) setState(() => acceptPrompt(result));
+        } else {
+          await widget.store.completeLocalOtpSetup(
+            setupMethod,
+            verification.text.trim(),
+          );
+          await finishLogin();
+        }
+      } else if (sendCode) {
         final result = await widget.store.sendLocal({
           'action': 'mfa-send-code',
           if (recover) 'recover': true,
@@ -179,7 +257,7 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
               ? otpUri.text.trim()
               : null,
         );
-        finishLogin();
+        await finishLogin();
       }
     } catch (error) {
       failed(error);
@@ -205,6 +283,7 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
   }
 
   Widget otpPanel(BuildContext context) {
+    if (settingUpOtp) return otpSetupPanel(context);
     final enrollment = mfa!['enrollment'] == true;
     final automatic = mfa!['automatic'] == true || mfa!['verified'] == true;
     final sms = otpEntry == _OtpEntry.sms;
@@ -325,6 +404,94 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
     );
   }
 
+  Widget otpSetupPanel(BuildContext context) {
+    final methods = (mfa!['methods'] as List? ?? const []).cast<String>();
+    final sent = mfa!['retryAfter'] != null;
+    final label = setupMethod == 'email'
+        ? '邮箱验证码'
+        : setupMethod == 'otp'
+        ? '已有令牌动态码'
+        : '短信验证码';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('绑定安全令牌', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        const Text('首次登录需绑定令牌，之后可自动完成校外验证。'),
+        const SizedBox(height: 16),
+        if (methods.length > 1) ...[
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final method in methods)
+                ChoiceChip(
+                  label: Text(
+                    method == 'phone'
+                        ? '短信验证'
+                        : method == 'email'
+                        ? '邮箱验证'
+                        : '已有令牌',
+                  ),
+                  selected: setupMethod == method,
+                  onSelected: busy
+                      ? null
+                      : (_) => setState(() {
+                          setupMethod = method;
+                          verification.clear();
+                        }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (sent || setupMethod == 'otp') ...[
+          TextField(
+            controller: verification,
+            enabled: !busy,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(8),
+            ],
+            autofillHints: const [AutofillHints.oneTimeCode],
+            decoration: InputDecoration(labelText: label),
+            onSubmitted: (_) => verify(),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: busy ? null : () => verify(),
+            child: const Text('绑定并登录'),
+          ),
+          if (setupMethod != 'otp')
+            TextButton(
+              onPressed: busy || resendSeconds > 0
+                  ? null
+                  : () => verify(sendCode: true),
+              child: Text(
+                resendSeconds > 0 ? '$resendSeconds 秒后重发' : '重新发送验证码',
+              ),
+            ),
+        ] else if (methods.isNotEmpty)
+          FilledButton.icon(
+            onPressed: busy ? null : () => verify(sendCode: true),
+            icon: const Icon(Icons.sms_outlined),
+            label: const Text('发送验证码'),
+          )
+        else
+          const Text('请到学校个人中心完成安全令牌绑定'),
+        if (message.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(message),
+          ),
+        TextButton(
+          onPressed: busy ? null : restartLogin,
+          child: const Text('重新登录'),
+        ),
+      ],
+    );
+  }
+
   @override
   void dispose() {
     if (busy || mfa != null) widget.store.cancelLocal();
@@ -428,8 +595,7 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
                                 label: const Text('登录并保存'),
                               ),
                             ),
-                            if (widget.store.token == 'local' &&
-                                !passwordRejected)
+                            if (widget.store.localSaved && !passwordRejected)
                               TextButton(
                                 onPressed: busy
                                     ? null
@@ -456,6 +622,14 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
                 icon: const Icon(Icons.public),
                 label: const Text('学校网页 / 微信登录'),
               ),
+              if (keyAccount.isNotEmpty && mfa == null) ...[
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: busy ? null : keyLogin,
+                  icon: const Icon(Icons.key_outlined),
+                  label: const Text('使用本机密钥登录'),
+                ),
+              ],
             ],
           ),
         ),

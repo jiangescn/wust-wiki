@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'academic.dart';
 import 'archive_motion.dart';
 import 'blog_surface.dart';
+import 'grade_course_summary.dart';
 
 class GradeResults extends StatefulWidget {
   const GradeResults(this.courses, {super.key});
@@ -166,50 +167,7 @@ class _GradeCard extends StatelessWidget {
       for (final key in ['code', 'nature', 'assessment', 'attempt', 'mark'])
         if (_value(course, key).isNotEmpty) _value(course, key),
     ];
-    final header = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          _value(course, 'name'),
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (label, key) in [
-              ('成绩', 'score'),
-              ('学分', 'credit'),
-              ('绩点', 'point'),
-            ])
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      _value(course, key).isEmpty ? '—' : _value(course, key),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: key == 'score'
-                            ? colors.onPrimaryContainer
-                            : colors.onSurface,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
+    final header = GradeCourseSummary(course);
     return BlogPanel(
       details.isEmpty
           ? Padding(padding: const EdgeInsets.all(14), child: header)

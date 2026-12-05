@@ -8,6 +8,8 @@ import 'dart:math' as math;
 import 'package:flutter/physics.dart';
 import 'wiki_motion.dart';
 import 'wiki_settings.dart';
+import 'school_key_page.dart';
+import 'school_key_reminder.dart';
 import 'wiki_page.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -739,6 +741,20 @@ class _DashboardState extends State<Dashboard>
                   const Divider(height: 1, indent: 64, endIndent: 16),
                 ],
                 AppUpdateTile(updater),
+                if (store.localAvailable && store.token == 'local') ...[
+                  const Divider(height: 1, indent: 64, endIndent: 16),
+                  ListTile(
+                    leading: const BlogIcon(Icons.key_outlined),
+                    title: const Text('本机免密登录'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      WikiRoute(
+                        SchoolKeyPage(store),
+                        WikiMotion.reduced(context),
+                      ),
+                    ),
+                  ),
+                ],
                 if (widget.appearance case final appearance?) ...[
                   const Divider(height: 1, indent: 64, endIndent: 16),
                   WikiMenuTile(
@@ -866,13 +882,17 @@ class _DashboardState extends State<Dashboard>
       }
     },
     child: Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          for (final i in tabs)
-            if (i != tab) tabPlane(i),
-          tabPlane(tab),
-        ],
+      body: SchoolKeyReminder(
+        store,
+        enabled: !loggingIn,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final i in tabs)
+              if (i != tab) tabPlane(i),
+            tabPlane(tab),
+          ],
+        ),
       ),
       bottomNavigationBar: Material(
         color: colors.surface,

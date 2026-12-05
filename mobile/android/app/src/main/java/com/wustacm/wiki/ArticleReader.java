@@ -127,6 +127,15 @@ final class ArticleReader implements PlatformView {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 Uri u=req.getUrl();if(!HOST.equals(u.getHost()))return req.isForMainFrame()?missing():null;
                 String key=u.getPath();if(key==null||key.contains("..")||!key.startsWith("/"))return missing();
+                if(key.startsWith("/api/food/")) {
+                    FoodReaderProxy.Response response=FoodReaderProxy.open(req.getMethod(),u.toString());
+                    Map<String,String> headers=new HashMap<>();
+                    headers.put("Cache-Control","private, no-store");
+                    headers.put("X-Content-Type-Options","nosniff");
+                    return new WebResourceResponse(response.mime,
+                            response.mime.equals("application/json")?"UTF-8":null,
+                            response.status,"Food API",headers,response.body);
+                }
                 key=key.substring(1);
                 try{
                     ZipFile zip=files.get();

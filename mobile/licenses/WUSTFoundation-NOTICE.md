@@ -1,5 +1,7 @@
 # 第三方来源
 
+本机通行密钥增量适配自 WUSTFoundation `9d5451f78102276c9083bb819e7a881d0d0982e3`，包括 AuthServerPasskeyService、AuthServerPasskeyRegistration 和本机认证器协议，采用 GNU AGPL 3.0。实现位于 `lib/foundation/school_passkey.dart` 以及 Android `SchoolKeyAuthenticator.java`、`SchoolKeyEncoding.java`。其他业务的历史固定提交保持下表记录。
+
 0.6.0 的 Flutter APK 已移除 Swift、SwiftSoup 和 Swift Android 运行库。下表保留历史 0.5.0 及源代码快照的来源以便追溯；现行业务以 Dart 移植，仍遵循 WUSTFoundation AGPL-3.0。ML Kit 继续随 APK 提供。Flutter 构建以 mobile/android/app/build.gradle.kts 为准（Gradle 8.14）；原快照 Android/app/build.gradle 属于参考工程。
 
 | 组件 | 版本或提交 | 来源 | 许可 |

@@ -4,14 +4,33 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/academic.dart';
 import 'package:wust_wiki/local_academic.dart';
+import 'package:wust_wiki/school_key_reminder.dart';
 import 'package:wust_wiki/foundation/client.dart';
 import 'package:wust_wiki/foundation/transport.dart';
 
 class FakeFoundation implements FoundationApi {
-  FakeFoundation(this.handler);
+  FakeFoundation(this.handler, {this.savedKey = true, this.savedOtp = true});
+  bool savedKey, savedOtp;
+  int? remindAt;
   final Future<Json> Function(Json) handler;
   @override
-  Future<Json> request(Json input) => handler(input);
+  Future<Json> request(Json input) {
+    if (input['action'] == 'otp' && savedOtp) {
+      return Future.value({'state': 'bound', 'registered': true});
+    }
+    if (input['action'] == 'passkey' &&
+        {'status', 'reminder'}.contains(input['command'])) {
+      return Future.value({
+        'state': 'ready',
+        'registered': savedKey,
+        'enabled': savedKey,
+        'account': 'synthetic-account',
+        if (remindAt != null) 'remindAt': remindAt,
+      });
+    }
+    return handler(input);
+  }
+
   @override
   void cancel() {}
 }
@@ -54,11 +73,191 @@ void main() {
     messenger.setMockMethodCallHandler(platform, (call) async {
       calls.add(call);
       if (call.method == 'restore')
-        return {'localAvailable': true, 'localSaved': true};
+        return {'localAvailable': true, 'localSaved': true, 'token': 'local'};
       return null;
     });
   });
   tearDown(() => messenger.setMockMethodCallHandler(platform, null));
+
+  testWidgets('绑定 OTP 前中断重启不恢复成已登录，可续接保存的会话', (tester) async {
+    messenger.setMockMethodCallHandler(platform, (call) async {
+      if (call.method == 'restore')
+        return {'localAvailable': true, 'localSaved': true, 'token': ''};
+      return null;
+    });
+    final requests = <String>[];
+    final store = AcademicStore(
+      foundation: FakeFoundation((input) async {
+        requests.add(input['action'] as String);
+        if (input['action'] == 'otp')
+          return {
+            'state': 'verification',
+            'methods': ['phone'],
+          };
+        return {'state': 'authenticated', 'unifiedVerified': true};
+      }, savedOtp: false),
+    );
+    await store.init();
+    expect(store.loggedIn, false);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LocalAcademicLogin(store, onLegacy: () {}, onClose: () {}),
+      ),
+    );
+    await tester.tap(find.text('恢复已保存的登录'));
+    await tester.pumpAndSettle();
+    expect(store.loggedIn, false);
+    expect(find.text('绑定安全令牌'), findsOneWidget);
+    expect(requests, ['inspect', 'otp']);
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+  });
+
+  for (final enable in [false, true]) {
+    testWidgets('校内首次登录必须绑定 OTP，${enable ? '主动启用后才登记密钥' : '可稍后登记密钥'}', (
+      tester,
+    ) async {
+      final actions = <String>[];
+      var now = DateTime(2026, 12, 5, 12);
+      late FakeFoundation native;
+      native = FakeFoundation(
+        (input) async {
+          final action = input['action'] as String;
+          actions.add(
+            action == 'passkey'
+                ? input['command'] as String
+                : action == 'otp'
+                ? 'otp-${input['command']}'
+                : action,
+          );
+          if (action == 'otp') {
+            if (input['command'] == 'verify') {
+              expect(input['code'], '654321');
+              native.savedOtp = true;
+              return {'state': 'bound', 'registered': true};
+            }
+            return {
+              'state': 'verification',
+              'setup': true,
+              'enrollment': true,
+              'methods': ['phone'],
+              if (input['command'] == 'send') 'retryAfter': 60,
+            };
+          }
+          if (action == 'passkey') {
+            if (input['command'] == 'verify') {
+              expect(input['method'], 'phone');
+              expect(input['code'], '123456');
+              native.savedKey = true;
+              return {'state': 'registered', 'registered': true};
+            }
+            return {
+              'state': 'verification',
+              'methods': ['phone'],
+            };
+          }
+          return {
+            'state': action == 'query' ? 'complete' : 'authenticated',
+            if (action == 'query')
+              'result': {
+                if (input['resource'] == 'schedule') 'lessons': <Json>[],
+                if (input['resource'] == 'grades') 'courses': <Json>[],
+              },
+          };
+        },
+        savedKey: false,
+        savedOtp: false,
+      );
+      final store = AcademicStore(foundation: native);
+      native.remindAt = now
+          .add(const Duration(minutes: 3))
+          .millisecondsSinceEpoch;
+      await store.init();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SchoolKeyReminder(
+            store,
+            now: () => now,
+            child: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          LocalAcademicLogin(store, onLegacy: () {}),
+                    ),
+                  ),
+                  child: const Text('打开学校登录'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开学校登录'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'synthetic-account');
+      await tester.enterText(find.byType(TextField).last, 'synthetic-password');
+      await tester.tap(find.text('登录并保存'));
+      await tester.pumpAndSettle();
+      expect(store.loggedIn, false);
+      expect(find.text('绑定安全令牌'), findsOneWidget);
+      expect(actions, ['login', 'otp-begin']);
+      await tester.tap(find.text('发送验证码'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '654321');
+      await tester.tap(find.text('绑定并登录'));
+      await tester.pumpAndSettle();
+      expect(store.loggedIn, true);
+      expect(find.text('打开学校登录'), findsOneWidget);
+      expect(find.text('学校统一认证'), findsNothing);
+      expect(find.text('本机免密登录'), findsNothing);
+      now = now.add(const Duration(minutes: 3));
+      await tester.pump(const Duration(minutes: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('本机免密登录'), findsOneWidget);
+      expect(actions, [
+        'login',
+        'otp-begin',
+        'otp-send',
+        'otp-verify',
+        'query',
+        'query',
+      ]);
+      expect(store.schedule, isNotNull);
+      expect(store.gradeCourses, isNotNull);
+      if (!enable) {
+        await tester.tap(find.text('稍后'));
+        await tester.pumpAndSettle();
+        expect(find.text('本机免密登录'), findsNothing);
+        expect(actions, [
+          'login',
+          'otp-begin',
+          'otp-send',
+          'otp-verify',
+          'query',
+          'query',
+        ]);
+        expect(store.loggedIn, true);
+      } else {
+        await tester.tap(find.text('启用'));
+        await tester.pumpAndSettle();
+        expect(find.text('学校需要验证身份，完成后自动继续'), findsOneWidget);
+        expect(actions.contains('send'), false);
+        await tester.enterText(find.byType(TextField).last, '123456');
+        await tester.tap(find.text('验证并继续'));
+        await tester.pumpAndSettle();
+        expect(store.loggedIn, true);
+        expect(find.text('打开学校登录'), findsOneWidget);
+        expect(actions.where({'register', 'verify'}.contains).toList(), [
+          'register',
+          'verify',
+        ]);
+      }
+      await tester.pumpWidget(const SizedBox());
+      store.dispose();
+    });
+  }
 
   testWidgets('首次登录说明耗时，慢请求期间保留当前步骤与取消入口', (tester) async {
     final pending = Completer<Json>();
@@ -164,7 +363,7 @@ void main() {
           'state': 'complete',
           'result': {'lessons': <Json>[], 'courses': <Json>[]},
         };
-      }),
+      }, savedKey: false),
     );
     var closed = false;
     await tester.pumpWidget(
@@ -197,6 +396,7 @@ void main() {
       'query',
     ]);
     expect(store.loggedIn, true);
+    expect(find.text('稍后'), findsNothing);
     expect(store.schedule, isNotNull);
     expect(store.gradeCourses, isNotNull);
     await tester.pumpWidget(const SizedBox());

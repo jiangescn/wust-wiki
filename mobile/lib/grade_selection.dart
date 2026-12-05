@@ -1,5 +1,6 @@
 import 'blog_surface.dart';
 import 'archive_motion.dart';
+import 'grade_course_summary.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 
@@ -84,7 +85,8 @@ class _GradeState extends State<GradeSelection> {
       sum += c * p;
       credits += c;
     }
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final entries = groups.entries.toList();
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
@@ -104,10 +106,27 @@ class _GradeState extends State<GradeSelection> {
                   leading: const BlogIcon(Icons.calculate_outlined, hue: 266),
                   title: ArchivePart(
                     travel: const Offset(-8, 0),
-                    child: Text(
-                      credits == 0
-                          ? '请选择可计入的课程'
-                          : '加权平均绩点  ${(sum / credits).toStringAsFixed(2)}',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '加权平均绩点',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          credits == 0
+                              ? '—'
+                              : (sum / credits).toStringAsFixed(2),
+                          style: theme.textTheme.headlineLarge?.copyWith(
+                            color: blogTint(context, 266),
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   subtitle: ArchivePart(
@@ -116,8 +135,13 @@ class _GradeState extends State<GradeSelection> {
                     axis: ArchiveRevealAxis.vertical,
                     travel: const Offset(0, 5),
                     child: Text(
-                      '选中 ${chosen.length} 门 · $credits 学分' +
+                      (credits == 0
+                              ? '请选择可计入的课程'
+                              : '选中 ${chosen.length} 门 · ${credits.toString().replaceFirst(RegExp(r'\.0$'), '')} 学分') +
                           (skipped > 0 ? ' · $skipped 条缺少有效学分或绩点' : ''),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -148,42 +172,37 @@ class _GradeState extends State<GradeSelection> {
                           for (final (i, r) in e.value.indexed) ...[
                             if (i > 0)
                               Divider(height: 1, color: scheme.outlineVariant),
-                            CheckboxListTile(
-                              value: chosen[e.key] == i,
-                              selected: chosen[e.key] == i,
-                              selectedTileColor: scheme.primary.withValues(
-                                alpha: .09,
-                              ),
-                              activeColor: scheme.primary,
-                              checkColor: scheme.onPrimary,
-                              onChanged: (yes) => setState(() {
-                                if (yes == true) {
-                                  chosen[e.key] = i;
-                                } else {
-                                  chosen.remove(e.key);
-                                }
-                              }),
-                              title: Text(
-                                r['name'] ?? '',
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(
-                                      color: chosen[e.key] == i
-                                          ? scheme.onPrimaryContainer
-                                          : scheme.onSurface,
-                                      fontWeight: chosen[e.key] == i
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
+                            MergeSemantics(
+                              child: Ink(
+                                color: chosen[e.key] == i
+                                    ? scheme.primary.withValues(alpha: .035)
+                                    : null,
+                                child: InkWell(
+                                  onTap: () =>
+                                      choose(e.key, i, chosen[e.key] != i),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
                                     ),
-                              ),
-                              subtitle: Text(
-                                [
-                                      r['term'],
-                                      r['attempt'],
-                                      '学分 ${r['credit']} · 绩点 ${r['point']}',
-                                    ]
-                                    .whereType<String>()
-                                    .where((v) => v.isNotEmpty)
-                                    .join(' · '),
+                                    child: GradeCourseSummary(
+                                      r,
+                                      color: blogTint(context, 266),
+                                      primary: GradeMetric.point,
+                                      showAttempt: true,
+                                      trailing: Checkbox(
+                                        visualDensity: VisualDensity.compact,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        value: chosen[e.key] == i,
+                                        activeColor: scheme.primary,
+                                        checkColor: scheme.onPrimary,
+                                        onChanged: (yes) =>
+                                            choose(e.key, i, yes == true),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -199,6 +218,14 @@ class _GradeState extends State<GradeSelection> {
       ),
     );
   }
+
+  void choose(String key, int index, bool selected) => setState(() {
+    if (selected) {
+      chosen[key] = index;
+    } else {
+      chosen.remove(key);
+    }
+  });
 }
 
 class ManualGpaFooter extends StatelessWidget {
