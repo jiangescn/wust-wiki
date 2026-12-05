@@ -564,7 +564,11 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(ChoiceChip, '学习'));
     await t.pumpAndSettle();
-    await t.tap(find.text('竞赛与证书'));
+    final entries = (await nativeData)['homeEntries'] as List;
+    final contest = entries.cast<Json>().singleWhere(
+      (entry) => entry['to'] == '/study/contest',
+    );
+    await t.tap(find.text(contest['title'] as String));
     await t.pump();
 
     final faces = find.descendant(
