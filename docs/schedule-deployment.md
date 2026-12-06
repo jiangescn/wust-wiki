@@ -33,6 +33,7 @@ Wiki 正式域名：**https://wiki.wustacm.com**，保持现有 Nuxt/Docus 静�
 - 教务容器 `services-wust-schedule` 运行在 AlmaLinux，Compose 项目为 `wust-schedule`。容器以 `node` 用户运行，内存上限 256 MB，仅在宿主机监听 `127.0.0.1:18318`。
 - 2026-12-06 的课程统计镜像为 `local/wust-schedule:course-stats-b64683fc2f10`。部署账户通过 `~/.config/wust-schedule/compose.yaml` 管理容器。该链接指向本次发布的 Compose 配置。同目录的 `compose-before-b64683fc2f10.yaml` 可用于回退。
 - `wust-schedule-session-data` 和 `wust-schedule-session-key` 保存加密会话数据库和密钥。重建容器时继续挂载这两个卷。课程统计配置文件 `~/.config/wust-schedule/course-grade-stats.json` 权限为 `0600`，在容器中挂载为只读。
+- 使用 `COURSE_GRADE_STATS_RATE_LIMIT=off` 暂停课程统计接口的 IP 限流。删除该变量并重建容器即可恢复每来源地址每分钟 60 次的默认额度。极验、学校登录校验与原教务接口的限制独立生效。
 - 公网 OpenResty 通过 FRP 转发到 AlmaLinux 的 `services-web-gateway-panel`。内层域名配置位于 `/srv/data/web-gateway/conf.d/schedule.wiki.jianges.com.conf`，请求体上限为 8 KiB。`server/schedule-service.mjs` 对原教务接口单独限制为 2 KiB。
 - 公网证书续期保留现有 `wust-schedule-cert-renew.timer`，证书和 ACME 验证目录位于 `/opt/1panel/www/sites/schedule.wiki.jianges.com/`。
 

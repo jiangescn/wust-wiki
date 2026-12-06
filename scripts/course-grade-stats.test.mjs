@@ -44,7 +44,7 @@ test('the service loads credentials from its mounted file and fails safely on in
   assert.throws(() => createCourseGradeStats({ credentialsFile }), /^Error: Could not read course grade statistics credentials$/)
 })
 
-async function fixture(t, extraCourses = [], { grades = [], extraHistoryLessons = [], availableTerms = schoolTerms } = {}) {
+async function fixture(t, extraCourses = [], { grades = [], extraHistoryLessons = [], availableTerms = schoolTerms, courseStatsRateLimit } = {}) {
   let time = 1796475377000
   const calls = []
   const scheduleReads = []
@@ -95,7 +95,7 @@ async function fixture(t, extraCourses = [], { grades = [], extraHistoryLessons 
       return Response.json({ code: 200, data: { items } })
     },
   })
-  const server = createScheduleServer({ origin: 'https://schedule.example.test', allowedOrigins: [origin], academicStore, courseGradeStats })
+  const server = createScheduleServer({ origin: 'https://schedule.example.test', allowedOrigins: [origin], academicStore, courseGradeStats, courseStatsRateLimit })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => new Promise(resolve => server.close(resolve)))
@@ -116,6 +116,18 @@ async function fixture(t, extraCourses = [], { grades = [], extraHistoryLessons 
   }
   return { calls, scheduleReads, gradeReads: () => gradeReads, http, post: (body, headers) => http(api, body, headers), advance: ms => { time += ms } }
 }
+
+test('pausing the course statistics rate limit leaves the academic rate limit in effect', async t => {
+  const { post, http } = await fixture(t, [], { courseStatsRateLimit: false })
+  for (let i = 0; i < 61; i++) {
+    assert.equal((await post({ action: 'directory', teacherName: target.teacherName })).status, 200)
+  }
+  for (let i = 0; i < 180; i++) {
+    assert.equal((await http('/api/academic', { action: 'inspect' })).status, 401)
+  }
+  assert.equal((await http('/api/academic', { action: 'inspect' })).status, 429)
+  assert.equal((await post({ action: 'directory', teacherName: target.teacherName })).status, 200)
+})
 
 test('the teacher directory returns names only and the verification frame belongs to its Wiki origin', async t => {
   const { calls, http, post } = await fixture(t)

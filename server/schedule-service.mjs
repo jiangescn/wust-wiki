@@ -25,7 +25,7 @@ function readBody(request, limit) {
 
 // A single process behind the existing HTTPS reverse proxy. Upstream auth logic
 // is shared with the local template. Production can encrypt teaching sessions on disk.
-export function createScheduleServer({ origin, allowedOrigins = [], store = createLoginStore(), academicStore = createAcademicStore(), now = Date.now, courseGradeStats = createCourseGradeStats({ academicStore, now }) }) {
+export function createScheduleServer({ origin, allowedOrigins = [], store = createLoginStore(), academicStore = createAcademicStore(), now = Date.now, courseGradeStats = createCourseGradeStats({ academicStore, now }), courseStatsRateLimit = true }) {
   const site = new URL(origin)
   if (site.protocol !== 'https:' || site.origin !== origin || site.username || site.password) throw new Error('SCHEDULE_ORIGIN must be an exact HTTPS origin')
   const origins = new Set([origin, ...allowedOrigins])
@@ -85,7 +85,10 @@ export function createScheduleServer({ origin, allowedOrigins = [], store = crea
         if (request.method !== 'POST') return json(405, { error: 'POST required' })
         if (!request.headers['content-type']?.startsWith('application/json')) return json(400, { error: 'JSON required' })
         const isCourseStats = path === COURSE_GRADE_STATS_PATH
-        if (!allow(request, isCourseStats ? 'courseStats' : 'requests')) { response.setHeader('Retry-After', '60'); return json(429, { error: 'Too many requests' }) }
+        if ((!isCourseStats || courseStatsRateLimit) && !allow(request, isCourseStats ? 'courseStats' : 'requests')) {
+          response.setHeader('Retry-After', '60')
+          return json(429, { error: 'Too many requests' })
+        }
         const bodyLimit = isCourseStats ? COURSE_GRADE_STATS_BODY_LIMIT : 2048
         if (Number(request.headers['content-length'] || 0) > bodyLimit) return json(413, { error: 'Body too large' })
         let body
@@ -140,6 +143,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     origin: process.env.SCHEDULE_ORIGIN,
     allowedOrigins: (process.env.SCHEDULE_ALLOWED_ORIGINS || '').split(',').filter(Boolean),
     academicStore: createAcademicStore({ storage }),
+    courseStatsRateLimit: process.env.COURSE_GRADE_STATS_RATE_LIMIT !== 'off',
   })
   server.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('School schedule service ready'))
   for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { server.close(); server.closeAllConnections() })

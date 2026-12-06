@@ -11,23 +11,22 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ lookup: [course: CourseGradeTarget, term: string] }>()
 
-const columns = [
+const metrics = [
   { label: '平均分', key: 'mean' },
   { label: '中位数', key: 'median' },
   { label: '及格率', key: 'passRate' },
   { label: '满绩率', key: 'fullGpaRate' },
 ] as const
-const metrics = computed(() => props.personal ? columns : columns.filter(metric => metric.key !== 'median'))
 const unavailableText = { insufficient: '样本不足', missing: '暂无数据', unavailable: '暂不可用' }
 
-function formatMetric(stats: CourseGradeStatsValue | undefined, metric: (typeof columns)[number]['key']) {
+function formatMetric(stats: CourseGradeStatsValue | undefined, metric: (typeof metrics)[number]['key']) {
   const number = stats?.status === 'available' ? stats[metric] : undefined
   if (typeof number !== 'number') return '--'
   return metric === 'mean' || metric === 'median' ? number.toFixed(2) : `${(number * 100).toFixed(1)}%`
 }
 
 function needsMedian(row: CourseGradeEntry) {
-  return props.personal && row.stats?.status === 'available' && row.stats.median === undefined
+  return row.stats?.status === 'available' && row.stats.median === undefined
 }
 
 function lookup(row: CourseGradeEntry) {
@@ -83,7 +82,7 @@ function lookup(row: CourseGradeEntry) {
 .course-heading, .course-cell { width: 36%; text-align: left; }
 .course-cell strong { display: block; background: none; font-weight: 600; color: var(--ui-text-highlighted); overflow-wrap: anywhere; }
 .course-cell > span { display: block; margin-top: .2rem; }
-.metric-heading, .metric-cell { width: 15%; text-align: right; }
+.metric-heading, .metric-cell { width: 13%; text-align: right; }
 .metric-cell, .personal-cell { font-variant-numeric: tabular-nums; }
 .personal-table :is(.course-heading, .course-cell) { width: 34%; }
 .personal-table :is(.metric-heading, .metric-cell) { width: 11%; }
@@ -92,7 +91,7 @@ function lookup(row: CourseGradeEntry) {
 .grade-score { font-weight: 600; color: var(--ui-text-highlighted); }
 .action-cell { text-align: right; }
 .personal-table .action-heading { width: 9%; }
-.personal-table .action-cell :deep(button) { white-space: normal; text-align: center; }
+.action-cell :deep(button) { white-space: normal; text-align: center; }
 .row-error { margin: .3rem 0 0; color: var(--ui-error); font-size: 12px; overflow-wrap: anywhere; }
 .stats-muted, .metric-placeholder { color: var(--ui-text-muted); font-size: 12px; }
 .mobile-label { display: none; }
@@ -102,7 +101,7 @@ function lookup(row: CourseGradeEntry) {
   .semester-heading { margin-bottom: .4rem; border-radius: 6px; }
   .stats-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .stats-table tbody { display: grid; gap: .4rem; }
-  .stats-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: .45rem; padding: .625rem .75rem; border: 1px solid var(--ui-border); border-radius: 8px; }
+  .stats-table tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; padding: .625rem .75rem; border: 1px solid var(--ui-border); border-radius: 8px; }
   .stats-table :is(td, tbody th) { display: block; width: auto; padding: 0; border: 0; }
   .course-cell { grid-column: 1 / 4; }
   .action-cell { grid-column: 4; grid-row: 1; align-self: center; }
