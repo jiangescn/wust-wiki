@@ -1,0 +1,41 @@
+name: 功能出错
+description: 反馈网页或安卓 App 的加载、查询、安装或运行问题。
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issue 会公开。附截图或日志前，请移除学号、成绩、登录二维码、密码、Cookie 和令牌。
+  - type: checkboxes
+    id: duplicate-check
+    attributes:
+      label: 提交前确认
+      options:
+        - label: "我已在[Issues页面](https://github.com/jiangescn/wust-wiki/issues?q=is%3Aissue)，确认了这一Bug未被提交过。"
+          required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 发生在哪
+      options:
+        - 网页
+        - 安卓 App
+        - 两边都遇到
+    validations:
+      required: true
+  - type: input
+    id: page-or-feature
+    attributes:
+      label: 哪个页面或功能
+      placeholder: 例如成绩查询、安装更新，或粘贴页面链接
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 怎么遇到的
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 使用环境与截图

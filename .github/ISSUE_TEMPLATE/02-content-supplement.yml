@@ -1,0 +1,28 @@
+name: 内容补充
+description: 提供 Wiki 缺少的资料，或推荐收录新的条目。
+labels: [documentation]
+body:
+  - type: checkboxes
+    id: duplicate-check
+    attributes:
+      label: 提交前确认
+      options:
+        - label: "我已在[Issues页面](https://github.com/jiangescn/wust-wiki/issues?q=is%3Aissue)，确认了这一提议未被提交过。"
+          required: true
+  - type: input
+    id: wiki-page
+    attributes:
+      label: 相关页面或新条目
+      placeholder: 例如培养方案（/study/status）
+    validations:
+      required: true
+  - type: textarea
+    id: material
+    attributes:
+      label: 要补充的资料
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: 资料来源与适用范围

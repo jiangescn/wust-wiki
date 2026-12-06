@@ -1,0 +1,32 @@
+name: 功能建议
+description: 建议新增工具或改进 Wiki 网页、安卓 App 的使用体验。
+labels: [enhancement]
+body:
+  - type: checkboxes
+    id: duplicate-check
+    attributes:
+      label: 提交前确认
+      options:
+        - label: "我已在[Issues页面](https://github.com/jiangescn/wust-wiki/issues?q=is%3Aissue)，确认了这一建议未被提交过。"
+          required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 希望改在哪
+      options:
+        - 网页
+        - 安卓 App
+        - 两端通用
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: 希望解决什么问题
+      placeholder: 例如每次进入成绩页都要手动切学期，希望打开就看到本学期。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 具体想法
