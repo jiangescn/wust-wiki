@@ -15,7 +15,7 @@ const { data: updates } = await useAsyncData('recent-updates', () => queryCollec
 <template>
   <main class="wiki-home">
     <section class="wiki-hero">
-      <div><h1>WUST Wiki</h1><p>武汉科技大学非官方校园百科，提供武科大新生入学与校园生活指南。</p>
+      <div><h1>WUST Wiki</h1><p>武汉科技大学非官方校园生活指南</p>
         <div class="wiki-hero-actions">
           <UButton to="/campus" size="xl" class="rounded-full">开始阅读</UButton>
           <UButton to="/navigation" size="xl" color="neutral" variant="soft" class="rounded-full">武科大导航</UButton>
