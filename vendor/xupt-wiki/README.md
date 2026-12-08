@@ -45,7 +45,11 @@ APP 列表在 `AppDirectory.vue` 内覆盖正文图标的上移变换和博客�
 - 原频道入口通过悬停展示原 Qrcode 动态生成的二维码，保留访问链接。
 - `/coder/` 与 `/coder/blog` 名单均已替换为用户提供的首批武科大静态条目；未提供的学院、地点、官网、招新、年级、标签、GitHub 和 RSS 信息保持为空。两者均未接入实时同步。
 
+俱乐部后续补充资料见[俱乐部信息来源](../../docs/coder-lab-sources.md)。百度飞桨领航团的学院、地点、GitHub 和官网按 Issue #5 补全。
+
 ## 检查
+
+迁移清单的 SHA-256 按 LF 换行计算。校验脚本先将 Windows checkout 的 CRLF 归一为 LF，再检查源码、运行副本和动画样式；组件内容及已有哈希保持不变。
 
 ```powershell
 pnpm check:xupt

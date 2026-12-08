@@ -79,6 +79,101 @@ void main() {
   });
   tearDown(() => messenger.setMockMethodCallHandler(platform, null));
 
+  test('后台恢复期间成绩和考试查询等待同一次学校复核', () async {
+    final inspection = Completer<Json>();
+    final actions = <String>[];
+    final store = AcademicStore(
+      foundation: FakeFoundation((input) async {
+        actions.add(
+          input['action'] == 'query'
+              ? input['resource'] as String
+              : input['action'] as String,
+        );
+        if (input['action'] == 'inspect') return inspection.future;
+        return {
+          'state': 'complete',
+          'result': {
+            if (input['resource'] == 'grades') 'courses': <Json>[],
+            if (input['resource'] == 'exams') 'rows': <Json>[],
+          },
+        };
+      }),
+    );
+    addTearDown(store.dispose);
+    await store.init();
+    final restore = store.restoreLocalSession();
+    final grades = store.academicResult('grades');
+    final exams = store.queryService('exams');
+    final repeatedResume = store.restoreLocalSession();
+    await Future<void>.delayed(Duration.zero);
+    expect(actions, ['inspect']);
+    inspection.complete({'state': 'authenticated', 'unifiedVerified': true});
+    await Future.wait<Object?>([restore, grades, exams, repeatedResume]);
+    expect(actions.where((action) => action == 'inspect'), hasLength(1));
+    expect(actions, containsAll(['grades', 'exams']));
+    expect(store.unifiedVerified, true);
+  });
+
+  test('后台学校复核失败时不抢先发起成绩查询，允许下次重试', () async {
+    final inspection = Completer<Json>();
+    var inspections = 0, queries = 0;
+    final store = AcademicStore(
+      foundation: FakeFoundation((input) async {
+        if (input['action'] == 'inspect') {
+          inspections++;
+          return inspection.future;
+        }
+        queries++;
+        return {
+          'state': 'complete',
+          'result': {'courses': <Json>[]},
+        };
+      }),
+    );
+    addTearDown(store.dispose);
+    await store.init();
+    final failure = throwsA(
+      isA<AcademicApiException>().having(
+        (error) => error.code,
+        'code',
+        'network_timeout',
+      ),
+    );
+    final restore = expectLater(store.restoreLocalSession(), failure);
+    final grades = expectLater(store.academicResult('grades'), failure);
+    inspection.completeError(
+      const FoundationException('network_timeout', '合成网络超时'),
+    );
+    await Future.wait([restore, grades]);
+    expect(inspections, 1);
+    expect(queries, 0);
+    expect(store.loggedIn, true);
+  });
+
+  test('退出账号后迟到的后台复核结果不能恢复已登录状态', () async {
+    final inspection = Completer<Json>();
+    final store = AcademicStore(
+      foundation: FakeFoundation((_) => inspection.future),
+    );
+    addTearDown(store.dispose);
+    await store.init();
+    final restored = expectLater(
+      store.restoreLocalSession(),
+      throwsA(
+        isA<AcademicApiException>().having(
+          (error) => error.code,
+          'code',
+          'cancelled',
+        ),
+      ),
+    );
+    await store.remember('', 0);
+    inspection.complete({'state': 'authenticated', 'unifiedVerified': true});
+    await restored;
+    expect(store.loggedIn, false);
+    expect(store.unifiedVerified, false);
+  });
+
   testWidgets('绑定 OTP 前中断重启不恢复成已登录，可续接保存的会话', (tester) async {
     messenger.setMockMethodCallHandler(platform, (call) async {
       if (call.method == 'restore')

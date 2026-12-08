@@ -113,7 +113,7 @@ Coder 组件移植已在博客组件迁移后完成。运行副本在 `app/xupt/
 
 ## 6. 开发与验证
 
-环境以 `package.json` 为准：Node.js `>=24.11.0 <25`，pnpm `11.20.0`。PowerShell 中在项目根目录运行：
+环境以 `package.json` 为准：Node.js `>=26.14.0 <27`，pnpm `12.26.0`。2026-12-08 在 Windows 环境完成冻结锁文件安装、SQLite 读写、97 项 Node 回归、类型检查和静态生成验证；业务依赖版本保持原锁定值。PowerShell 中在项目根目录运行：
 
 ```powershell
 pnpm install --frozen-lockfile

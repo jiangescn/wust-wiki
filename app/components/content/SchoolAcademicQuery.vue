@@ -11,19 +11,9 @@ const busy = ref(false), error = ref(''), notice = ref(''), now = ref(Date.now()
 const schoolManaged = ref(false)
 const pending = computed(() => ['waiting', 'scanned'].includes(view.value.state))
 const remaining = computed(() => Math.max(0, Math.ceil(((view.value.expiresAt || 0) - now.value) / 1000)))
-const schoolLoginUrl = computed(() => {
-  if (props.resource === 'course-grade-stats' || !pending.value || remaining.value === 0 || !view.value.schoolLoginUrl) return
-  try {
-    const url = new URL(view.value.schoolLoginUrl)
-    if (url.origin === 'https://auth.wust.edu.cn' && url.pathname === '/authserver/qrCode/qrCodeLogin.do' && !url.username && !url.password) return url.href
-  } catch {}
-})
 const scanHint = computed(() => {
   if (view.value.state === 'creating') return '正在准备学校认证…'
-  if (view.value.state === 'waiting' && view.value.qr) {
-    const hint = props.resource === 'course-grade-stats' ? '用微信或企业微信扫码并确认' : '用另一台设备扫码'
-    return `${hint} · ${remaining.value} 秒`
-  }
+  if (view.value.state === 'waiting' && view.value.qr) return `用微信或企业微信扫码并确认 · ${remaining.value} 秒`
   return view.value.message || '等待学校确认登录'
 })
 const label = computed(() => ({ grades: '成绩', schedule: '课表', 'course-grade-stats': '课程统计' })[props.resource])
@@ -209,8 +199,6 @@ onBeforeUnmount(() => { document.removeEventListener('visibilitychange', onVisib
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" role="alert" class="query-error">{{ error }}</p>
     <div v-if="pending || view.state === 'creating'" class="scan-panel">
-      <UButton v-if="schoolLoginUrl" :to="schoolLoginUrl" target="_blank" rel="noopener noreferrer">打开学校认证</UButton>
-      <p v-if="schoolLoginUrl && view.state !== 'scanned'">完成学校验证后，回到此页。</p>
       <img v-if="view.qr && pending" :src="view.qr" alt="学校统一认证登录二维码" width="240" height="240" referrerpolicy="no-referrer">
       <p :role="view.state === 'scanned' ? 'status' : undefined">{{ scanHint }}</p>
     </div>

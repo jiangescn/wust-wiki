@@ -94,6 +94,7 @@ ${List.generate(200, (_) => '<spanstyle="font-family:Calibri">合成行内</span
     );
     expect(
       data['lessons'][0]['teacher'] == '' &&
+          data['lessons'][0]['teachingClass'] == '' &&
           data['lessons'][0]['location'] == '',
       'Absent optional fields',
     );
@@ -105,6 +106,25 @@ ${List.generate(200, (_) => '<spanstyle="font-family:Calibri">合成行内</span
               as List)
           .isEmpty,
       'Known empty grid',
+    );
+  });
+  check('schedule preserves teaching classes and keeps separate classes', () {
+    final first = academicCourse(teachingClass: '合成教学班 01');
+    final second = academicCourse(teachingClass: '合成教学班 02');
+    final data = parseAcademicSchedule(
+      academicScheduleFixture(
+        course: [first, first, second].join('<br>---------------------<br>'),
+      ),
+      termID: academicTerm,
+    );
+    final lessons = data['lessons'] as List;
+    expect(lessons.length == 2, 'Different classes retained');
+    expect(
+      lessons.map((lesson) => lesson['teachingClass']).toSet().containsAll({
+        '合成教学班 01',
+        '合成教学班 02',
+      }),
+      'Teaching class names preserved',
     );
   });
   check('schedule malformed grid, time, name and term fail', () {

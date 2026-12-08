@@ -6,7 +6,7 @@ import { parse } from 'parse5'
 const source = process.argv[2] || '.output/public'
 const live = /^https?:\/\//.test(source)
 const site = new URL(live ? source : process.env.NUXT_SITE_URL || 'https://wiki.wustacm.com')
-const listedDrafts = ['/campus/anecdote', '/life/delivery']
+const listedDrafts = ['/campus/anecdote']
 const unlistedPages = [
   '/campus/feedback', '/study', '/life', '/links', '/blog-components', '/components',
 ]
@@ -70,7 +70,7 @@ for (const [, loc, lastmod] of urls) {
 for (const path of [...excluded, ...Object.keys(redirects), ...metadataPages]) {
   assert(!sitemap.has(path), path + ' should be absent from the sitemap')
 }
-for (const path of ['/campus/accommodation', '/campus/enrollment', '/study/curriculum']) {
+for (const path of ['/campus/accommodation', '/campus/enrollment', '/study/curriculum', '/life/delivery']) {
   assert(sitemap.has(path), path + ' should remain in the sitemap')
 }
 for (const [path, file] of [
@@ -88,7 +88,7 @@ const homepage = await page('/')
 assert.match(homepage.title || '', /武汉科技大学百科与新生生活指南.*WUST Wiki/)
 assert.match(homepage.description || '', /武科大百科/)
 assert.match(homepage.description || '', /非官方/)
-for (const path of ['/campus/enrollment', '/campus/accommodation', '/navigation']) {
+for (const path of ['/campus/enrollment', '/campus/accommodation', '/navigation', '/life/delivery']) {
   assert(homepage.links.includes(path), path + ' should remain linked from the homepage')
 }
 
@@ -110,7 +110,7 @@ for (const path of [...sitemap.keys(), '/articles']) {
 for (const path of excluded) {
   assert(checked.get(path).robots.some(rule => /\bnoindex\b/i.test(rule)), path + ' needs noindex while remaining accessible')
 }
-for (const path of [...metadataPages, '/life/delivery', '/campus/anecdote', '/study/labs']) {
+for (const path of [...metadataPages, ...listedDrafts, '/study/labs']) {
   assert(!homepage.mainLinks.includes(path), path + ' must not be promoted on the homepage')
 }
 const articles = checked.get('/articles')

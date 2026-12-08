@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'transport.dart';
 
-const schoolKeyAgent = 'WustWiki SchoolKey';
+const schoolKeyAgent = schoolHttpUserAgent;
 final schoolKeyCenter = Uri.https(
   'auth.wust.edu.cn',
   '/personalInfo/personCenter/index.html',

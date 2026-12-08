@@ -1509,6 +1509,11 @@ class _CourseDetails extends StatelessWidget {
                               .trim()
                               .isNotEmpty)
                             '教师': l.data['teacher'].toString(),
+                          if ((l.data['teachingClass'] ?? '')
+                              .toString()
+                              .trim()
+                              .isNotEmpty)
+                            '教学班': l.data['teachingClass'].toString(),
                           if ((l.data['campus'] ?? '')
                               .toString()
                               .trim()

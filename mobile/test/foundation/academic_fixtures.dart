@@ -5,8 +5,9 @@ String academicCourse({
   String name = '合成课程',
   String time = '1-2,4(周)[01,03-04节]',
   String? location = '合成教室',
+  String? teachingClass,
 }) =>
-    '$name<br><font title="周次(节次)">$time</font>${location == null ? '' : '<font title="教室">$location</font>'}';
+    '$name<br><font title="周次(节次)">$time</font>${location == null ? '' : '<font title="教室">$location</font>'}${teachingClass == null ? '' : '<font title="课堂名称">$teachingClass</font>'}';
 
 String academicScheduleFixture({
   List<String>? cells,

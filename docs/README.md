@@ -40,7 +40,7 @@
 
 ## 本地运行
 
-需要 Node.js 24（>=24.11）和 pnpm 11：
+需要 Node.js 26（>=26.14）和 pnpm 12.26.0：
 
 ```sh
 pnpm install --frozen-lockfile

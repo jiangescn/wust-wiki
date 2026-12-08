@@ -2,6 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'auth_diagnostics.dart';
+
+// CAS binds its session to the client identity used by the key login.
+// Keep the established key-login agent for subsequent SSO/OTP requests too.
+const schoolHttpUserAgent = 'WustWiki SchoolKey';
 
 class FoundationException implements Exception {
   const FoundationException(
@@ -189,6 +194,7 @@ class SchoolTransport {
     this.allowPublicHttp = false,
   }) : _client = client ?? HttpClient(),
        cookies = cookies ?? SchoolCookieJar() {
+    _client.userAgent = schoolHttpUserAgent;
     _client.connectionTimeout = const Duration(seconds: 30);
     _client.idleTimeout = const Duration(seconds: 15);
   }
@@ -226,6 +232,20 @@ class SchoolTransport {
     var jsonValue = jsonBody;
     var forwarded = Map<String, String>.from(headers);
     for (var redirects = 0; redirects <= 10; redirects++) {
+      if (schoolAuthTraceEnabled &&
+          {'auth.wust.edu.cn', 'bkjx.wust.edu.cn'}.contains(target.host)) {
+        schoolAuthTrace('request', {
+          'method': verb,
+          'host': target.host,
+          'path': target.path,
+          'cookieNames': cookies
+              .header(target)
+              .split(';')
+              .where((c) => c.contains('='))
+              .map((c) => c.split('=').first.trim())
+              .toList(),
+        });
+      }
       if (_closed) throw const FoundationException('cancelled', '操作已取消。');
       final publicHttp =
           allowPublicHttp &&
@@ -307,6 +327,23 @@ class SchoolTransport {
           data.add(bytes);
         }
         final location = response.headers.value(HttpHeaders.locationHeader);
+        if (schoolAuthTraceEnabled &&
+            {'auth.wust.edu.cn', 'bkjx.wust.edu.cn'}.contains(target.host)) {
+          Uri? traceRedirect;
+          try {
+            if (location != null) traceRedirect = target.resolve(location);
+          } on FormatException {
+            // Diagnosis must not replace the normal redirect validation.
+          }
+          schoolAuthTrace('response', {
+            'method': verb,
+            'host': target.host,
+            'path': target.path,
+            'status': response.statusCode,
+            if (traceRedirect != null) 'redirectHost': traceRedirect.host,
+            if (traceRedirect != null) 'redirectPath': traceRedirect.path,
+          });
+        }
         if (followRedirects &&
             {301, 302, 303, 307, 308}.contains(response.statusCode) &&
             location != null) {

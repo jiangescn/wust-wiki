@@ -1,8 +1,56 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/foundation/transport.dart';
+import 'package:wust_wiki/foundation/school_security.dart' show schoolKeyAgent;
 
 void main() {
+  test('密钥登录与恢复后的取票保持相同客户端标识，业务仍可覆盖标识', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    String? boundAgent;
+    server.listen((request) async {
+      final agent = request.headers.value(HttpHeaders.userAgentHeader);
+      if (request.uri.path == '/key-login') {
+        boundAgent = agent;
+        request.response.headers.add(
+          'Set-Cookie',
+          'sso=synthetic-only; Path=/',
+        );
+      } else if (request.uri.path == '/ticket') {
+        if (agent != boundAgent ||
+            request.headers.value('Cookie') != 'sso=synthetic-only') {
+          request.response.statusCode = 401;
+        }
+      } else if (request.uri.path == '/business') {
+        expect(agent, 'Synthetic Business Client');
+      }
+      request.response.write('synthetic');
+      await request.response.close();
+    });
+    final base = Uri.parse('http://127.0.0.1:${server.port}/');
+    final keyLogin = SchoolTransport(allowInsecureForTests: true);
+    final restored = SchoolTransport(allowInsecureForTests: true);
+    try {
+      await keyLogin.send(
+        base.resolve('key-login'),
+        method: 'POST',
+        headers: {'User-Agent': schoolKeyAgent},
+      );
+      restored.cookies.import(keyLogin.cookies.export());
+      expect((await restored.send(base.resolve('ticket'))).status, 200);
+      expect(
+        (await restored.send(
+          base.resolve('business'),
+          headers: {'User-Agent': 'Synthetic Business Client'},
+        )).status,
+        200,
+      );
+    } finally {
+      keyLogin.close();
+      restored.close();
+      await server.close(force: true);
+    }
+  });
+
   test('多值表单实际发出两个同名值且正确编码', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     String? posted;

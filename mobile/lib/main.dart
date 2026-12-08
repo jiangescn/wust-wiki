@@ -301,7 +301,10 @@ class _DashboardState extends State<Dashboard>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (_foreground) tick();
+    if (_foreground) {
+      unawaited(store.restoreLocalSession().catchError((Object _) {}));
+      tick();
+    }
   }
 
   @override

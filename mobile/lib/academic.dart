@@ -225,6 +225,11 @@ class AcademicStore extends ChangeNotifier {
   }
 
   Future<Json> _queryService(String resource, Json options) async {
+    if (token == 'local' &&
+        DartFoundationClient.academicResources.contains(resource) &&
+        _restoredToken == token) {
+      await _checkRestoredSession(token);
+    }
     final response = await sendLocal({
       'action': 'query',
       'resource': resource,
@@ -347,6 +352,7 @@ class AcademicStore extends ChangeNotifier {
 
   bool get loggedIn => token.isNotEmpty;
   String _restoredToken = '';
+  Future<void>? _sessionCheck;
   Future<void>? _initializing;
   Future<void> init() => _initializing ??= _restore();
   Future<void> _restore() async {
@@ -499,6 +505,7 @@ class AcademicStore extends ChangeNotifier {
     final switched = token != value;
     if (switched) {
       _academicAccount++;
+      _sessionCheck = null;
       _academicRequests.clear();
       gradeCourses = null;
       schedule = null;
@@ -666,8 +673,12 @@ class AcademicStore extends ChangeNotifier {
   }
 
   Future<Json> sendLocal(Json body) async {
+    final account = _academicAccount;
     try {
       final data = await foundation.request(body);
+      if (account != _academicAccount) {
+        throw const FoundationException('cancelled', '学校账号已切换');
+      }
       if (data['unifiedVerified'] == true) {
         unifiedVerified = true;
         notifyListeners();
@@ -678,12 +689,16 @@ class AcademicStore extends ChangeNotifier {
       }
       return data;
     } on FoundationException catch (error) {
+      if (account != _academicAccount) {
+        throw const AcademicApiException('学校账号已切换', 0, code: 'cancelled');
+      }
       if ({
         'credentials_rejected',
         'account_locked',
         'password_expired',
         'interactive_login_required',
         'login_required',
+        'identity_expired',
       }.contains(error.code)) {
         unifiedVerified = false;
         localVerified = false;
@@ -717,14 +732,37 @@ class AcademicStore extends ChangeNotifier {
     }
   }
 
+  Future<void> restoreLocalSession() {
+    if (!initialized || token != 'local') return Future<void>.value();
+    _restoredToken = token;
+    return _checkRestoredSession(token);
+  }
+
+  Future<void> _checkRestoredSession(String bearer) {
+    final pending = _sessionCheck;
+    if (pending != null) return pending;
+    final account = _academicAccount;
+    late final Future<void> task;
+    task =
+        (() async {
+          final session = await sendAcademic({'action': 'inspect'}, bearer);
+          if (account != _academicAccount || token != bearer) {
+            throw const AcademicApiException('学校账号已切换', 0, code: 'cancelled');
+          }
+          if (session['state'] != 'authenticated') {
+            await remember('', 0);
+            throw const AcademicApiException('请重新登录教务。', 401);
+          }
+          _restoredToken = '';
+        })().whenComplete(() {
+          if (identical(_sessionCheck, task)) _sessionCheck = null;
+        });
+    return _sessionCheck = task;
+  }
+
   Future<Json> api(String action, String bearer, {String? resource}) async {
     if (action == 'query' && bearer.isNotEmpty && bearer == _restoredToken) {
-      final session = await sendAcademic({'action': 'inspect'}, bearer);
-      if (token != bearer || session['state'] != 'authenticated') {
-        if (token == bearer) await remember('', 0);
-        throw const AcademicApiException('请重新登录教务。', 401);
-      }
-      _restoredToken = '';
+      await _checkRestoredSession(bearer);
     }
     return sendAcademic({
       'action': action,
@@ -1294,7 +1332,9 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
                         fallback: waiting,
                       ),
                     ),
-                  Expanded(child: GradeResults(entries)),
+                  Expanded(
+                    child: GradeResults(entries, currentTerm: store.courseTerm),
+                  ),
                 ],
               ),
       ),

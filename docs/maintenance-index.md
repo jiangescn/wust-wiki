@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-- Web：Docus 5.13.0、Nuxt 4.5.2、Content 3.15.2；Node 24、pnpm 11.20.0，静态输出 `.output/public/`。
+- Web：Docus 5.13.0、Nuxt 4.5.2、Content 3.15.2；Node >=26.14 <27、pnpm 12.26.0（2026-12-08 验证），静态输出 `.output/public/`。
 - Android：`mobile/pubspec.yaml` 为 `0.6.16+41`。业务在 `mobile/lib/foundation/`，Java 提供系统能力；Swift 目录用于追溯。
 - 教务：Web 调用独立 `/api/academic`；Android 本机入口直接连接学校，统一认证 SSO 与各业务 Cookie 分层保存。
 - 培养方案：333 个目录条目、403 个公开附件、4 份全校汇编。关联材料含历史和专项，不等于当年完整方案覆盖数。

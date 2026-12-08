@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:html/parser.dart' as html;
 import 'platform.dart';
 import 'auth_response.dart';
+import 'auth_diagnostics.dart';
 import 'school_otp.dart';
 import 'school_passkey.dart';
 import 'school_otp_enrollment.dart';
@@ -50,6 +51,10 @@ class SchoolAuthentication {
     'https://auth.wust.edu.cn/authserver/login',
   );
   Future<void> _observe(Map<String, dynamic> event) async {
+    schoolAuthTrace('stage', {
+      for (final key in ['stage', 'attempt', 'code', 'service', 'verified'])
+        if (event.containsKey(key)) key: event[key],
+    });
     progressObserver?.call(event);
     await observer?.call(event);
   }
@@ -235,6 +240,11 @@ class SchoolAuthentication {
     final key = SchoolPasskey(platform, account);
     final savedKey = await key.binding();
     _check(version);
+    schoolAuthTrace('stored-key', {
+      'present': savedKey != null,
+      'enabled': savedKey?['enabled'] == true,
+      'passwordBlocked': blocked != null,
+    });
     if (savedKey?['enabled'] == true) {
       try {
         return await _keyLogin(key, savedKey!, version);

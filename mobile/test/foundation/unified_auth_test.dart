@@ -7,6 +7,7 @@ import 'package:wust_wiki/foundation/client.dart';
 import 'package:wust_wiki/foundation/auth_response.dart';
 import 'package:wust_wiki/foundation/transport.dart';
 import 'auth_test.dart' show MemoryPlatform;
+import 'academic_fixtures.dart';
 
 final _big = base64Encode(List.filled(20, 7));
 final _small = base64Encode([
@@ -38,6 +39,17 @@ class _Store extends MemoryPlatform {
     }
   }
   late Uint8List background, piece;
+  int signatures = 0;
+  void enableKey() {
+    values['school-key:synthetic-account'] = jsonEncode({
+      'userId': 'synthetic-user',
+      'deviceId': 'synthetic-device',
+      'credentialId': 'synthetic-credential',
+      'label': 'Synthetic key',
+      'enabled': true,
+    });
+  }
+
   void identity() {
     values['active-account'] = 'synthetic-account';
     values['password:synthetic-account'] = 'synthetic-password';
@@ -64,6 +76,16 @@ class _Store extends MemoryPlatform {
     String operation, [
     Map<String, dynamic> args = const {},
   ]) async {
+    if (operation == 'passkeySign') {
+      signatures++;
+      return {
+        'credential': {
+          'id': 'synthetic-credential',
+          'type': 'public-key',
+          'response': {'signature': 'synthetic-signature'},
+        },
+      };
+    }
     if (operation == 'aes') return {'data': 'synthetic-encrypted-only'};
     if (operation == 'raster')
       return {
@@ -80,6 +102,8 @@ class _Server {
   int otpSubmissions = 0;
   bool wrongPassword = false, identityExpired = false, offline = false;
   int posts = 0, identityGets = 0, businessGets = 0;
+  int keyPosts = 0;
+  bool keySupported = false, businessExpired = false;
   final services = <String>[];
   final calls = <String>[];
   Future<SchoolResponse> respond(
@@ -96,7 +120,19 @@ class _Server {
     final headers = <String, String>{};
     if (uri.host == 'auth.wust.edu.cn') {
       expect(uri.path.startsWith('/authserver/'), true);
-      if (uri.path.endsWith('openSliderCaptcha.htl')) {
+      if (uri.path.endsWith('startAssertion')) {
+        body = {
+          'result': {
+            'request': {
+              'requestId': 'synthetic-request',
+              'publicKeyCredentialRequestOptions': {
+                'challenge': 'c3ludGhldGlj',
+                'rpId': 'auth.wust.edu.cn',
+              },
+            },
+          },
+        };
+      } else if (uri.path.endsWith('openSliderCaptcha.htl')) {
         body = {
           'bigImage': _big,
           'smallImage': _small,
@@ -123,7 +159,18 @@ class _Server {
         final signedIn =
             http.cookies.header(uri).contains('synthetic-sso') &&
             !identityExpired;
-        if (method == 'POST') {
+        if (method == 'POST' && form?['cllt'] == 'fidoLogin') {
+          keyPosts++;
+          expect(form?['username'], 'synthetic-user');
+          expect(form?.containsKey('password'), false);
+          identityExpired = false;
+          http.cookies.remember(uri, [
+            'CASTGC=synthetic-sso; Path=/authserver; Secure; HttpOnly',
+          ]);
+          status = 302;
+          headers['location'] =
+              '${uri.queryParameters['service']}?ticket=ST-synthetic';
+        } else if (method == 'POST') {
           posts++;
           expect(form?['password'], 'synthetic-encrypted-only');
           expect(form?.containsKey('passwordText'), false);
@@ -149,7 +196,8 @@ class _Server {
               '<form id="pwdFromId" method="post" action="/authserver/login">'
               '<input type="hidden" name="execution" value="synthetic-execution">'
               '<input type="hidden" name="_eventId" value="submit">'
-              '<input id="pwdEncryptSalt" value="1234567890ABCDEF"></form>';
+              '<input id="pwdEncryptSalt" value="1234567890ABCDEF"></form>'
+              '${keySupported ? '<div id="fidoLoginDiv"><form method="post" action="/authserver/login"><input type="hidden" name="cllt" value="fidoLogin"><input type="hidden" name="execution" value="synthetic-key-execution"><input type="hidden" name="_eventId" value="submit"></form></div>' : ''}';
         }
       }
       if (mfa &&
@@ -160,6 +208,15 @@ class _Server {
       }
     } else if (uri.host == 'bkjx.wust.edu.cn') {
       businessGets++;
+      if (businessExpired && !uri.queryParameters.containsKey('ticket')) {
+        return SchoolResponse(
+          status: 200,
+          uri: Uri.https('auth.wust.edu.cn', '/authserver/login'),
+          bytes: Uint8List.fromList(
+            utf8.encode('<form id="pwdFromId"></form>'),
+          ),
+        );
+      }
       expect(
         http.cookies.header(
           Uri.parse('https://auth.wust.edu.cn/authserver/login'),
@@ -167,10 +224,15 @@ class _Server {
         isEmpty,
         reason: 'Business transport must never contain identity cookies',
       );
-      if (uri.queryParameters.containsKey('ticket'))
+      if (uri.queryParameters.containsKey('ticket')) {
+        businessExpired = false;
         http.cookies.remember(uri, [
           'bzb_jsxsd=synthetic-business; Path=/jsxsd; Secure',
         ]);
+      }
+      if (uri.path == '/jsxsd/kscj/cjcx_query')
+        body = academicGradeFormFixture();
+      if (uri.path == '/jsxsd/kscj/cjcx_list') body = academicGradesFixture();
       if (uri.path == '/jsxsd/grxx/xsxx')
         body =
             '<table id="xjkpTable"><tbody><tr><td></td></tr><tr><td></td></tr><tr><td>合成</td><td>合成</td><td></td><td></td><td>学号：synthetic-account</td></tr></tbody></table>';
@@ -202,6 +264,77 @@ class _Http extends SchoolTransport {
 }
 
 void main() {
+  test('后台返回时检查登录必须向学校复核，过期后等待密钥恢复', () async {
+    final store = _Store()
+      ..identity()
+      ..enableKey();
+    final server = _Server()..keySupported = true;
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    final client = DartFoundationClient(store, authentication: auth);
+    addTearDown(client.cancel);
+    await client.request({'action': 'inspect'});
+    server.identityExpired = true;
+    final result = await client.request({'action': 'inspect'});
+    expect(result['unifiedVerified'], true);
+    expect(server.keyPosts, 1);
+    expect(store.signatures, 1);
+    expect(server.posts, 0);
+  });
+
+  test('后台恢复后统一认证和教务均过期，查询成绩先以已启用密钥恢复', () async {
+    final store = _Store()
+      ..identity()
+      ..enableKey();
+    final server = _Server()..keySupported = true;
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    final client = DartFoundationClient(store, authentication: auth);
+    addTearDown(client.cancel);
+    await auth.ensureSession();
+    server.identityExpired = true;
+    server.businessExpired = true;
+    final result = await client.request({
+      'action': 'query',
+      'resource': 'grades',
+    });
+    expect(result['state'], 'complete');
+    expect((result['result'] as Map)['courses'], hasLength(2));
+    expect(server.keyPosts, 1);
+    expect(store.signatures, 1);
+    expect(server.posts, 0);
+    expect(store.loads.where((key) => key.startsWith('password:')), isEmpty);
+    expect(
+      jsonDecode(store.values['school-key:synthetic-account']!)['enabled'],
+      true,
+    );
+  });
+
+  test('后台恢复后的并发取票共用一次密钥登录', () async {
+    final store = _Store()
+      ..identity()
+      ..enableKey();
+    final server = _Server()..keySupported = true;
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    addTearDown(auth.cancel);
+    await auth.ensureIdentity();
+    server.identityExpired = true;
+    final tickets = await Future.wait(
+      List.generate(12, (_) => auth.serviceTicket(schoolServices['academic']!)),
+    );
+    expect(tickets.toSet(), {'ST-synthetic'});
+    expect(server.keyPosts, 1);
+    expect(store.signatures, 1);
+    expect(server.posts, 0);
+  });
+
   test('登录与 OTP 续接按真实请求更新可见阶段', () async {
     final store = _Store(), server = _Server()..mfa = true;
     final auth = SchoolAuthentication(

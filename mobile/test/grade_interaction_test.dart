@@ -28,6 +28,14 @@ const records = <Json>[
 ];
 
 class Fixture extends AcademicStore {
+  Fixture({int semester = 1}) {
+    acceptCache({
+      'schoolYear': '2025-2026',
+      'semester': semester,
+      'lessons': [],
+    }, DateTime.now().millisecondsSinceEpoch + 60000);
+  }
+
   @override
   bool get loggedIn => true;
   @override
@@ -105,5 +113,26 @@ void main() {
     await t.tap(find.text('70'));
     await t.pumpAndSettle();
     expect(find.text('E1 · 必修 · 初修'), findsNothing);
+  });
+
+  testWidgets('成绩查询使用学校课表学期作默认筛选', (t) async {
+    await t.pumpWidget(
+      MaterialApp(home: AcademicQuery(Fixture(semester: 2), 'grades')),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('90'), findsOneWidget);
+    expect(find.text('70'), findsNothing);
+    expect(
+      t
+          .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
+          .value,
+      '2025-2026-2',
+    );
+    await t.tap(find.byType(DropdownButton<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('全部学期').last);
+    await t.pumpAndSettle();
+    expect(find.text('70'), findsOneWidget);
+    expect(find.text('90'), findsOneWidget);
   });
 }

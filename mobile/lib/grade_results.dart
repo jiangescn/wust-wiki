@@ -6,9 +6,10 @@ import 'blog_surface.dart';
 import 'grade_course_summary.dart';
 
 class GradeResults extends StatefulWidget {
-  const GradeResults(this.courses, {super.key});
+  const GradeResults(this.courses, {super.key, required this.currentTerm});
 
   final List<Json> courses;
+  final String currentTerm;
 
   @override
   State<GradeResults> createState() => _GradeResultsState();
@@ -16,7 +17,7 @@ class GradeResults extends StatefulWidget {
 
 class _GradeResultsState extends State<GradeResults> {
   final _search = TextEditingController();
-  String _term = '';
+  String? _selectedTerm;
 
   @override
   void dispose() {
@@ -29,13 +30,14 @@ class _GradeResultsState extends State<GradeResults> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final query = _search.text.trim().toLowerCase();
-    final terms = <String>{};
+    final selectedTerm = _selectedTerm ?? widget.currentTerm;
+    final terms = <String>{widget.currentTerm, selectedTerm}..remove('');
     final groups = <String, List<Json>>{};
     var count = 0;
     for (final course in widget.courses) {
       final term = _value(course, 'term');
       if (term.isNotEmpty) terms.add(term);
-      if (_term.isNotEmpty && term != _term) continue;
+      if (selectedTerm.isNotEmpty && term != selectedTerm) continue;
       final nameAndCode = '${_value(course, 'name')} ${_value(course, 'code')}';
       if (!nameAndCode.toLowerCase().contains(query)) continue;
       (groups[term] ??= []).add(course);
@@ -68,7 +70,7 @@ class _GradeResultsState extends State<GradeResults> {
                   Expanded(
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
-                        value: terms.contains(_term) ? _term : '',
+                        value: selectedTerm,
                         isExpanded: true,
                         borderRadius: BorderRadius.circular(14),
                         icon: const Icon(Icons.expand_more_rounded),
@@ -83,7 +85,7 @@ class _GradeResultsState extends State<GradeResults> {
                             ),
                         ],
                         onChanged: (value) =>
-                            setState(() => _term = value ?? ''),
+                            setState(() => _selectedTerm = value ?? ''),
                       ),
                     ),
                   ),
@@ -101,15 +103,21 @@ class _GradeResultsState extends State<GradeResults> {
           child: ContentReveal.sequence(
             groups.isEmpty
                 ? Center(
-                    child: Text(widget.courses.isEmpty ? '暂无成绩' : '没有符合条件的成绩'),
+                    child: Text(
+                      query.isNotEmpty
+                          ? '没有符合条件的成绩'
+                          : selectedTerm == widget.currentTerm
+                          ? '本学期暂无成绩'
+                          : '暂无成绩',
+                    ),
                   )
                 : CustomScrollView(
-                    key: ValueKey((query, _term)),
+                    key: ValueKey((query, selectedTerm)),
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     slivers: [
                       for (final group in groups.entries) ...[
-                        if (_term.isEmpty && group.key.isNotEmpty)
+                        if (selectedTerm.isEmpty && group.key.isNotEmpty)
                           SliverToBoxAdapter(
                             child: Padding(
                               padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -141,7 +149,7 @@ class _GradeResultsState extends State<GradeResults> {
                       ],
                     ],
                   ),
-            revision: (query, _term),
+            revision: (query, selectedTerm),
           ),
         ),
       ],

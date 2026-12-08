@@ -2,6 +2,7 @@
   "repository": "https://github.com/xupt-wiki/xupt-wiki",
   "commit": "f1ba156d8f91374422921df51a9bc26703c298ab",
   "vitepress": "2.0.0-alpha.19",
+  "hashLineEndings": "LF",
   "components": [
     {
       "original": "vendor/xupt-wiki/components/atomic/BlurCard.vue",

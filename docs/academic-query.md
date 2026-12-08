@@ -7,7 +7,7 @@
 - `/study/grades`：`content/2.study/3.grades.md` 装配 `GradeQuery.vue`，查询、学期筛选、课程搜索、成绩表及原有学分绩点说明。
 - `/study/gpa`：`app/pages/study/gpa.vue` 跳转到合并页；静态生成输出 meta refresh。原学分绩点卡改指向成绩与绩点，侧栏只保留一个条目。
 - `/study/curriculum`：`AcademicSchedule.vue` 复用原 `ScheduleBoard.vue` 和七天课程缓存。先加载缓存再装配扫码组件，避免已有课表时抢先生成二维码。
-- `SchoolAcademicQuery.vue` 共用登录、串行轮询、退出、恢复和错误处理。由学校认证链接直接打开门户，或用另一台设备扫码。首次立即轮询，后续至少间隔约 3.1 秒。已有课表缓存时继续展示缓存，点击刷新才查询课表。
+- `SchoolAcademicQuery.vue` 共用登录、串行轮询、退出、恢复和错误处理。用微信或企业微信扫描网页上的学校二维码并确认，Wiki 自动读取结果。首次立即轮询，后续至少间隔约 3.1 秒。已有课表缓存时继续展示缓存，点击刷新才查询课表。
 - 查询输入框和课表下拉框参照顶部搜索框，统一 34px 高、14px 字号、6px 圆角。
 
 “学分与绩点”栏目由第二个 `GradeQuery`（`calculator-only`）装配 `GradeGpaCalculator.vue`，与上方查询共享当前页面内存结果；退出登录或离开查询页时清除。点击计算按教务返回的课程绩点进行学分加权，不将分数自行换算成绩点。`app/utils/gpa.ts` 按课程编号合并重复记录，优先按补重学期、其次按开课学期选择最新；同学期标为补考/重修的记录优先于正常考试。先后不明确时要求手动选择，不按最高分或接口顺序猜测。无编号的课程独立保留，缺少有效学分/绩点的课程不计入，0 绩点正常计入。支持取消勾选课程；修改选择后需重新计算。界面注明“绩点计算仅供参考，请以学校通知为准”。
@@ -34,7 +34,7 @@ POST `/api/academic`，JSON，后续带 `Authorization: Bearer <sessionToken>`�
 
 | action | 附加参数 | 结果 |
 | --- | --- | --- |
-| start | `sessionPolicy: "school"`；不带旧令牌 | 二维码、学校认证链接（新版门户）、三分钟到期时间及 sessionToken |
+| start | `sessionPolicy: "school"`；不带旧令牌 | 二维码、扫码确认地址（兼容现有客户端）、三分钟到期时间及 sessionToken |
 | poll | 可选 `sessionPolicy: "school"` | `waiting`、`scanned`、`authenticated`、`expired` 或 `needs_action`。后端保存会话后返回 `schoolManaged: true` |
 | inspect | 无 | 现有会话状态，不延长有效期 |
 | query | resource: grades 或 schedule | complete + result + fetchedAt；上游格式变化返回 needs_adapter |

@@ -14,8 +14,10 @@
 
 ## 环境要求
 
-- **Web 站点**：Node.js `>=24.11.0 <25`、pnpm `11.20.0`
+- **Web 站点**：Node.js `>=26.14.0 <27`、pnpm `12.26.0`
 - **Android 客户端**（仅构建 APK 时需要）：Flutter `3.41.5`、Android SDK 36、NDK `28.2.13676358`、JDK 17、Python 3
+
+2026-12-08 已在 Windows 环境验证 Node.js `26.14.0` 与 pnpm `12.26.0`：冻结锁文件安装、SQLite 读写、97 项 Node 回归、类型检查和静态生成通过。业务依赖保持原锁定版本。使用 pnpm 的 Windows 安装器后重新打开终端；当前 PowerShell 会话可执行 `$env:Path = "$env:LOCALAPPDATA\pnpm\bin;$env:Path"`。
 
 ## 快速开始（Web）
 

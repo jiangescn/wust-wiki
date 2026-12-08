@@ -18,8 +18,8 @@ Web 静态生成不包含独立教务服务。美食页面的 `/api/food` 也需
 
 | 项目 | 本次工作区数值 | 依据 |
 | --- | --- | --- |
-| Node.js 要求 | `>=24.11.0 <25` | `package.json` |
-| pnpm | `11.20.0` | `packageManager` |
+| Node.js 要求 | `>=26.14.0 <27` | `package.json`，2026-12-08 更新 |
+| pnpm | `12.26.0` | `packageManager`，2026-12-08 更新 |
 | Docus / Nuxt / Nuxt Content | `5.13.0` / `4.5.2` / `3.15.2` | `package.json` |
 | Nuxt UI / Vue | `4.11.1` / `3.5.42` | `package.json` |
 | Web 包版本字段 | `0.1.0` | 与 Android 发版号独立 |

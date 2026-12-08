@@ -2,6 +2,8 @@ import 'dart:async';
 import 'progress.dart';
 import 'academic_queries.dart';
 import 'auth.dart';
+import 'auth_diagnostics.dart';
+import 'auth_response.dart' show schoolServices;
 import 'campus_services.dart';
 import 'platform.dart';
 import 'transport.dart';
@@ -177,7 +179,15 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
             } catch (_) {}
           }
           _check(generation);
-          return _execute(input, generation);
+          try {
+            return await _execute(input, generation);
+          } on FoundationException catch (error) {
+            schoolAuthTrace('failure', {
+              'resource': resource,
+              'code': error.code,
+            });
+            rethrow;
+          }
         }, zoneValues: {_progressZone: id}).whenComplete(() {
           _requests.remove(operation);
           _progress.finish(id);
@@ -288,7 +298,9 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
           'academicVerified': auth.academicVerified,
         };
       case 'inspect':
-        await auth.ensureIdentity();
+        // A cached identity flag cannot prove that the school still accepts SSO.
+        // Ticket issuance also shares the existing key/password recovery path.
+        await auth.serviceTicket(schoolServices['academic']!);
         _check(generation);
         return {
           'ok': true,

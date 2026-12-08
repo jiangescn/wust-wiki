@@ -11,7 +11,7 @@
 | action | 输入 | 成功返回 |
 | --- | --- | --- |
 | `login` | `username,password` 非空字符串 | `ok:true,state:'authenticated',sessionToken:'local',expiresAt:0,unifiedVerified:true,academicVerified:bool,restoredWithPassword:false` |
-| `inspect` | 无 | 同上，restoredWithPassword 表示此次是否读取已存密码恢复 |
+| `inspect` | 无 | 向学校取票复核 SSO 后返回同上字段；restoredWithPassword 表示此次是否读取已存密码恢复 |
 | `passkey-login` | `account` 已登记密钥的账号 | `ok:true,state:'authenticated',sessionToken:'local',expiresAt:0,username,unifiedVerified:true,academicVerified:bool` |
 | `passkey` | `command` 为 `status/register/send/verify/enable/disable/recover/remove/cancel`；发送或验证时带 `method:phone/email/otp`，验证另带 `code` | `state:ready/verification/registered/removed/cancelled`；状态带 `registered,enabled,pending,account,label`；验证提示带实际 `methods` 和可选 `retryAfter` |
 | `mfa-send-code` | 可选 `recover:bool`，学校已绑定且用户选择短信绑定时为 true | `ok:true,state:'mfa-required',prompt:{enrollment,hasToken,phone,smsSent,retryAfter,automatic,verified}` |
@@ -87,6 +87,8 @@ api.cancel();
 首次登录先原子保存账号密码，预热教务入口，读取学校认证表单，按原 AES 协议提交。需要滑块时用 Dart isolate 中的灰度归一化相关匹配；Android 仅解码像素。最终校验空白页以及学校返回学号与所选账号一致。
 
 重启分别恢复统一认证和业务 Cookie；业务失效先用 SSO 取票，统一认证过期才读取加密密码。临时失败首次后最多重试四次，总计五次，间隔一秒；明确账号密码错误、锁定、密码过期或额外验证立即停止。取消立即打断等待和网络。并发恢复共享一个流程，业务 authentication_required 触发一次共享恢复并重查一次。网络故障保留磁盘凭据。学校会话期限由学校决定。本机账号切换清可见旧课表；退出清当前学校账号的 password/session/dart-session/tgt 和 active-account。胖乖独立退出。
+
+2026-12-08 本地修复：`inspect` 使用 `serviceTicket` 向认证中心复核当前会话，过期时优先使用已启用密钥恢复。`AcademicStore.restoreLocalSession()` 在本机已登录账号返回前台时触发，成绩、绩点及其他教务查询等待同一个复核 Future；退出或切换账号后拒绝迟到结果。取票仅校验允许的教务回调，检查本身不访问教务服务器，也不建立教务 Cookie。手机验收边界见[本机密钥记录](school-passkey.md#后台恢复校验2026-12-08本地修复)。
 
 错误含稳定 code、可读 message、可选 HTTP status；不带个人响应、Cookie、密码。业务拒绝码保留数字。
 

@@ -322,12 +322,13 @@ AcademicJson parseAcademicSchedule(
           'name': name,
           'code': '',
           'teacher': field('老师'),
+          'teachingClass': field('课堂名称'),
           'location': field('教室'),
           'day': day + 1,
           'weeks': weeks.join(','),
           'sections': sections.join(','),
         };
-        if (seen.add(jsonEncode([lesson, field('课堂名称')]))) lessons.add(lesson);
+        if (seen.add(jsonEncode(lesson))) lessons.add(lesson);
       }
     }
   }

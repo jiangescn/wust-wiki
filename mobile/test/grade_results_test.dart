@@ -31,11 +31,18 @@ void main() {
                 'code': 'MA03',
                 'score': '92',
               },
-            ]),
+            ], currentTerm: '2026-2027-1'),
           ),
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('1 门课程'), findsOneWidget);
+    expect(find.text('92'), findsOneWidget);
+    expect(find.text('良好'), findsNothing);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('全部学期').last);
     await tester.pumpAndSettle();
     expect(find.text('2 门课程'), findsOneWidget);
     expect(find.text('良好'), findsOneWidget);
@@ -58,5 +65,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('92'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('当前学期没有成绩时保持本学期筛选，可切到往期', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: GradeResults([
+            {'term': '2026-2027-1', 'name': '往期课程', 'score': '88'},
+          ], currentTerm: '2026-2027-2'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('本学期暂无成绩'), findsOneWidget);
+    expect(find.text('往期课程'), findsNothing);
+    expect(find.text('2026-2027-2'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2026-2027-1').last);
+    await tester.pumpAndSettle();
+    expect(find.text('往期课程'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('刷新保留手动选择的全部学期，重新打开恢复当前学期', (tester) async {
+    const courses = [
+      {'term': '2026-2027-1', 'name': '秋季课程', 'score': '88'},
+      {'term': '2026-2027-2', 'name': '春季课程', 'score': '92'},
+    ];
+    Future<void> open(String currentTerm, {Key? key}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GradeResults(courses, currentTerm: currentTerm, key: key),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await open('2026-2027-1');
+    expect(find.text('秋季课程'), findsOneWidget);
+    expect(find.text('春季课程'), findsNothing);
+    await open('2026-2027-2');
+    expect(find.text('秋季课程'), findsNothing);
+    expect(find.text('春季课程'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('全部学期').last);
+    await tester.pumpAndSettle();
+    await open('2026-2027-2');
+    expect(find.text('2 门课程'), findsOneWidget);
+    await open('2026-2027-2', key: const ValueKey('reopened'));
+    expect(find.text('秋季课程'), findsNothing);
+    expect(find.text('春季课程'), findsOneWidget);
   });
 }

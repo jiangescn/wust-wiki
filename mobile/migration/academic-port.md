@@ -66,7 +66,7 @@ GET `/jsxsd/xskb/xskb_list.do`，保留成功控件；POST 学期、空 zc 和�
 {
   "provider": "wust-local", "schoolYear": "2026-2027", "semester": 1,
   "lessons": [{
-    "name": "合成课程", "code": "", "teacher": "", "location": "合成教室",
+    "name": "合成课程", "code": "", "teacher": "", "teachingClass": "合成教学班", "location": "合成教室",
     "day": 1, "weeks": "1,2,4", "sections": "1,3,4"
   }]
 }
@@ -75,6 +75,8 @@ GET `/jsxsd/xskb/xskb_list.do`，保留成功控件；POST 学期、空 zc 和�
 另有 termID/templateID 两个 select 控件，无 actions/files。day 为 1–7；范围展开并去重，保留周次/节次间隙，默认上界 30 周/12 节。code 与原 Swift CourseMeeting 一致为空，未知编号不猜测。跳过 sykb2 简化副本，仅去除完全相同的课程，保留不同地点/课堂的记录。结构正确的空网格可返回空 lessons；缺少网格或时间失败。
 
 学期须为 `yyyy-yyyy-[12]`，供旧 Flutter 映射学年/学期。单双周等原 Swift 不支持的格式同样明确失败。
+
+`teachingClass` 保存学校 `font[title="课堂名称"]` 的文本，缺失时为空。课程详情将其显示为“教学班”。本机与保留的网页登录课表解析使用相同字段。
 
 ### grades
 

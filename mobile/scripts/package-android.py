@@ -1,5 +1,6 @@
 """Package local Android APKs with the complete corresponding project source."""
 from pathlib import Path
+import argparse
 import hashlib
 import re
 import shutil
@@ -7,6 +8,10 @@ import subprocess
 import zipfile
 
 root = Path(__file__).resolve().parents[2]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--verification', type=Path, default=root / 'mobile/foundation-integration.md',
+                    help='Verification record corresponding to the packaged APKs')
+args = parser.parse_args()
 version = re.search(r'^version: ([^+]+)', (root / 'mobile/pubspec.yaml').read_text(encoding='utf-8'), re.M).group(1)
 output = root / 'dist/android'
 output.mkdir(parents=True, exist_ok=True)
@@ -57,7 +62,7 @@ with zipfile.ZipFile(source, 'w', zipfile.ZIP_DEFLATED) as archive:
         archive.write(path, Path('wust-wiki') / relative)
 artifacts.append(source)
 verification = output / (name + '-verification.md')
-shutil.copyfile(root / 'mobile/foundation-integration.md', verification)
+shutil.copyfile(args.verification, verification)
 artifacts.append(verification)
 checksums = []
 for path in artifacts:
