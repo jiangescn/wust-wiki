@@ -1,4 +1,8 @@
 const academicTerm = '2026-2027-1';
+
+// Anonymous school response captured on 2026-12-10; contains no account data.
+const academicExpiredScriptFixture =
+    "<script languge='javascript'>window.location.href='https://auth.wust.edu.cn/lyuapServer/login?service=https%3A%2F%2Fbkjx.wust.edu.cn%2Fjsxsd%2Fkscj%2Fcjcx_query'</script>";
 const academicWeekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
 
 String academicCourse({

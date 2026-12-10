@@ -90,6 +90,8 @@ api.cancel();
 
 2026-12-08 本地修复：`inspect` 使用 `serviceTicket` 向认证中心复核当前会话，过期时优先使用已启用密钥恢复。`AcademicStore.restoreLocalSession()` 在本机已登录账号返回前台时触发，成绩、绩点及其他教务查询等待同一个复核 Future；退出或切换账号后拒绝迟到结果。取票仅校验允许的教务回调，检查本身不访问教务服务器，也不建立教务 Cookie。手机验收边界见[本机密钥记录](school-passkey.md#后台恢复校验2026-12-08本地修复)。
 
+2026-12-10 本地修复：学校成绩入口匿名实测在原 URL 返回 HTTP 200 和直接跳往 `https://auth.wust.edu.cn/lyuapServer/login` 的内联脚本。`AcademicQueries` 现在先将这类明确的登录跳转识别为 `authentication_required`，再由已有 `withSession` 重建教务会话并重查一次；有效 SSO 优先取票，SSO 过期时按原流程使用已启用密钥恢复。只识别立即执行的直接 location 赋值及固定学校 HTTPS 登录端点，不执行页面脚本。函数、注释、登录示例和真正的表单结构变化保持原处理。该响应已在本机复现；用户这次手机查询的响应和修复后真机结果尚待采集。
+
 错误含稳定 code、可读 message、可选 HTTP status；不带个人响应、Cookie、密码。业务拒绝码保留数字。
 
 | code | 含义／处理 |
@@ -167,3 +169,9 @@ DartFoundationClient 同时实现 `FoundationProgressSource`：`progress:Stream<
 SchoolOperationStatus(api) 在登录、教务、课表和校园服务页面复用，显示正在恢复会话、正在登录、正在验证、正在为具体业务建立会话、正在查询具体服务、重试次数与已等待秒数。8秒后显示“仍在处理，请稍候”，不虚构百分比。状态来自实际步骤，密码被拒绝显示更新账号入口并隐藏原查询重试按钮。
 
 本版现场证据与边界见 unified-0.6.3.md；0.6.1 验证码统计不自动变成本版手机成功率。
+
+## 安卓课程统计整合（0.6.30）
+
+`CourseGradeStatsService` 使用独立传输访问现有统计API，只发送公开课程、教师、统计学期与极验证据。挑战缺少公开 `captchaId` 时，从与挑战绑定的现有HTTPS验证页提取，限制地址、大小和ID格式，拒绝过期及跳转；没有部署后端。详见 `course-stats-0.6.30.md`。
+
+`AcademicStore.academicResult(resource, scheduleTerm: term)` 仅用于历史课表。请求按资源和学期分别合并，本机Dart请求使用 `options.termID`，已有Web登录使用 `term`；检查返回学期与目标一致，不覆盖当前周课表缓存。切换学校账号时清除在途关联，丢弃旧账号响应。

@@ -47,7 +47,7 @@ android {
     }
     packaging { jniLibs {
         useLegacyPackaging = true
-        keepDebugSymbols.add("**/*.so")
+        // Use the normal NDK release symbol stripping; retain the runtime libraries.
         excludes.add("**/armeabi-v7a/**")
         excludes.add("**/x86/**")
     } }

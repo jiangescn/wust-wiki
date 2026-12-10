@@ -47,12 +47,16 @@ class FoundationServicePage extends StatefulWidget {
     required this.title,
     this.options = const {},
     this.mark,
+    this.onLaundryShopSelected,
+    this.returnAfterLaundryLogin = false,
     super.key,
   });
 
   final AcademicStore store;
   final String resource, title;
   final WikiPageMark? mark;
+  final ValueChanged<Json>? onLaundryShopSelected;
+  final bool returnAfterLaundryLogin;
   final Map<String, dynamic> options;
 
   @override
@@ -92,7 +96,9 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (_laundryHome && widget.options.isEmpty) {
+      if (_laundryHome &&
+          widget.options.isEmpty &&
+          widget.onLaundryShopSelected == null) {
         await widget.store.init();
         if (!mounted) return;
         final shop = widget.store.laundryShop;
@@ -450,7 +456,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
         _result = safe;
         _title = switch (resource) {
           'laundry-devices' when safe['availableDevices'] is List => '空闲洗衣机',
-          'laundry-shops' when safe['shops'] is List => '洗衣机',
+          'laundry-shops' when safe['shops'] is List =>
+            widget.onLaundryShopSelected == null ? '洗衣机' : widget.title,
           'laundry-orders' => '我的洗衣',
           'laundry-order' => '洗衣订单详情',
           'laundry' ||
@@ -462,11 +469,15 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
         _revision++;
       });
       if (_laundryAccountRoute && resource == 'laundry-login') {
-        laundryNext = switch (options['action']) {
-          'login' => ('laundry-orders', <String, dynamic>{}),
-          'clear' => ('laundry', <String, dynamic>{}),
-          _ => null,
-        };
+        if (widget.returnAfterLaundryLogin && options['action'] == 'login') {
+          Navigator.of(context).pop(true);
+        } else {
+          laundryNext = switch (options['action']) {
+            'login' => ('laundry-orders', <String, dynamic>{}),
+            'clear' => ('laundry', <String, dynamic>{}),
+            _ => null,
+          };
+        }
       }
     } catch (error) {
       if (!mounted || run != _run) return;
@@ -1040,6 +1051,10 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
             final id = _text(options['shopId']);
             final name = _text(options['shopName']);
             if (id.isEmpty || name.isEmpty) return;
+            if (widget.onLaundryShopSelected != null) {
+              widget.onLaundryShopSelected!(options);
+              return;
+            }
             final last = widget.store.laundryShop;
             widget.store.rememberLaundryShop(
               id,
@@ -1375,7 +1390,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
               ),
               icon: const Icon(Icons.timer_outlined),
             ),
-          if (const {'laundry-shops', 'laundry-devices'}.contains(_resource))
+          if (widget.onLaundryShopSelected == null &&
+              const {'laundry-shops', 'laundry-devices'}.contains(_resource))
             TextButton(
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 6),

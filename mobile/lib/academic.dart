@@ -5,6 +5,8 @@ import 'archive_motion.dart';
 import 'dart:async';
 import 'grade_results.dart';
 import 'grade_selection.dart';
+import 'laundry_follow.dart';
+import 'laundry_inventory.dart';
 import 'exam_schedule.dart';
 import 'local_academic.dart';
 import 'personal_schedule.dart';
@@ -244,10 +246,15 @@ class AcademicStore extends ChangeNotifier {
   final _pinnedHomeTools = <String>{};
   Iterable<String> get pinnedHomeTools => _pinnedHomeTools;
   ({String id, String name, String filter})? laundryShop;
+  List<LaundryFollow> _laundryFollows = [];
+  List<LaundryFollow> get laundryFollows => List.unmodifiable(_laundryFollows);
+  Future<void> _laundryFollowWrite = Future.value();
+  final _laundryInventory = LaundryInventory();
+  Future<void> _laundryInventoryWrite = Future.value();
   int expires = 0, savedUntil = 0;
   Json? schedule;
   List<Json>? gradeCourses;
-  final _academicRequests = <String, Future<Json>>{};
+  final _academicRequests = <(String, String?), Future<Json>>{};
   int _academicAccount = 0;
   bool initialized = false;
   List<Lesson> lessons = [];
@@ -395,6 +402,28 @@ class AcademicStore extends ChangeNotifier {
             );
           }
         }
+        if (raw['laundryFollows'] case final String encoded) {
+          try {
+            final values = jsonDecode(encoded);
+            final seen = <String>{};
+            if (values is List) {
+              _laundryFollows = [
+                for (final value in values)
+                  if (LaundryFollow.fromJson(value) case final follow?)
+                    if (seen.add(follow.id)) follow,
+              ];
+            }
+          } on FormatException {
+            // Other settings remain usable when this preference is malformed.
+          }
+        }
+        if (raw['laundryInventory'] case final String encoded) {
+          try {
+            _laundryInventory.restore(jsonDecode(encoded));
+          } on FormatException {
+            // A damaged device catalog does not affect login or other settings.
+          }
+        }
         final cached = jsonDecode(raw['snapshot'] ?? 'null');
         final now = DateTime.now().millisecondsSinceEpoch;
         if (cached is Json &&
@@ -477,6 +506,54 @@ class AcademicStore extends ChangeNotifier {
     } on Exception {
       return;
     }
+  }
+
+  Future<List<Json>> rememberLaundryDevices(
+    String shopId,
+    List<Json> available, {
+    List<Json>? all,
+  }) {
+    final task = _laundryInventoryWrite.catchError((Object _) {}).then((
+      _,
+    ) async {
+      final devices = _laundryInventory.observe(shopId, available, all: all);
+      try {
+        await platform.invokeMethod<void>('save', {
+          'laundryInventory': jsonEncode(_laundryInventory.toJson()),
+        });
+      } on Exception {
+        // Keep the fresh query usable; the in-memory catalog still survives refreshes.
+      }
+      return devices;
+    });
+    _laundryInventoryWrite = task.then((_) {});
+    return task;
+  }
+
+  Future<void> addLaundryFollow(LaundryFollow follow) => _writeLaundryFollows(
+    (items) =>
+        items.any((item) => item.id == follow.id) ? items : [...items, follow],
+  );
+
+  Future<void> removeLaundryFollow(String id) => _writeLaundryFollows(
+    (items) => items.where((item) => item.id != id).toList(),
+  );
+
+  Future<void> _writeLaundryFollows(
+    List<LaundryFollow> Function(List<LaundryFollow>) change,
+  ) {
+    final task = _laundryFollowWrite.catchError((Object _) {}).then((_) async {
+      final next = change(_laundryFollows);
+      await platform.invokeMethod<void>('save', {
+        'laundryFollows': jsonEncode(
+          next.map((item) => item.toJson()).toList(),
+        ),
+      });
+      _laundryFollows = next;
+      notifyListeners();
+    });
+    _laundryFollowWrite = task;
+    return task;
   }
 
   Future<void> saveSchedule(Json data) async {
@@ -634,16 +711,23 @@ class AcademicStore extends ChangeNotifier {
     }
   }
 
-  Future<Json> academicResult(String resource) {
-    final pending = _academicRequests[resource];
+  Future<Json> academicResult(String resource, {String? scheduleTerm}) {
+    assert(scheduleTerm == null || resource == 'schedule');
+    final key = (resource, scheduleTerm);
+    final pending = _academicRequests[key];
     if (pending != null) return pending;
     final account = _academicAccount;
     final bearer = token;
-    final request = _fetchAcademicResult(resource, bearer, account)
-        .whenComplete(() {
-          if (_academicAccount == account) _academicRequests.remove(resource);
+    final request =
+        _fetchAcademicResult(
+          resource,
+          bearer,
+          account,
+          scheduleTerm,
+        ).whenComplete(() {
+          if (_academicAccount == account) _academicRequests.remove(key);
         });
-    _academicRequests[resource] = request;
+    _academicRequests[key] = request;
     return request;
   }
 
@@ -651,8 +735,21 @@ class AcademicStore extends ChangeNotifier {
     String resource,
     String bearer,
     int account,
+    String? scheduleTerm,
   ) async {
-    final response = await api('query', bearer, resource: resource);
+    if (scheduleTerm != null && bearer.isNotEmpty && bearer == _restoredToken) {
+      await _checkRestoredSession(bearer);
+    }
+    final response = scheduleTerm == null
+        ? await api('query', bearer, resource: resource)
+        : await sendAcademic({
+            'action': 'query',
+            'resource': 'schedule',
+            if (bearer == 'local')
+              'options': {'termID': scheduleTerm}
+            else
+              'term': scheduleTerm,
+          }, bearer);
     if (account != _academicAccount) {
       throw const FormatException('学校账号已切换');
     }
@@ -663,7 +760,12 @@ class AcademicStore extends ChangeNotifier {
     switch (resource) {
       case 'schedule':
         if (data['lessons'] is! List) throw const FormatException('课表读取失败');
-        await saveSchedule(data);
+        if (scheduleTerm == null) {
+          await saveSchedule(data);
+        } else if ('${data['schoolYear']}-${data['semester']}' !=
+            scheduleTerm) {
+          throw const FormatException('学校返回的课表学期与所选学期不一致');
+        }
       case 'grades':
         if (data['courses'] is! List) throw const FormatException('成绩读取失败');
         gradeCourses = (data['courses'] as List).cast<Json>();

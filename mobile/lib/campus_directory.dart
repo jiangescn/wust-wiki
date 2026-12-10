@@ -44,6 +44,7 @@ class _CampusDirectoryState extends State<CampusDirectory> {
     icon: switch (path) {
       '/study/curriculum' => Icons.calendar_month_outlined,
       '/study/grades' => Icons.bar_chart_outlined,
+      '/study/course-grade-stats' => Icons.query_stats_outlined,
       '/study/contest' => Icons.emoji_events_outlined,
       '/life/nearby' => Icons.map_outlined,
       _ => Icons.article_outlined,
@@ -133,11 +134,21 @@ class _CampusDirectoryState extends State<CampusDirectory> {
                 );
               }
               final data = snapshot.data!;
-              final featured = (data['homeEntries'] as List).cast<Json>();
+              final articles = data['articles'] as Json;
+              final featured = [
+                ...(data['homeEntries'] as List).cast<Json>(),
+                if (articles['/study/course-grade-stats'] case final Json stats)
+                  {
+                    'to': '/study/course-grade-stats',
+                    'title': stats['title'],
+                    'description': '按教师和课程查平均分、及格率等',
+                    'icon': '📊',
+                  },
+              ];
               final featuredPaths = featured.map((item) => item['to']).toSet();
               final extra = selected == null
                   ? const <MapEntry<String, dynamic>>[]
-                  : (data['articles'] as Json).entries.where((article) {
+                  : articles.entries.where((article) {
                       return selected!.includes(article.key) &&
                           !featuredPaths.contains(article.key) &&
                           article.key != '/navigation' &&

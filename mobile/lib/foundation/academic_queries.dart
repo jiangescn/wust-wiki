@@ -101,7 +101,16 @@ class AcademicQueries {
         ].contains(response.uri.host) ||
         response.uri.path.contains('/login') ||
         RegExp(r'登录|统一身份认证').hasMatch(doc.querySelector('title')?.text ?? '') ||
-        doc.querySelector('input[type="password"]') != null) {
+        doc.querySelector('input[type="password"]') != null ||
+        doc.querySelectorAll('script:not([src])').any((script) {
+          final type = (script.attributes['type'] ?? '').trim().toLowerCase();
+          return [
+                '',
+                'text/javascript',
+                'application/javascript',
+              ].contains(type) &&
+              _loginRedirectScript(script.text);
+        })) {
       throw FoundationException(
         'authentication_required',
         '教务会话已失效，请重新登录',
@@ -122,6 +131,24 @@ class AcademicQueries {
       throw FoundationException('unexpected_redirect', '教务请求转到了非预期页面');
     }
     return response;
+  }
+
+  // Expired academic sessions can return HTTP 200 at the original URL with
+  // only an immediate JavaScript login redirect. Recognize that statement;
+  // never execute scripts or follow a URL supplied by the response body.
+  bool _loginRedirectScript(String source) {
+    final statement = RegExp(
+      r'''^\s*(?:(?:window|top|parent|self)\s*\.\s*)?location(?:\s*\.\s*href)?\s*=\s*(["'])([^"']+)\1\s*;?\s*$''',
+    ).firstMatch(source);
+    if (statement == null) return false;
+    final target = Uri.tryParse(statement.group(2)!);
+    return target != null &&
+        target.scheme == 'https' &&
+        target.host == 'auth.wust.edu.cn' &&
+        target.port == 443 &&
+        target.userInfo.isEmpty &&
+        !target.hasFragment &&
+        ['/lyuapServer/login', '/authserver/login'].contains(target.path);
   }
 
   List<AcademicJson> _controls(

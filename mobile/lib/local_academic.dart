@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'academic.dart';
 import 'foundation_service_page.dart';
+import 'laundry_page.dart';
 import 'foundation/progress.dart';
 import 'blog_surface.dart';
 
@@ -650,10 +651,12 @@ class FoundationResourcePage extends StatelessWidget {
   final String resource, title;
   final WikiPageMark? mark;
   @override
-  Widget build(BuildContext context) => FoundationServicePage(
-    store: store,
-    resource: resource,
-    title: title,
-    mark: mark,
-  );
+  Widget build(BuildContext context) => resource == 'laundry-shops'
+      ? LaundryPage(store: store, mark: mark)
+      : FoundationServicePage(
+          store: store,
+          resource: resource,
+          title: title,
+          mark: mark,
+        );
 }

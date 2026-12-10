@@ -6,13 +6,16 @@ import 'package:flutter/services.dart';
 import 'blog_surface.dart';
 import 'wiki_motion.dart';
 
+enum GeeTestScene { dorm, courseGradeStats }
+
 class GeeTestChallenge {
-  GeeTestChallenge(this.captchaId) {
+  GeeTestChallenge(this.captchaId, {this.scene = GeeTestScene.dorm}) {
     if (!RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(captchaId)) {
       throw const FormatException('验证服务配置异常，请稍后重试');
     }
   }
   final String captchaId;
+  final GeeTestScene scene;
 }
 
 class GeeTestProof {
@@ -204,6 +207,7 @@ class _GeeTestVerificationState extends State<GeeTestVerification> {
                       viewType: 'wiki/human-verification',
                       creationParams: {
                         'captchaId': widget.challenge.captchaId,
+                        'scene': widget.challenge.scene.name,
                         'dark': Theme.of(context).brightness == Brightness.dark,
                       },
                       creationParamsCodec: const StandardMessageCodec(),

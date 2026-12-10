@@ -372,7 +372,7 @@ void main() {
     expect(find.text('成绩查询'), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
-  testWidgets('可在所属分组置顶，重开恢复且可取消', (t) async {
+  testWidgets('上课时间默认隐藏，固定后重开恢复且可取消', (t) async {
     final preferences = <String, dynamic>{};
     messenger.setMockMethodCallHandler(platform, (call) async {
       if (call.method == 'restore') return preferences;
@@ -389,8 +389,11 @@ void main() {
 
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
-    expect(timesBeforeGpa(), isFalse);
+    expect(find.text('上课时间'), findsNothing);
+    expect(find.text('课程成绩统计'), findsOneWidget);
     await openMoreTools(t);
+    expect(find.text('上课时间'), findsOneWidget);
+    expect(find.text('课程成绩统计'), findsOneWidget);
     final pin = find.byTooltip('固定上课时间到首页');
     await t.ensureVisible(pin);
     await t.tap(pin);
@@ -418,8 +421,7 @@ void main() {
     expect(preferences['pinnedHomeTools'], '');
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    expect(find.text('上课时间'), findsOneWidget);
-    expect(timesBeforeGpa(), isFalse);
+    expect(find.text('上课时间'), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 

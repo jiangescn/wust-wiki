@@ -103,6 +103,7 @@ class _Server {
   bool wrongPassword = false, identityExpired = false, offline = false;
   int posts = 0, identityGets = 0, businessGets = 0;
   int keyPosts = 0;
+  int expiredGradeResponses = 0;
   bool keySupported = false, businessExpired = false;
   final services = <String>[];
   final calls = <String>[];
@@ -208,6 +209,14 @@ class _Server {
       }
     } else if (uri.host == 'bkjx.wust.edu.cn') {
       businessGets++;
+      if (uri.path == '/jsxsd/kscj/cjcx_query' && expiredGradeResponses > 0) {
+        expiredGradeResponses--;
+        return SchoolResponse(
+          status: 200,
+          uri: uri,
+          bytes: Uint8List.fromList(utf8.encode(academicExpiredScriptFixture)),
+        );
+      }
       if (businessExpired && !uri.queryParameters.containsKey('ticket')) {
         return SchoolResponse(
           status: 200,
@@ -264,6 +273,88 @@ class _Http extends SchoolTransport {
 }
 
 void main() {
+  test('HTTP 200 脚本登录页只刷新教务会话，保留有效 SSO', () async {
+    final store = _Store()..identity();
+    final server = _Server();
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    final client = DartFoundationClient(store, authentication: auth);
+    addTearDown(client.cancel);
+    await auth.ensureSession();
+    final tickets = server.services.length;
+    server.expiredGradeResponses = 1;
+    final result = await client.request({
+      'action': 'query',
+      'resource': 'grades',
+    });
+    expect((result['result'] as Map)['courses'], hasLength(2));
+    expect(server.services.length, tickets + 1);
+    expect(server.posts, 0);
+    expect(server.keyPosts, 0);
+    expect(store.loads.where((key) => key.startsWith('password:')), isEmpty);
+    expect(
+      server.calls.where((call) => call.endsWith('/kscj/cjcx_query')),
+      hasLength(2),
+    );
+  });
+
+  test('HTTP 200 脚本登录页遇到 SSO 同时过期时使用已有密钥恢复', () async {
+    final store = _Store()
+      ..identity()
+      ..enableKey();
+    final server = _Server()..keySupported = true;
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    final client = DartFoundationClient(store, authentication: auth);
+    addTearDown(client.cancel);
+    await auth.ensureSession();
+    server.identityExpired = true;
+    server.expiredGradeResponses = 1;
+    final result = await client.request({
+      'action': 'query',
+      'resource': 'grades',
+    });
+    expect((result['result'] as Map)['courses'], hasLength(2));
+    expect(server.keyPosts, 1);
+    expect(store.signatures, 1);
+    expect(server.posts, 0);
+    expect(store.loads.where((key) => key.startsWith('password:')), isEmpty);
+  });
+
+  test('恢复后仍返回脚本登录页时停止，不循环取票或反复登录', () async {
+    final store = _Store()..identity();
+    final server = _Server();
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    final client = DartFoundationClient(store, authentication: auth);
+    addTearDown(client.cancel);
+    await auth.ensureSession();
+    final tickets = server.services.length;
+    server.expiredGradeResponses = 2;
+    await expectLater(
+      client.request({'action': 'query', 'resource': 'grades'}),
+      throwsA(
+        isA<FoundationException>().having(
+          (error) => error.code,
+          'code',
+          'authentication_required',
+        ),
+      ),
+    );
+    expect(server.services.length, tickets + 1);
+    expect(server.posts, 0);
+    expect(
+      server.calls.where((call) => call.endsWith('/kscj/cjcx_query')),
+      hasLength(2),
+    );
+  });
+
   test('后台返回时检查登录必须向学校复核，过期后等待密钥恢复', () async {
     final store = _Store()
       ..identity()

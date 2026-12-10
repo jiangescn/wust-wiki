@@ -123,7 +123,7 @@ public final class MainActivity extends FlutterActivity {
                     SharedPreferences.Editor edit=prefs.edit();
                     for(String key:new String[]{
                         "token","snapshot","campus","pinnedHomeTools",
-                        "laundryShopId","laundryShopName","laundryShopFilter"
+                        "laundryShopId","laundryShopName","laundryShopFilter","laundryFollows","laundryInventory"
                     }){
                         String value=call.argument(key);
                         if(value!=null)edit.putString(key,value);

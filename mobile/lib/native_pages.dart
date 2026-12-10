@@ -8,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'academic.dart';
 import 'countdown.dart';
+import 'course_grade_stats_page.dart';
 import 'local_academic.dart';
 import 'dorm.dart';
 import 'wiki_page.dart';
@@ -64,6 +65,15 @@ Future<void> openNative(
       ? FoundationResourcePage(store, resource, title, mark: mark)
       : p == '/study/grades'
       ? AcademicQuery(store, 'grades', mark: mark)
+      : p == '/study/course-grade-stats'
+      ? CourseGradeStatsPage(
+          store: store,
+          mark: mark,
+          openProfile: () {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            selectTab(WikiTab.profile);
+          },
+        )
       : p == '/tools/gpa' || p == '/study/gpa'
       ? AcademicQuery(
           store,

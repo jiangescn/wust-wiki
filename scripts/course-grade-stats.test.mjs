@@ -139,7 +139,9 @@ test('the teacher directory returns names only and the verification frame belong
   assert.deepEqual(directory.json(), { courses: [target, other] })
   assert.deepEqual(calls[0].params, { teacherName: target.teacherName })
 
-  const { challengeId } = (await post({ action: 'challenge', ...target })).json()
+  const challenge = (await post({ action: 'challenge', ...target })).json()
+  assert.deepEqual(challenge, { challengeId: challenge.challengeId, captchaId })
+  const { challengeId } = challenge
   const framePath = parent => `${api}?${new URLSearchParams({ parent, challenge: challengeId })}`
   assert.equal((await http(framePath('https://other.example.test'))).status, 404)
   const frame = await http(framePath(origin))

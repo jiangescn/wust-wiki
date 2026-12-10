@@ -21,7 +21,8 @@ import java.util.Map;
 import org.json.JSONObject;
 
 final class GeeTestVerificationView implements PlatformView {
-    private static final String ORIGIN = "https://dorm.wustacm.com/";
+    private static final String DORM_ORIGIN = "https://dorm.wustacm.com/";
+    private static final String COURSE_STATS_ORIGIN = "https://schedule.wiki.jianges.com/";
     private final WebView web;
     private final MethodChannel channel;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -33,6 +34,7 @@ final class GeeTestVerificationView implements PlatformView {
         this.channel = channel;
         Object id = args.get("captchaId");
         captchaId = id instanceof String ? (String) id : "";
+        String origin = "courseGradeStats".equals(args.get("scene")) ? COURSE_STATS_ORIGIN : DORM_ORIGIN;
         web = new WebView(context);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -66,7 +68,7 @@ final class GeeTestVerificationView implements PlatformView {
                     while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
                     html = new String(output.toByteArray(), StandardCharsets.UTF_8);
                 }
-                web.loadDataWithBaseURL(ORIGIN, html.replace("__CAPTCHA_ID__", JSONObject.quote(captchaId)), "text/html", "UTF-8", null);
+                web.loadDataWithBaseURL(origin, html.replace("__CAPTCHA_ID__", JSONObject.quote(captchaId)), "text/html", "UTF-8", null);
             } catch (Exception error) { emit("error", null); }
         });
     }

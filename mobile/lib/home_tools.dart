@@ -9,6 +9,11 @@ const _groups = <String, List<Entry>>{
   '学习': [
     (label: '绩点计算', path: '/tools/gpa', icon: Icons.calculate_outlined),
     (label: '成绩查询', path: '/study/grades', icon: Icons.bar_chart_outlined),
+    (
+      label: '课程成绩统计',
+      path: '/study/course-grade-stats',
+      icon: Icons.query_stats_outlined,
+    ),
     (label: '主修进度', path: '/study/credits', icon: Icons.fact_check_outlined),
     (label: '培养方案', path: '/study/status', icon: Icons.school_outlined),
     (label: '竞赛查询', path: '/tools/contests', icon: Icons.emoji_events_outlined),
@@ -76,7 +81,9 @@ class HomeTools extends StatelessWidget {
           for (final path in pinned)
             if (byPath[path] case final entry?) entry,
           for (final entry in entries)
-            if (!pinned.contains(entry.path)) entry,
+            if (entry.path != '/tools/times' &&
+                !pinned.contains(entry.path))
+              entry,
         ];
       }
 

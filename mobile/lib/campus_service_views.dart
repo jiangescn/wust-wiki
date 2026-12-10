@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'academic.dart' show Json;
 import 'archive_motion.dart';
 import 'blog_surface.dart';
+import 'laundry_follow.dart';
 
 String _label(Object? value) =>
     value is String || value is num ? '$value'.trim() : '';
@@ -321,11 +322,7 @@ class LaundryMachines extends StatefulWidget {
 class _LaundryMachinesState extends State<LaundryMachines> {
   late final _filter = TextEditingController(text: widget.filter);
 
-  static String _normalize(String value) => value
-      .replaceAll(RegExp(r'\s'), '')
-      .replaceFirstMapped(RegExp(r'^([南北])楼'), (match) => match[1]!)
-      .replaceAll(RegExp(r'[－—–]'), '-')
-      .toLowerCase();
+  static String _normalize(String value) => normalizeLaundryFilter(value);
 
   void _filterChanged(String value) {
     setState(() {});

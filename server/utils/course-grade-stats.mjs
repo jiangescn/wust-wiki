@@ -314,7 +314,7 @@ export function createCourseGradeStats({
             if (challenges.size >= 1024) return error(429, '当前查询人数较多，请稍后重试。')
             const challengeId = randomBytes(24).toString('hex')
             challenges.set(challengeId, { origin, course, term, expiresAt: now() + challengeTtl })
-            return ok({ challengeId })
+            return ok({ challengeId, captchaId })
           }
           case 'query': {
             sweep()

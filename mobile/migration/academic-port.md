@@ -232,7 +232,7 @@ controls 为 termID/week/templateID，无 actions。内容比较仅针对详细 
 
 | 本模块错误码 | 含义 |
 | --- | --- |
-| authentication_required | HTTP 401、转到 auth/atrust/login，或页面明确含登录标题/密码输入框 |
+| authentication_required | HTTP 401、转到 auth/atrust/login，或页面明确含登录标题/密码输入框；也识别 HTTP 200 原地址中直接跳往学校 HTTPS 登录端点的内联 location 赋值 |
 | unsupported_resource | 未支持的 resource |
 | invalid_query | 非学校选项、未知目录链接、隐藏字段覆盖或非法地址 |
 | unexpected_status | 非 200 业务响应，附 status |
@@ -281,4 +281,12 @@ controls 为 termID/week/templateID，无 actions。内容比较仅针对详细 
 flutter test --no-pub test/foundation/academic_parsers_test.dart test/foundation/academic_queries_test.dart
 ```
 
-未执行：本工作树没有 pubspec/transport，未在此运行 Flutter runner、全 App 分析/构建、UI 重查/导出交互、APK 或真实教务账号。父级须整合后编译并验证。没有运行 pub get，没有更改主工作区共享缓存。
+上述 2026-11-25 记录对应原独立移植工作树；当时没有 pubspec/transport，未运行 Flutter runner、全 App 分析/构建、UI 重查/导出交互、APK 或真实教务账号。此范围保留为历史验证边界。
+
+### 2026-12-10：HTTP 200 登录跳转的本地修复
+
+用户在 0.6.25 绩点查询看到 `form[id="kscjQueryForm"]` 结构错误。PVE Windows 开发机匿名 GET 学校成绩入口时，实测 HTTP 200、原 URL、170 字节正文：仅含 `window.location.href` 直接跳往学校 `/lyuapServer/login` 的脚本，没有表单。修复前同一响应在回归中得到相同表单缺失错误；修复后实际匿名请求被识别为 `authentication_required`。
+
+必要适配只扩展响应识别，复用原有一次教务会话恢复和重查。新增 5 项响应分类及 3 项认证恢复测试，覆盖有效 SSO 重用、已有密钥恢复和重复失效停止；正常页面中的函数、注释、示例、非 JavaScript 内容及无关跳转不触发恢复。完整 203 项 Flutter 回归通过，`flutter analyze --no-pub lib test` 无问题。
+
+上述调查阶段尚未连接用户手机，未采集这次实际账号响应，也未进行修复后手机验收；该匿名响应解释了截图错误的一条已复现路径。调查阶段未打包、推送或发布新版本。后续本地安装包交付见 [0.6.26 验证记录](academic-session-0.6.26.md)。
