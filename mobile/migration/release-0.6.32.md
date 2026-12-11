@@ -11,3 +11,16 @@
 统计服务已兼容现有后端，本次不要求部署新的后端字段。真实验证码提交、全部历史学期和课表刷新后的实际同步仍有单独验收边界；黄家湖尚有1个设备名称未核实，不宣称取得全部60台。
 
 本文件记录发布范围与流程，最终流水线、线上校验及短链切换结果在完成后补充。
+
+## 2026-12-11 正式发布结果
+
+源码与标签已原子推送：`a17aafb6ada97e873c34480f6794669e0270e52e`，`android-v0.6.32`。
+
+[Android release流水线](https://github.com/jiangescn/wust-wiki/actions/runs/48702416415)的build和publish均成功。Vercel部署成功，正式学校页HTTP200，指定引导句已移除且地址保留。
+
+正式清单和两个架构APK已用App相同Dart请求下载，验证版本、大小、SHA-256、原正式证书及关闭认证诊断。正式包由CI基于发布标签重新构建，哈希与本机验收包不同，不混用两份记录。
+
+- arm64-v8a: versionCode 2060, 27932271 bytes, SHA-256 `e557876600c510a72f70e3d86c40ca54d5c6e11ec5c372ce9c2b094cfb0ecb2f`
+- x86_64: versionCode 4060, 28186215 bytes, SHA-256 `5e5af44ed694ef302dbb22b70b2a7504daf0fb4122ec09145c580bc064c61767`
+
+既有Cloudflare规则9cd8c379891748e99ce4ad67ff64e83f只更新下载目标，其他字段和全部其他规则已逐项核验不变。`/wiki`与`/wiki/`均实测302指向0.6.32 ARM64安装包；App的latest.json已是0.6.32。
