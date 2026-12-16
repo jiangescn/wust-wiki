@@ -25,7 +25,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     indexNowKey,
     public: {
-      campusManifestUrl: process.env.NUXT_PUBLIC_CAMPUS_MANIFEST_URL ?? 'https://models.wust.club/campus/latest.json',
+      campusManifestUrl: process.env.NUXT_PUBLIC_CAMPUS_MANIFEST_URL ?? 'https://models.wust.club/campus/r091-m4-meshopt-f144ace0f59c/manifest.json',
       scheduleApiBase: process.env.WIKI_LOGIN_TEMPLATES === '1' ? '' : 'https://schedule.wiki.jianges.com',
       foodApiBase: process.env.NUXT_PUBLIC_FOOD_API_BASE || '/api/food',
       // The bridge owns GeeTest and the API call; this site only renders approved results.

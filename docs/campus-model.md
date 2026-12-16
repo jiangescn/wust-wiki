@@ -1,6 +1,6 @@
 # 三维校园模型维护
 
-入口 `/campus/map`，默认从 `https://models.wust.club/campus/latest.json` 加载全校园。页面沿用 Wiki 的正文外壳、侧栏和主题，模型由 Three.js 在客户端加载。构建默认写入上述公开加载地址。下面的教一试验数据为历史记录，当前整校接入以文末 Meshopt 发布说明为准。
+入口 `/campus/map`，默认从 `https://models.wust.club/campus/r091-m4-meshopt-f144ace0f59c/manifest.json` 加载全校园。页面沿用 Wiki 的正文外壳、侧栏和主题，模型由 Three.js 在客户端加载。构建默认写入上述公开加载地址。下面的教一试验数据为历史记录，当前整校接入以文末 Meshopt 发布说明为准。
 
 ## 文件
 
@@ -144,6 +144,6 @@ node scripts/dev-preview.mjs --port 4194
 
 ### 新版资源与回退
 
-当前默认地址仍为原清单，兼容 Meshopt 的查看器可以先行部署。新版候选地址为 `https://models.wust.club/campus/r091-m4-meshopt-f144ace0f59c/manifest.json`，完成上传及公开校验后再切换。版本目录由源版本、材质修订及清单 SHA-256 前 12 位组成。上传时仅使用本地 `latest.json` 引用的 101 个文件，逐一读回校验后将这份清单以 `manifest.json` 名称放在同目录。模型文件已 gzip 压缩，发送 `Content-Encoding: gzip` 和 `Content-Type: model/gltf-binary`。不可变路径使用长期缓存。清单中 `gzip_bytes` 仅统计高清分块，鸟瞰另计。
+查看器默认地址为 `https://models.wust.club/campus/r091-m4-meshopt-f144ace0f59c/manifest.json`。版本目录由源版本、材质修订及清单 SHA-256 前 12 位组成。上传时仅使用本地 `latest.json` 引用的 101 个文件，逐一读回校验后将这份清单以 `manifest.json` 名称放在同目录。模型文件已 gzip 压缩，发送 `Content-Encoding: gzip` 和 `Content-Type: model/gltf-binary`。不可变路径使用长期缓存。清单中 `gzip_bytes` 仅统计高清分块，鸟瞰另计。
 
 原 `https://models.wust.club/campus/latest.json` 供旧查看器使用。新版也支持旧清单，回退时将 `NUXT_PUBLIC_CAMPUS_MANIFEST_URL` 改为旧地址并重新部署，或回退网站部署。保留两个版本的资源，避免缓存中的页面失效。
