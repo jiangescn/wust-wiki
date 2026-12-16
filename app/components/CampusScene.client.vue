@@ -6,6 +6,8 @@ const manifestUrl = useRuntimeConfig().public.campusManifestUrl
 const modelLabel = manifestUrl ? '黄家湖校区' : '教一楼'
 const progress = ref('')
 const loadedParts = ref(0)
+const overviewParts = ref(0)
+const hasModel = computed(() => loadedParts.value > 0 || overviewParts.value > 0)
 const modelRequestConcurrency = 6
 
 const shell = ref<HTMLElement>()
@@ -26,7 +28,8 @@ async function initialize() {
   disposeCurrent = () => {}
   resetView = () => {}
   loadedParts.value = 0
-  progress.value = ''
+  overviewParts.value = 0
+  progress.value = manifestUrl ? '正在读取校园清单' : ''
   status.value = 'loading'
   const request = new AbortController()
   controller = request
@@ -40,11 +43,12 @@ async function initialize() {
   disposeCurrent = dispose
 
   try {
-    const [THREE, { GLTFLoader }, { OrbitControls }, { RoomEnvironment }] = await Promise.all([
+    const [THREE, { GLTFLoader }, { OrbitControls }, { RoomEnvironment }, { MeshoptDecoder }] = await Promise.all([
       import('three'),
       import('three/addons/loaders/GLTFLoader.js'),
       import('three/addons/controls/OrbitControls.js'),
-      import('three/addons/environments/RoomEnvironment.js')
+      import('three/addons/environments/RoomEnvironment.js'),
+      import('three/addons/libs/meshopt_decoder.module.js')
     ])
     if (!alive || current !== generation) return
 
@@ -76,11 +80,13 @@ async function initialize() {
     const host = container.value
     if (!alive || current !== generation || !host) return
     let parts = [{ url: new URL('/models/campus/teach1.glb', location.href).href, bytes: 0 }]
+    let overview: typeof parts[number] | undefined
     if (manifestUrl) {
       const absoluteManifest = new URL(manifestUrl, location.href).href
       const manifestBytes = await fetchCampusResource(absoluteManifest, request.signal)
       const manifest = parseCampusManifest(JSON.parse(new TextDecoder().decode(manifestBytes)), absoluteManifest)
       parts = manifest.parts
+      overview = manifest.overview
     }
     if (!alive || current !== generation || request.signal.aborted) return
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true })
@@ -131,11 +137,24 @@ async function initialize() {
       })
     }
     function fit() {
-      if (!loadedParts.value) return
+      if (!hasModel.value) return
       const vertical = THREE.MathUtils.degToRad(camera.fov)
-      const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * camera.aspect)
-      const distance = sphere.radius / Math.sin(Math.min(vertical, horizontal) / 2) * 1.08
-      camera.position.copy(center).add(new THREE.Vector3(-1, 0.7, 1).normalize().multiplyScalar(distance))
+      const direction = new THREE.Vector3(-1, manifestUrl ? 1.05 : 0.7, 1).normalize()
+      const right = new THREE.Vector3().crossVectors(camera.up, direction).normalize()
+      const up = new THREE.Vector3().crossVectors(direction, right)
+      // Fit the projected corners of this flat campus, including perspective depth.
+      const tan = Math.tan(vertical / 2)
+      let distance = 0
+      for (const x of [bounds.min.x, bounds.max.x]) {
+        for (const y of [bounds.min.y, bounds.max.y]) {
+          for (const z of [bounds.min.z, bounds.max.z]) {
+            const corner = new THREE.Vector3(x, y, z).sub(center)
+            const extent = Math.max(Math.abs(corner.dot(right)) / camera.aspect, Math.abs(corner.dot(up)))
+            distance = Math.max(distance, corner.dot(direction) + extent / tan)
+          }
+        }
+      }
+      camera.position.copy(center).addScaledVector(direction, distance * 1.08)
       controls.target.copy(center)
       controls.update()
       render()
@@ -155,6 +174,7 @@ async function initialize() {
         request.abort()
         status.value = 'error'
         loadedParts.value = 0
+        overviewParts.value = 0
         disposeCurrent()
       }
     }
@@ -175,17 +195,61 @@ async function initialize() {
     renderer.domElement.addEventListener('webglcontextlost', contextLost)
     observer.observe(host)
     resize()
-    const loader = new GLTFLoader()
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     let nextPart = 0
     let failedParts = 0
     let parseTail = Promise.resolve()
     const active = () => alive && current === generation && !request.signal.aborted && !closed
+    // Each child has its own geometry but shares the overview material.
+    // Keep hidden parts in the group until the last swap so disposal runs once.
+    let outline: Object3D | undefined
+    const updateBounds = (root: Object3D) => {
+      const box = new THREE.Box3().setFromObject(root)
+      const radius = box.getBoundingSphere(new THREE.Sphere()).radius
+      if (!Number.isFinite(radius) || radius <= 0) throw new Error('模型范围无效')
+      bounds.union(box)
+      bounds.getBoundingSphere(sphere)
+      camera.near = Math.max(sphere.radius / 10000, 0.001)
+      camera.far = sphere.radius * 40
+      camera.updateProjectionMatrix()
+      controls.minDistance = sphere.radius * 0.03
+      controls.maxDistance = sphere.radius * 12
+    }
+    if (overview) {
+      progress.value = '正在加载全校鸟瞰'
+      let candidate: Object3D | undefined
+      try {
+        const bytes = await fetchCampusResource(overview.url, request.signal, 12000)
+        if (!active()) return
+        if (bytes.byteLength !== overview.bytes) throw new Error('鸟瞰大小不符')
+        candidate = (await loader.parseAsync(bytes, new URL('.', overview.url).href)).scene
+        if (!active()) return
+        const root = candidate
+        const names = new Set(root.children.filter(child => child instanceof THREE.Mesh).map(child => child.name))
+        if (root.children.length !== parts.length || parts.some((_, i) => !names.has(`part_${i}`))) {
+          throw new Error('鸟瞰分块与清单不符')
+        }
+        updateBounds(root)
+        outline = root
+        model.add(root)
+        overviewParts.value = parts.length
+        fit()
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      } catch {
+        // A missing, slow or invalid overview falls back to the original loading path.
+      } finally {
+        if (candidate && !outline) releaseModel(candidate)
+      }
+      if (!active()) return
+    }
+    const startedWithOverview = Boolean(outline)
     const updateProgress = () => {
-      progress.value = `已加载 ${loadedParts.value}/${parts.length}${failedParts ? `，${failedParts} 块失败` : ''}`
+      progress.value = `高清模型 ${loadedParts.value}/${parts.length}${failedParts ? `，${failedParts} 块失败` : ''}`
     }
     async function loadParts() {
       while (active()) {
-        const part = parts[nextPart++]
+        const index = nextPart++
+        const part = parts[index]
         if (!part) return
         try {
           const bytes = await fetchCampusResource(part.url, request.signal)
@@ -198,18 +262,26 @@ async function initialize() {
               releaseModel(gltf.scene)
               return
             }
+            try {
+              updateBounds(gltf.scene)
+            } catch (error) {
+              releaseModel(gltf.scene)
+              throw error
+            }
             model.add(gltf.scene)
-            bounds.union(new THREE.Box3().setFromObject(gltf.scene))
-            bounds.getBoundingSphere(sphere)
-            if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) throw new Error('Model has no visible geometry')
+            if (outline) {
+              const previous = outline.getObjectByName(`part_${index}`)
+              if (previous) previous.visible = false
+              overviewParts.value--
+              if (overviewParts.value === 0) {
+                model.remove(outline)
+                releaseModel(outline)
+                outline = undefined
+              }
+            }
             loadedParts.value++
             updateProgress()
-            camera.near = Math.max(sphere.radius / 10000, 0.001)
-            camera.far = sphere.radius * 40
-            camera.updateProjectionMatrix()
-            controls.minDistance = sphere.radius * 0.03
-            controls.maxDistance = sphere.radius * 12
-            if (!viewAdjusted) fit()
+            if (!startedWithOverview && !viewAdjusted) fit()
             render()
             await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
           })
@@ -225,10 +297,10 @@ async function initialize() {
     updateProgress()
     await Promise.all(Array.from({ length: Math.min(modelRequestConcurrency, parts.length) }, () => loadParts()))
     if (!active()) return
-    if (failedParts && !loadedParts.value) dispose()
+    if (failedParts && !hasModel.value) dispose()
     status.value = failedParts ? 'error' : 'ready'
   } catch {
-    if (!alive || current !== generation || !loadedParts.value) dispose()
+    if (!alive || current !== generation || !hasModel.value) dispose()
     if (alive && current === generation) {
       status.value = 'error'
     }
@@ -265,19 +337,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="shell" class="campus-scene" :data-model-state="status" :data-loaded-parts="loadedParts">
+  <div ref="shell" class="campus-scene" :data-model-state="status" :data-loaded-parts="loadedParts" :data-overview-parts="overviewParts">
     <div class="campus-toolbar">
-      <UButton color="neutral" variant="outline" size="sm" :disabled="!loadedParts" @click="reset">重置视角</UButton>
+      <UButton color="neutral" variant="outline" size="sm" :disabled="!hasModel" @click="reset">重置视角</UButton>
       <UButton v-if="fullscreenAvailable" color="neutral" variant="outline" size="sm" @click="toggleFullscreen">{{ fullscreen ? '退出全屏' : '全屏' }}</UButton>
     </div>
     <div class="campus-viewport">
       <div ref="container" class="campus-canvas" />
-      <div v-if="!loadedParts && status !== 'ready'" class="campus-fallback">
+      <div v-if="!hasModel && status !== 'ready'" class="campus-fallback">
         <img v-if="!manifestUrl" src="/images/campus/teach1.png" alt="教一楼外观" width="1200" height="1000">
       </div>
       <div v-if="status !== 'ready'" class="campus-state" role="status">
         <UButton v-if="status === 'idle'" size="sm" color="neutral" variant="outline" @click="initialize">加载全校园</UButton>
-        <span v-else>{{ status === 'loading' ? progress || '模型加载中' : loadedParts ? `已加载 ${loadedParts} 块，部分分块加载失败` : '模型暂时无法加载' }}</span>
+        <span v-else>{{ status === 'loading' ? progress || '模型加载中' : hasModel ? `已加载 ${loadedParts} 块，部分分块加载失败` : '模型暂时无法加载' }}</span>
         <UButton v-if="status === 'error'" size="sm" color="neutral" variant="outline" @click="initialize">重试</UButton>
       </div>
     </div>

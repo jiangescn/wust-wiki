@@ -1,6 +1,6 @@
 # 三维校园模型维护
 
-入口 `/campus/map`，默认从 `https://models.wust.club/campus/latest.json` 加载全校园。页面沿用 Wiki 的正文外壳、侧栏和主题，模型由 Three.js 在客户端加载。构建默认写入上述公开加载地址。下面的教一试验数据为历史记录，当前整校接入以文末 R2 发布记录为准。
+入口 `/campus/map`，默认从 `https://models.wust.club/campus/latest.json` 加载全校园。页面沿用 Wiki 的正文外壳、侧栏和主题，模型由 Three.js 在客户端加载。构建默认写入上述公开加载地址。下面的教一试验数据为历史记录，当前整校接入以文末 Meshopt 发布说明为准。
 
 ## 文件
 
@@ -85,7 +85,7 @@ R2 版本更新时，先导出新版本 GLB 和清单。上传全部分块并读
 
 上传凭据与缓存规则令牌只在本机读取，Wiki 只保存公开 URL。建模项目的 `deliverables/wiki-campus-r2-publish-20261116/README.md` 记录公开访问验证、回退和后续更新命令。完整记录也保存在 `deliverables/wiki-campus-r091-20261116/remote-20261116/`。
 
-## 当前发布版本（2026-11-16）
+## 旧版整校清单（2026-11-16）
 
 本次版本为 r091、`material_revision: 4`，完整清单包含 100 个分块，场景三角形数量和源模型 SHA-256 均保持不变。资源固定入口为 `https://models.wust.club/campus/latest.json`。修订 4 的不可变清单位于 `https://models.wust.club/campus/r091-m4-f3de857a55b7/manifest.json`，包含教三修订 3 的结果，以及分块 62、63 中教十二／教十三的周期砖纹修复；其余资源复用已校验的不可变 URL。gzip 总计 646,963,875 bytes。
 
@@ -106,3 +106,44 @@ R2 版本更新时，先导出新版本 GLB 和清单。上传全部分块并读
 本次调整加载调度，不改清单、R2 地址、CDN 规则、材质、模型精度或页面布局。六并发是工作任务上限，不承诺全程有六条在途网络请求；解析较慢时会限制后续下载以控制内存。没有据此前不同条件的远程测速计算提速倍数。
 
 内容、组件来源、类型及静态生成检查通过。独立 Edge 对实际静态 Wiki 页面使用本地微型 GLB 拦截验证：默认请求峰值 6；乱序返回先显示已完成分块；HTTP 503、GLB 解析失败、文件大小不符后继续；失败重试恢复；离页取消并移除画布；不足 6 块及单块清单不重复请求；390px 视口无横向溢出，页面运行时错误为 0。没有自动下载真实校园模型，真实线路速度与整校帧率不属于本次模拟验证结论。验证脚本和结果保存在建模项目 `deliverables/wiki-campus-six-concurrent-20261117/`。本地预览为 `http://127.0.0.1:4194/campus/map`；本节代码随六并发版本发布，正式部署与验收记录以建模项目同目录的发布记录为准。
+
+## Meshopt 与全校鸟瞰（2026-12-17）
+
+查看器仍由“加载全校园”触发。清单可增加 `overview` 对象，和高清分块共用 `path`、`bytes` 字段，前者相对于清单地址解析，后者为 HTTP 解压后的 GLB 长度。鸟瞰 GLB 的场景根节点下每块一个 Mesh，名称为 `part_0` 至 `part_99`，编号与 `parts` 的数组下标一一对应。调整分块顺序时同步更新鸟瞰。没有鸟瞰、鸟瞰超过 12 秒仍未下载完成或解析校验失败时，直接按原方法加载高清模型。
+
+鸟瞰绘制第一帧后立即启动最多 6 个高清任务，仍串行解析并逐块显示。高清网格加入场景时隐藏对应的鸟瞰网格，视角保持稳定。全部成功后释放共享鸟瞰资源，个别失败时留住对应轮廓，重试会重新初始化。离开页面取消请求。完整浏览仍下载所有分块，放大缩小不会改变请求范围。
+
+### 生成与预览
+
+输入为原始 r091 m4 清单 `latest.json` 及解压后的 `0.glb` 至 `99.glb`。从原清单的绝对路径读取分块时启用 HTTP 自动解压，保留原清单以便核验各块 SHA-256。下例将下载的输入放在 `.cache/campus-source/`，构建产物位于 `artifacts/campus-m4-preview/`，两者不纳入 Git。工具使用独立目录，不需要增加网站生产依赖。
+
+```powershell
+$src = '.cache/campus-source'
+$out = 'artifacts/campus-m4-preview'
+npm install --prefix $src --ignore-scripts --no-audit --no-fund gltfpack@1.3.0
+python -m pip install --target "$src/pydeps" numpy==2.5.5 Pillow==13.0.0
+$env:PYTHONPATH = "$src/pydeps"
+$cli = "$src/node_modules/gltfpack/cli.js"
+python scripts/pack_campus.py $src $out --cli $cli
+python scripts/campus_overview.py $src $out $cli
+node scripts/check-campus.mjs $out
+node scripts/serve-campus.mjs $out
+```
+
+另开终端，执行以下命令后访问 `http://127.0.0.1:4194/campus/map`。重建清单后重启模型服务以刷新文件列表。
+
+```powershell
+$env:NUXT_PUBLIC_CAMPUS_MANIFEST_URL = 'http://127.0.0.1:4195/latest.json'
+node scripts/dev-preview.mjs --port 4194
+```
+
+- 高清处理使用 gltfpack 的 EXT_meshopt_compression，位置和 UV 量化为 16 位，法线 12 位，不启用减面。位置精度告警时尝试浮点量化。三角形数（含实例）或内嵌图片 SHA-256 集合不一致时依次尝试关闭量化、保留原始 GLB。量化可能影响接缝和纹理对齐。
+- 鸟瞰生成器只处理该批扁平化 GLB 格式。展开实例后按 1.5 个模型单位聚合顶点，保留近地面高度差，过滤小面和重复三角形，用材质底色和纹理平均色代替高清贴图。细节及颜色会在替换时发生变化。
+- 本次 100 块高清模型中，90 块启用 Meshopt，10 块保留原始 GLB。高清 gzip 合计 285,894,619 字节，鸟瞰 1,836,283 字节，合计比原 646,963,875 字节减少 55.53%。该统计不含清单、页面和 JS。鸟瞰 763,034 个三角形，高清 41,668,600 个三角形。
+- 检查工具校验 101 个资源的双重哈希和长度，使用站点自带的 Meshopt 解码器读回 586 个压缩缓冲区。Edge 中用 GLTFLoader 逐块解析全部资源并核对三角形数，实际查看器检查鸟瞰、六并发和前几块替换。模拟回归运行 `node scripts/qa-campus.cjs`，需要可解析的 Playwright、Edge 和预览服务，支持 `WIKI_QA_URL`。尚需复核所有楼栋近景、全量场景显存和真机帧率。
+
+### 新版资源与回退
+
+当前默认地址仍为原清单，兼容 Meshopt 的查看器可以先行部署。新版候选地址为 `https://models.wust.club/campus/r091-m4-meshopt-f144ace0f59c/manifest.json`，完成上传及公开校验后再切换。版本目录由源版本、材质修订及清单 SHA-256 前 12 位组成。上传时仅使用本地 `latest.json` 引用的 101 个文件，逐一读回校验后将这份清单以 `manifest.json` 名称放在同目录。模型文件已 gzip 压缩，发送 `Content-Encoding: gzip` 和 `Content-Type: model/gltf-binary`。不可变路径使用长期缓存。清单中 `gzip_bytes` 仅统计高清分块，鸟瞰另计。
+
+原 `https://models.wust.club/campus/latest.json` 供旧查看器使用。新版也支持旧清单，回退时将 `NUXT_PUBLIC_CAMPUS_MANIFEST_URL` 改为旧地址并重新部署，或回退网站部署。保留两个版本的资源，避免缓存中的页面失效。
