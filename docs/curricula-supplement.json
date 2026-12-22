@@ -1,5 +1,20 @@
 {
   "checked": "2026-10-02",
+  "contributions": [
+    {
+      "college": "城市建设学院",
+      "program": "智能建造",
+      "title": "2025级智能建造专业培养方案",
+      "version": "2025级（文件标注）",
+      "issue": "https://github.com/jiangescn/wust-wiki/issues/6",
+      "attachment": "https://github.com/user-attachments/files/36304597/08.pdf",
+      "path": "本科/城市建设学院/非官方渠道-用户提供/08智能建造.pdf",
+      "note": "由 FGFRN 通过 GitHub 议题 #6 提供。第 10 页课程修读进程表和第 11 页学分分布表标明四年制本科 2025 级。请以学院最终印发版为准。",
+      "pages": 18,
+      "bytes": 3108200,
+      "sha256": "45743a17a1be210069275f1bc5a34c32731baa411754666dd5c7920a66baff1c"
+    }
+  ],
   "documents": [
     {
       "level": "研究生",

@@ -217,10 +217,22 @@ const collections = (supplement.collections || []).map(item => {
   }
   return { ...file(item.path), title: item.title, version: item.version, sources: item.sources.map(official), note: item.note, schemes: item.schemes }
 })
+// Reviewed Issue attachments are already public. Keep their provenance separate from school URLs.
+for (const item of supplement.contributions) {
+  const { college, program, title, version, note, path, sha256, bytes } = item
+  const target = records.get(digest(`本科/${college}/${program}`).slice(0, 16))
+  if (!target || !title || !version || !note || !/^[0-9a-f]{64}$/.test(sha256)) throw new Error(`Invalid contribution: ${path}`)
+  const name = sha256.slice(0, 24) + '.pdf'
+  const pdf = readFileSync(resolve(publicRoot, name))
+  if (pdf.length !== bytes || digest(pdf) !== sha256 || pdf.subarray(0, 5).toString() !== '%PDF-') throw new Error(`Changed contribution: ${path}`)
+  assets.set(name, { path, sha256, bytes })
+  if (!target.documents.length) Object.assign(target, { status: '用户提供／版本待核', note, sources: [] })
+  add(target, { url: `/files/curricula/${name}`, format: 'PDF', title, version, provenance: '用户提供／版本待核', sources: [], note })
+}
 for (const item of records.values()) item.documents.sort((a, b) => Number(b.version.match(/20\d{2}/)?.[0] || 0) - Number(a.version.match(/20\d{2}/)?.[0] || 0))
 const catalog = { checked: supplement.checked, records: [...records.values()], collections }
 const userDocuments = new Set(catalog.records.flatMap(r => r.documents.filter(d => d.provenance === '用户提供／版本待核').map(d => d.url)))
-if (userDocuments.size !== 13) throw new Error('Review user-provided file coverage')
+if (userDocuments.size !== 13 + supplement.contributions.length) throw new Error('Review user-provided file coverage')
 for (const record of catalog.records) for (const doc of record.documents) {
   if (doc.provenance !== '用户提供／版本待核' && !doc.sources.length) throw new Error(`Missing official provenance: ${doc.title}`)
   if (doc.format === '网页' && !doc.url) throw new Error(`Missing page URL: ${doc.title}`)
