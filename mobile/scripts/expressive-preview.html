@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>武科大 Wiki · Material 3 Expressive</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f3f5fc;--fg:#181d2c;--muted:#505b73;--surface:#fff;--tint:#dbe6ff;--accent:#2455ce;--ink:#fff;--line:#dbe0ed}
+@media(prefers-color-scheme:dark){:root{--bg:#10131c;--fg:#eff1fa;--muted:#bfc8de;--surface:#202633;--tint:#233f79;--accent:#afc7ff;--ink:#002c78;--line:#343b4b}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+button,select{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:0;border-radius:12px;min-height:40px;padding:7px 14px;font-weight:600}
+button:hover{background:var(--tint)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true],button[aria-current=true]{background:var(--accent);color:var(--ink);border-radius:30px}
+button:disabled{opacity:.48;cursor:default;background:var(--surface)}
+header,main,footer{max-width:1176px;padding:0 24px;margin:auto}
+header{display:flex;align-items:center;gap:14px;margin-top:20px;margin-bottom:18px}
+header svg{width:48px;color:var(--accent);flex-shrink:0}
+h1,h2,p,figure{margin:0}
+h1{font-size:21px;letter-spacing:-.5px}
+h2{font-size:22px;letter-spacing:-.4px}
+p,figcaption,footer{font-size:13px;color:var(--muted)}
+#count{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+[hidden]{display:none!important}
+#play{display:flex;align-items:center;gap:7px;background:var(--tint);color:var(--fg);border-radius:28px;white-space:nowrap}
+#play svg{width:17px}
+#movie{padding:0;overflow:hidden;background:#10131c}
+#movie video{display:block;max-width:88vw;max-height:94svh;aspect-ratio:412/892}
+#movie.menu video{aspect-ratio:618/570}
+#movie button{background:var(--surface)}
+#compare{font-size:14px;background:var(--surface);max-width:100%;padding-inline:10px}
+main{display:grid;grid-template-columns:194px minmax(0,1fr);gap:30px}
+nav{display:flex;flex-direction:column;gap:3px;overflow:auto;max-height:max(530px,calc(100svh - 146px));scrollbar-width:thin;padding:4px;position:relative}
+nav b{font-size:12px;color:var(--muted);margin:16px 8px 3px}
+nav b:first-child{margin-top:0}
+nav button{text-align:left}
+.controls,.choices,.arrows{display:flex;align-items:center;gap:5px}
+.controls{justify-content:space-between;margin:0 0 12px;flex-wrap:wrap}
+.arrows button{font-size:20px;line-height:1;min-width:42px;border-radius:50px}
+.choices{font-size:14px}
+#pick{display:none}
+.pair{display:flex;gap:clamp(16px,3vw,44px);justify-content:center}
+figure{width:min(44%,412px,max(248px,calc((100svh - 206px)*.46188)));text-align:center}
+figcaption{font-weight:650;margin:0 0 9px}
+img{width:100%;display:block;border-radius:8% / 3.7%;box-shadow:0 0 0 1px var(--line),0 10px 25px #10131c12;cursor:zoom-in}
+footer{padding-top:18px;padding-bottom:16px;text-align:center}
+dialog{max-height:96svh;background:var(--surface);border-radius:22px;max-width:min(92vw,856px);padding:10px;border:1px solid var(--line)}
+dialog::backdrop{background:#0b1022c7}
+dialog img{cursor:zoom-out;border-radius:12px}
+dialog button{position:fixed;top:12px;right:12px;box-shadow:0 1px 10px #10131c33}
+@media(max-width:920px){nav,h2{display:none}#pick{display:block;max-width:55%}main{display:block}.controls{gap:10px}}
+@media(max-width:610px){#count{display:none}#play{margin-left:auto;font-size:13px;padding-inline:10px}header{gap:8px}header p{font-size:12px;max-width:190px}#compare{order:3;width:100%}header,main,footer{padding-left:14px;padding-right:14px}header{margin-top:12px;margin-bottom:12px}header svg{width:39px}h1{font-size:19px}.arrows{order:1}.choices{order:2;flex-basis:100%}.choices button{flex:1;padding-inline:4px}figure{width:min(100%,380px)}.pair{flex-direction:column;align-items:center}#pick{flex:1;max-width:70%}footer{font-size:12px}}
+header p,footer{text-wrap:balance}
+@media(min-width:611px) and (max-width:799px),(min-width:921px) and (max-width:1059px){
+  .controls{gap:9px}
+  .choices{order:3;flex-basis:100%}
+  .choices button,#pick{flex:1}
+  #compare{margin-left:auto}
+}
+@media(max-width:369px){header svg{width:32px}header #play svg{width:15px}header #play{gap:5px;padding-inline:9px}}
+</style>
+<header>
+<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 1Q27 1 31 6Q40 4 40 12Q48 16 44 23Q49 29 41 34Q41 43 32 42Q25 50 19 43Q10 45 9 37Q0 34 4 26Q-1 19 7 14Q6 5 16 6Q20 1 24 1"/><path fill="var(--ink)" d="M12 16Q18 14 23 19V33Q17 29 12 31ZM36 16Q30 14 25 19V33Q31 29 36 31Z"/></svg>
+<div><h1>武科大 Wiki</h1><p>Android · Material 3 Expressive</p></div>
+<p id="count"></p><button id="play" hidden><svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M3 1.5v15l13-7.5z"/></svg><span>播放动效</span></button></header>
+<main>
+<nav aria-label="页面目录"></nav>
+<section>
+<div class="controls">
+<h2 aria-live="polite"></h2>
+<select id="pick" aria-label="选择页面"></select>
+<select id="compare" aria-label="对照风格" hidden>
+<option value="old">与旧版对照</option><option value="plain">与纯 Material 对照</option>
+</select>
+<div class="choices" aria-label="对照方式">
+<button data-mode="both">浅色与深色</button><button data-mode="light">浅色前后</button><button data-mode="dark">深色前后</button>
+</div>
+<div class="arrows"><button id="prev" aria-label="上一个页面">←</button><button id="next" aria-label="下一个页面">→</button></div>
+</div>
+<div class="pair"><figure><figcaption></figcaption><img alt="" tabindex="0" role="button"></figure><figure><figcaption></figcaption><img alt="" tabindex="0" role="button"></figure></div>
+</section></main>
+<footer>Flutter 组件实绘 · 课程、教室、成绩、考试与系统主题色均为示例 · 点图放大，方向键切换页面</footer>
+<dialog id="zoom" aria-label="放大预览"><img alt=""><button>关闭</button></dialog>
+<dialog id="movie" aria-label="悬浮导航、课程详情与风格切换"><video muted controls playsinline preload="none" aria-label="Flutter 交互动效录制"></video><button aria-label="关闭视频">关闭</button></dialog>
+<script>
+const motion=/*VIDEO*/null;
+const menuMotion=/*MENU_VIDEO*/null;
+const screens=/*SCREENS*/[];
+const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+const nav=$('nav'), select=$('#pick'), zoom=$('#zoom'), compare=$('#compare'), movie=$('#movie');
+const liquid=!!screens[0]?.plainlight;
+let index=0,mode=liquid?'light':'both',group;
+if(liquid){
+  compare.hidden=false;
+  $('[data-mode="both"]').textContent='玻璃明暗';
+  $('[data-mode="light"]').textContent='浅色对照';
+  $('[data-mode="dark"]').textContent='深色对照';
+  compare.onchange=()=>{if(mode==='both')mode='light';show(index)};
+}
+function menuClip(){return Boolean(menuMotion && screens[index]?.key==='week-menu')}
+if(motion){
+  const video=$('video'), play=$('#play'), allLabel=movie.getAttribute('aria-label');
+  play.hidden=false;
+  play.onclick=()=>{
+    const menu=menuClip();
+    movie.classList.toggle('menu',menu);
+    movie.setAttribute('aria-label',menu?'课表菜单开合与滑选 · 半速':allLabel);
+    if(!video.hasAttribute('src')||video.dataset.clip!==(menu?'menu':'full')){
+      video.dataset.clip=menu?'menu':'full';
+      video.src=menu?menuMotion:motion;
+    }
+    movie.showModal();video.currentTime=0;video.play().catch(()=>{});
+  };
+  $('#movie button').onclick=()=>movie.close();
+  movie.onclick=e=>{if(e.target===movie)movie.close()};
+  movie.onclose=()=>video.pause();
+}
+screens.forEach(({group:name,label},i)=>{
+  if(!group||group.label!==name){
+    group=document.createElement('optgroup');group.label=name;select.append(group);
+    let heading=document.createElement('b');heading.textContent=name;nav.append(heading);
+  }
+  group.append(new Option(label,i));
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>show(i);nav.append(b);
+});
+function show(i){
+  index=(i+screens.length)%screens.length;
+  const page=screens[index];
+  $('#play span').textContent=menuClip()?'菜单慢放':'播放动效';
+  select.value=String(index);
+  $('h2').textContent=page.label;
+  $('#count').textContent=(index+1)+' / '+screens.length;
+  all('nav button').forEach((b,k)=>b.setAttribute('aria-current',k===index));
+  const active=$('nav [aria-current=true]');
+  if(active.offsetTop<nav.scrollTop||active.offsetTop+active.offsetHeight>nav.scrollTop+nav.clientHeight)active.scrollIntoView({block:'nearest'});
+  const classic=!!page.oldlight;
+  compare.options[0].disabled=!classic;
+  const prefix=liquid&&!classic?'plain':compare.value;
+  if(liquid)compare.value=prefix;
+  if(mode!=='both'&&!page[prefix+mode])mode='both';
+  all('[data-mode]').forEach(b=>{
+    const v=b.dataset.mode;
+    b.disabled=v!=='both'&&!page[prefix+v];
+    b.setAttribute('aria-pressed',mode===v);
+  });
+  const pair=mode==='both'?[['light',liquid?'液态玻璃 · 浅色':'浅色'],['dark',liquid?'液态玻璃 · 深色':'深色']]:
+    liquid?[[mode,'Material 3 Expressive + 液态玻璃'],[prefix+mode,prefix==='old'?'旧版界面':'Material 3 Expressive']]:
+    [['old'+mode,'改版前'],[mode,'Material 3 Expressive']];
+  all('figure').forEach((figure,n)=>{
+    const [key,caption]=pair[n], shot=figure.querySelector('img');
+    figure.querySelector('figcaption').textContent=caption;
+    shot.src=page[key];shot.alt=page.label+' · '+caption+'，点击放大';
+  });
+}
+select.onchange=()=>show(Number(select.value));
+all('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;show(index)});
+$('#prev').onclick=()=>show(index-1);$('#next').onclick=()=>show(index+1);
+all('figure img').forEach(img=>{
+  img.onclick=()=>{const big=$('#zoom img');big.src=img.src;big.alt=img.alt;zoom.showModal();zoom.scrollTop=0};
+  img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click()}};
+});
+zoom.onclick=()=>zoom.close();
+document.addEventListener('keydown',e=>{
+  if(zoom.open||movie.open||e.target instanceof HTMLSelectElement)return;
+  if(e.key==='ArrowLeft')show(index-1);
+  if(e.key==='ArrowRight')show(index+1);
+});
+if(screens.length)show(0);
+</script>
+</html>

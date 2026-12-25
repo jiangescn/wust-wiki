@@ -16,6 +16,8 @@ type BridgeMessage = {
 }
 
 const config = useRuntimeConfig()
+const reader = ref(false)
+const mounted = ref(false)
 const embedUrl = String(config.public.dormitoryEmbedUrl)
 const embedOrigin = new URL(embedUrl).origin
 const iframe = ref<HTMLIFrameElement>()
@@ -95,12 +97,17 @@ function submit() {
   iframe.value.contentWindow.postMessage({ source: 'wust-wiki', type: 'QINHUDORM_EMBED_QUERY', requestId, area: normalizedArea, room: normalizedRoom }, embedOrigin)
 }
 
-onMounted(() => window.addEventListener('message', handleMessage))
+onMounted(() => {
+  reader.value = !!document.getElementById('app-article')
+  mounted.value = true
+  if (!reader.value) window.addEventListener('message', handleMessage)
+})
 onBeforeUnmount(() => window.removeEventListener('message', handleMessage))
 </script>
 
 <template>
-  <section class="dormitory-lookup not-prose" aria-labelledby="dormitory-lookup-title">
+  <a v-if="reader" class="open-dorm not-prose" href="/tools/dorm">查宿舍</a>
+  <section v-else class="dormitory-lookup not-prose" aria-labelledby="dormitory-lookup-title">
     <h2 id="dormitory-lookup-title">沁湖宿舍类型查询</h2>
     <form class="dormitory-lookup-form" @submit.prevent="submit">
       <label><span>区域</span><select v-model="area" :disabled="isWorking"><option value="">请选择区域</option><option value="A">A 区</option><option value="B">B 区</option><option value="C">C 区</option><option value="D">D 区</option></select></label>
@@ -108,12 +115,13 @@ onBeforeUnmount(() => window.removeEventListener('message', handleMessage))
       <button type="submit" :disabled="isWorking || !ready">{{ isWorking ? '验证或查询中…' : '查询寝室' }}</button>
     </form>
     <p class="dormitory-lookup-status" aria-live="polite">{{ status }}</p>
-    <iframe ref="iframe" class="dormitory-lookup-frame" :class="{ 'dormitory-lookup-frame-active': isWorking }" :src="embedUrl" title="沁湖宿舍查询人机验证" />
+    <iframe v-if="mounted" ref="iframe" class="dormitory-lookup-frame" :class="{ 'dormitory-lookup-frame-active': isWorking }" :src="embedUrl" title="沁湖宿舍查询人机验证" />
     <div v-if="result" class="dormitory-lookup-result" aria-live="polite"><p>{{ result.area }} 区 · {{ result.room }}</p><strong>{{ typeLabels[result.type] }}</strong><span v-if="result.people !== null">{{ result.people }} 人</span><span v-else>该寝室暂无可靠的类型信息</span></div>
   </section>
 </template>
 
 <style scoped>
+.open-dorm { display: flex; align-items: center; justify-content: center; min-height: 3rem; border-radius: .75rem; font-weight: 700; background: var(--ui-bg-elevated); color: var(--ui-primary); }
 .dormitory-lookup { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--ui-border); border-radius: .75rem; background: var(--ui-bg); }
 .dormitory-lookup h2 { margin: 0; font-size: 1.15rem; }.dormitory-lookup-status { margin: .55rem 0 0; color: var(--ui-text-muted); font-size: .92rem; line-height: 1.6; }
 .dormitory-lookup-form { display: grid; grid-template-columns: 8rem minmax(0, 1fr) auto; gap: .75rem; align-items: end; margin-top: 1rem; }.dormitory-lookup-form label { display: grid; gap: .35rem; color: var(--ui-text); font-size: .88rem; font-weight: 600; }

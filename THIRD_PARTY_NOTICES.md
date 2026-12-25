@@ -73,6 +73,15 @@ Coder 已由自行实现替换为原版迁移：`vendor/xupt-wiki/` 保存上游
 
 通过 Nuxt layer 使用其文档布局、内容导航和搜索。`patches/docus@5.13.0.patch` 是类型兼容补丁，许可证见 `licenses/docus-MIT.txt`。
 
+## 安卓液态玻璃与按压动效
+
+- 培养方案阅读器直接使用 Flutter 团队的 [two_dimensional_scrollables 0.5.6](https://pub.dev/packages/two_dimensional_scrollables/versions/0.5.6) 的 `TableView` 实现懒加载、双向滚动、冻结首行与课程名列。合并表头处理、筛选、详情和正文切换位于 `mobile/lib/training_plan.dart` 与 `mobile/lib/training_plan_view.dart`。保留 [BSD-3-Clause 许可](mobile/licenses/two_dimensional_scrollables-LICENSE)。
+- 直接依赖 [liquid_glass_widgets 1.33.0](https://pub.dev/packages/liquid_glass_widgets/versions/1.33.0)。MIT 许可与内置引擎、着色器的分项声明见 [组件许可](mobile/licenses/liquid_glass_widgets-LICENSE)、[上游第三方声明](mobile/licenses/liquid_glass_widgets-THIRD_PARTY_NOTICES)与[引擎来源](mobile/licenses/liquid_glass_renderer-ATTRIBUTION.md)。其中 progressive_blur.frag 使用 Flutter Authors 的 BSD 风格许可。
+- [Motor 2.0.0](https://pub.dev/packages/motor/versions/2.0.0)、[fixed_ticker 0.2.1](https://pub.dev/packages/fixed_ticker/versions/0.2.1) 和 [cupertino_icons 1.0.8](https://pub.dev/packages/cupertino_icons/versions/1.0.8) 的 MIT 许可保存在 `mobile/licenses/`。
+- 课表菜单依赖 [prism_ui 0.2.0](https://pub.dev/packages/prism_ui/versions/0.2.0)。[弹出菜单运行副本](mobile/lib/third_party/prism_popup.dart) 源自 [popup.dart](https://github.com/chen08209/prism_ui/blob/9e728349ffc6c33b910be5fe602f8060d8cdc590/lib/popup.dart)，使用 GPL-3.0。沿用原版水滴合并轮廓、弹簧、来源图像交接、拖动选择与收回路径。将常驻毛玻璃调整为交互时的清透折射，适配 Material 主题、辅助功能、手势中断和中文菜单宽度。按钮装配参照 [FlClash 的工具栏菜单](https://github.com/concord-net/FlClash/blob/3bd22c49e67c1ae805a6278d102bd317435ad844/lib/ui/scaffold/scaffold_actions.dart#L256)。详见[来源说明](mobile/licenses/prism_ui-NOTICE)。
+- [prism_ui 的 navigation_dock.dart](https://github.com/chen08209/prism_ui/blob/9e728349ffc6c33b910be5fe602f8060d8cdc590/lib/navigation_dock.dart) 按 GPL-3.0 复用按压、指针悬停、阻尼拉伸及绘制变换。运行副本见 [prism_elastic_press.dart](mobile/lib/third_party/prism_elastic_press.dart)，适配过程见[来源声明](mobile/licenses/prism_ui-NOTICE)，许可全文见 [GPL-3.0](mobile/licenses/GPL-3.0.txt)。
+- [FlClash 的首页](https://github.com/concord-net/FlClash/blob/3bd22c49e67c1ae805a6278d102bd317435ad844/lib/pages/home.dart) 供参考悬浮导航、内容避让和动效分级。首页编辑按 GPL-3.0 复用 [dashboard/edit.dart](https://github.com/concord-net/FlClash/blob/3bd22c49e67c1ae805a6278d102bd317435ad844/lib/views/dashboard/edit.dart) 的 DashboardEditSway 和 DashboardEditLift 缩放部分。运行副本见 [flclash_dashboard_edit.dart](mobile/lib/third_party/flclash_dashboard_edit.dart)，[改动声明](mobile/licenses/FlClash-NOTICE)与 [GPL-3.0 许可](mobile/licenses/GPL-3.0.txt)同步随包分发。版本、适配与验证见[自定义首页记录](mobile/migration/touch-home.md)。
+
 ## 安卓高刷新率控制器：Wenku8 Flutter
 
 直接复用 [mikufoxxx/Wenku8_Flutter](https://github.com/mikufoxxx/Wenku8_Flutter) 提交 `ebcd7f1891b54a92fc045c372974d70ec829f10a` 的 `HighRefreshRateController.kt` 和 `RefreshRatePolicy.kt`。运行副本位于 `mobile/android/app/src/main/kotlin/com/wustacm/wiki/`，仅适配包名并为 Java 启动入口提供构造重载。原始快照见 `vendor/wenku8-high-refresh/`；上游许可和声明保留于 `mobile/licenses/Wenku8-LICENSE`、`Wenku8-NOTICE`，组合分发使用 GPL-3.0。生命周期装配、测试和记录由本项目补充。
@@ -81,8 +90,8 @@ Coder 已由自行实现替换为原版迁移：`vendor/xupt-wiki/` 保存上游
 
 来源：https://github.com/xiaoka520/WUSTFoundation ，固定提交 `f421a1e3d4da364cdf773b1bd54433e2630dd10b`。
 本机通行密钥增量适配自同仓库 `9d5451f78102276c9083bb819e7a881d0d0982e3` 的登录、登记与本机认证器协议，沿用 AGPL-3.0，细节见 `mobile/migration/school-passkey.md`。
-移动端按其认证协议、教务解析和校园服务行为移植为 Dart；Android 图像、OCR、加密及 WebView 为必要适配。0.6.0 不再打包 Swift 执行程序与运行库。原始 Swift 源码可查阅 [WUSTFoundation 上游固定提交](https://github.com/xiaoka520/WUSTFoundation/tree/f421a1e3d4da364cdf773b1bd54433e2630dd10b/Sources)，Dart 移植源码位于 `mobile/lib/foundation/`。
-该模块采用 AGPL-3.0，许可全文见 `mobile/licenses/AGPL-3.0.txt`；历史 Swift 快照及现有 ML Kit 等来源和许可见 `mobile/licenses/WUSTFoundation-NOTICE.md`。完整对应源码与本地 APK 一并交付。此新增模块的许可不更改网站文章和其他第三方素材各自的许可。
+移动端按其认证协议、教务解析和校园服务行为移植为 Dart；Android 图像、二维码、加密及 WebView 为必要适配。0.6.0 不再打包 Swift 执行程序与运行库。原始 Swift 源码可查阅 [WUSTFoundation 上游固定提交](https://github.com/xiaoka520/WUSTFoundation/tree/f421a1e3d4da364cdf773b1bd54433e2630dd10b/Sources)，Dart 移植源码位于 `mobile/lib/foundation/`。
+该模块采用 AGPL-3.0，许可全文见 `mobile/licenses/AGPL-3.0.txt`；历史 Swift 快照、旧版 ML Kit 等来源和许可见 `mobile/licenses/WUSTFoundation-NOTICE.md`。完整对应源码与本地 APK 一并交付。此新增模块的许可不更改网站文章和其他第三方素材各自的许可。
 
 ## 周边去处地图
 

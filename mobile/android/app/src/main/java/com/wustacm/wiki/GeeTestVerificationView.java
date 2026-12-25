@@ -43,7 +43,7 @@ final class GeeTestVerificationView implements PlatformView {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setTextZoom(100);
-        web.setBackgroundColor(Boolean.TRUE.equals(args.get("dark")) ? Color.rgb(35, 35, 41) : Color.WHITE);
+        web.setBackgroundColor(Boolean.TRUE.equals(args.get("dark")) ? Color.rgb(32, 38, 51) : Color.WHITE);
         web.addJavascriptInterface(new Bridge(), "WikiVerification");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {

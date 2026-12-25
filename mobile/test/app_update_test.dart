@@ -39,6 +39,26 @@ Map<String, Object> manifest(Uri uri) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('一次系统信息读取失败后，手动检查会重新尝试', () async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var calls = 0;
+    messenger.setMockMethodCallHandler(_channel, (call) async {
+      expect(call.method, 'wikiUpdateInfo');
+      calls++;
+      if (calls == 1) throw PlatformException(code: 'busy');
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+    final updater = WikiUpdater();
+    addTearDown(updater.dispose);
+    await updater.checkAutomatically();
+    await updater.check();
+    await updater.check();
+    expect(calls, 3);
+    expect(updater.phase, UpdatePhase.checkFailed);
+  });
+
   test('compares the installed version with the matching ABI', () {
     final uri = Uri.parse('https://download.wust.club/wiki/latest.json');
     final metadata = manifest(uri);

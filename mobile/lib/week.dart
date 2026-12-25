@@ -1,68 +1,34 @@
+import 'week_menu.dart';
+import 'balanced_text.dart';
 import 'school_operation_status.dart';
 import 'foundation/progress.dart';
+
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import 'academic.dart';
 import 'blog_surface.dart';
+import 'expressive.dart';
 import 'archive_motion.dart';
 import 'wiki_motion.dart';
 import 'wiki_page.dart';
 import 'local_academic.dart';
 import 'course_editor.dart';
+import 'course_tile.dart';
+import 'course_style_editor.dart';
+import 'wiki_style.dart';
+import 'wiki_glass.dart';
 import 'personal_schedule.dart';
 
 const _days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-typedef _Tone = ({Color fill, Color text});
-const _lightCourseColors = [
-  (0xff2478af, 0xffffffff),
-  (0xff83cfd6, 0xff13383e),
-  (0xfff1a1aa, 0xff482333),
-  (0xffbaa3de, 0xff312249),
-  (0xff87bff0, 0xff173750),
-  (0xff99d2b9, 0xff183c33),
-  (0xfff0c089, 0xff462d21),
-  (0xff9daee4, 0xff252e50),
-];
-
-// Catppuccin Mocha accents softened against the Wiki dark surface.
-const _mochaAccents = [
-  Color(0xff89b4fa), // Blue
-  Color(0xff94e2d5), // Teal
-  Color(0xffeba0ac), // Maroon
-  Color(0xffcba6f7), // Mauve
-  Color(0xff89dceb), // Sky
-  Color(0xffa6e3a1), // Green
-  Color(0xfffab387), // Peach
-  Color(0xfff5c2e7), // Pink
-  Color(0xfff9e2af), // Yellow
-  Color(0xffb4befe), // Lavender
-];
-
-_Tone _tone(int index, bool dark) {
-  final hue = (index * 137.508) % 360;
-  if (dark) {
-    final accent = index < _mochaAccents.length
-        ? _mochaAccents[index]
-        : HSLColor.fromAHSL(1, hue, .55, .80).toColor();
-    return (
-      fill: Color.lerp(const Color(0xff232329), accent, .28)!,
-      text: Color.lerp(accent, Colors.white, .59)!,
-    );
-  }
-  if (index < _lightCourseColors.length) {
-    final (fill, text) = _lightCourseColors[index];
-    return (fill: Color(fill), text: Color(text));
-  }
-  return (
-    fill: HSLColor.fromAHSL(1, hue, .60, .77).toColor(),
-    text: const Color(0xff202638),
-  );
-}
 
 class WeekPage extends StatefulWidget {
   final AcademicStore store;
-  const WeekPage(this.store, {super.key});
+  final int todayRequest;
+  final Future<void> Function(WikiDesign)? onDesign;
+  const WeekPage(this.store, {this.todayRequest = 0, this.onDesign, super.key});
   @override
   State<WeekPage> createState() => _WeekState();
 }
@@ -97,6 +63,20 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
   }
 
   @override
+  void didUpdateWidget(covariant WeekPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The home agenda explicitly points at today. Dock switches preserve browsing.
+    if (widget.todayRequest == oldWidget.todayRequest) return;
+    chosen = null;
+    picking = false;
+    outgoingWeek = null;
+    strip.value = 0;
+    weekMotion.value = 1;
+    dragOffset.value = drag = 0;
+    touch.clear();
+  }
+
+  @override
   void dispose() {
     weekMotion.dispose();
     dragOffset.dispose();
@@ -128,7 +108,7 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
 
   Future<void> sync() async {
     final store = widget.store;
-    if (!store.loggedIn || syncing) return;
+    if (syncing) return;
     setState(
       () => syncProgress = FoundationProgress(
         message: '正在查询课表',
@@ -138,7 +118,7 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
       ),
     );
     try {
-      await store.academicResult('schedule');
+      await syncAcademicSchedule(context, store);
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -151,9 +131,65 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
     }
   }
 
+  Future<void> customize({Lesson? lesson, int? index, int? week}) async {
+    final store = widget.store;
+    final save = widget.onDesign;
+    if (save == null) return;
+    final current = context.design;
+    final WikiDesign? next;
+    var manage = false;
+    if (lesson == null) {
+      next = await Navigator.of(context).push<WikiDesign>(
+        MaterialPageRoute(
+          builder: (_) => CourseStyleEditor(
+            initial: current,
+            lessons: store.displayedLessons.where((l) => l.placed).toList(),
+          ),
+        ),
+      );
+    } else {
+      final result = await editCourseLook(
+        context,
+        design: current,
+        course: lesson,
+        index: index!,
+        canManage: store.initialized,
+      );
+      next = result?.design;
+      manage = result?.manage ?? false;
+    }
+    if (next != null && mounted && next.encode() != current.encode()) {
+      final WikiDesign pending = next;
+      Future<bool> commit() async {
+        if (!mounted || !identical(context.design, current)) return false;
+        try {
+          await save(pending);
+          return true;
+        } on Exception {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('课表样式保存失败'),
+                action: SnackBarAction(label: '重试', onPressed: commit),
+              ),
+            );
+          }
+          return false;
+        }
+      }
+
+      if (!await commit()) return;
+    }
+    if (manage && mounted && lesson != null) {
+      await editCourse(week!, source: lesson, edit: lesson is PersonalLesson);
+    }
+  }
+
   Future<void> option(String value) async {
     final store = widget.store;
-    if (value == 'export') {
+    if (value == 'style') {
+      await customize();
+    } else if (value == 'export') {
       await Navigator.of(context).push(
         WikiRoute(
           FoundationResourcePage(store, 'raw-schedule', '导出原始课表'),
@@ -214,7 +250,12 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
     dragOffset.value = 0;
   }
 
-  Future<void> editCourse(int week, {Lesson? source, bool edit = false}) async {
+  Future<void> editCourse(
+    int week, {
+    Lesson? source,
+    bool edit = false,
+    CourseSlot? slot,
+  }) async {
     if (!mounted || !widget.store.initialized) return;
     await openCourseEditor(
       context,
@@ -222,6 +263,7 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
       week,
       source: source,
       edit: edit,
+      slot: slot,
     );
     if (mounted) setState(() {});
   }
@@ -248,135 +290,177 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
     final start = store.courseWeekStart(week);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final axis = MediaQuery.sizeOf(context).width < 350 ? 40.0 : 45.0;
+    final titleBar = context.design.resolve(
+      ColorZone.weekBar,
+      colors,
+      parent: ColorZone.appBar,
+      fill: Theme.of(context).scaffoldBackgroundColor,
+    );
     final headerStyle = TextStyle(
-      color: colors.onSurfaceVariant,
+      color: titleBar.muted,
       fontSize: 12,
       fontWeight: FontWeight.w500,
     );
     final year = term['schoolYear']?.toString() ?? '';
     final semester = term['semester']?.toString() ?? '';
     final campus = store.campus == 'qingshan' ? '青山' : '黄家湖';
+    final classic = WikiStyle.classic(context);
     final headerSubtitle = [
       if (year.isNotEmpty) year,
       if (semester.isNotEmpty) '第${semester}学期',
       campus + '作息',
     ].join(' · ');
+    final subtitleBelow =
+        MediaQuery.sizeOf(context).width -
+            (current != null && current != week ? 214 : 166) <
+        MediaQuery.textScalerOf(context).scale(12) * 17;
+    final subtitle = ArchivePart(
+      start: .24,
+      end: .94,
+      axis: ArchiveRevealAxis.vertical,
+      travel: const Offset(0, 5),
+      child: BalancedText(headerSubtitle, style: headerStyle),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 6, 6),
-          child: Row(
-            children: [
-              Flexible(
-                fit: FlexFit.tight,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Tooltip(
-                      message: '选择教学周',
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: toggleStrip,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: ArchivePart(
-                                  travel: const Offset(-9, 0),
-                                  child: Text(
-                                    '第 $week 周',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 27,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.15,
-                                      color: colors.onSurface,
-                                    ),
+        ColoredBox(
+          color: titleBar.fill,
+          child: IconTheme.merge(
+            data: IconThemeData(
+              color: titleBar.accentChanged ? titleBar.emphasis : titleBar.ink,
+            ),
+            child: Padding(
+              padding: classic
+                  ? const EdgeInsets.fromLTRB(14, 8, 6, 6)
+                  : const EdgeInsets.fromLTRB(16, 8, 6, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        fit: FlexFit.tight,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Tooltip(
+                              message: '选择教学周',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: toggleStrip,
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
+                                  ),
+                                  alignment: Alignment.centerLeft,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: ArchivePart(
+                                          travel: const Offset(-9, 0),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: Alignment.centerLeft,
+                                            child: Text(
+                                              '第 $week 周',
+                                              maxLines: 1,
+
+                                              style: TextStyle(
+                                                fontSize: classic ? 27 : 30,
+                                                fontWeight: FontWeight.w800,
+                                                height: 1.15,
+                                                color: titleBar.ink,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      RotationTransition(
+                                        turns: stripEase.drive(
+                                          Tween(begin: 0.0, end: .5),
+                                        ),
+                                        child: classic
+                                            ? Icon(
+                                                Icons.keyboard_arrow_down,
+                                                color: colors.primary,
+                                                size: 22,
+                                              )
+                                            : Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 5,
+                                                    ),
+                                                child: CircleAvatar(
+                                                  radius: 13,
+                                                  backgroundColor:
+                                                      colors.primaryContainer,
+                                                  foregroundColor:
+                                                      colors.onPrimaryContainer,
+                                                  child: const Icon(
+                                                    Icons
+                                                        .keyboard_arrow_down_rounded,
+                                                    size: 22,
+                                                  ),
+                                                ),
+                                              ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                              RotationTransition(
-                                turns: stripEase.drive(
-                                  Tween(begin: 0.0, end: .5),
-                                ),
-                                child: Icon(
-                                  Icons.keyboard_arrow_down,
-                                  color: colors.primary,
-                                  size: 22,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                            if (!subtitleBelow) subtitle,
+                          ],
                         ),
                       ),
-                    ),
-                    ArchivePart(
-                      start: .24,
-                      end: .94,
-                      axis: ArchiveRevealAxis.vertical,
-                      travel: const Offset(0, 5),
-                      child: Text(
-                        headerSubtitle,
-                        style: headerStyle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      if (current != null && current != week)
+                        IconButton(
+                          tooltip: '回到本周',
+                          onPressed: () => select(null),
+                          icon: const Icon(Icons.today_outlined),
+                        ),
+                      IconButton(
+                        style: classic
+                            ? null
+                            : IconButton.styleFrom(
+                                backgroundColor: titleBar.accent,
+                                foregroundColor: titleBar.onAccent,
+                              ),
+                        tooltip: '添加课程',
+                        onPressed: store.initialized
+                            ? () => editCourse(week)
+                            : null,
+                        icon: const Icon(Icons.add),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              if (current != null && current != week)
-                IconButton(
-                  tooltip: '回到本周',
-                  onPressed: () => select(null),
-                  icon: const Icon(Icons.today_outlined),
-                ),
-              IconButton(
-                tooltip: '添加课程',
-                onPressed: store.initialized ? () => editCourse(week) : null,
-                icon: const Icon(Icons.add),
-              ),
-              IconButton(
-                tooltip: '同步课表',
-                onPressed: syncing
-                    ? null
-                    : () {
-                        if (store.loggedIn) {
-                          sync();
-                        } else {
-                          final messenger = ScaffoldMessenger.of(context);
-                          messenger.hideCurrentSnackBar();
-                          messenger.showSnackBar(
-                            const SnackBar(content: Text('请先在「个人」登录')),
-                          );
-                        }
-                      },
-                icon: const Icon(Icons.sync_rounded),
-              ),
-              PopupMenuButton<String>(
-                tooltip: '课表设置',
-                onSelected: option,
-                itemBuilder: (_) => [
-                  for (final c in {
-                    'huangjiahu': '黄家湖',
-                    'qingshan': '青山',
-                  }.entries)
-                    CheckedPopupMenuItem(
-                      value: c.key,
-                      checked: store.campus == c.key,
-                      child: Text('${c.value}校区作息'),
-                    ),
-                  if (store.schedule != null)
-                    const PopupMenuItem(value: 'clear', child: Text('清除教务缓存')),
-                  if (store.loggedIn)
-                    const PopupMenuItem(value: 'export', child: Text('导出原始课表')),
+                      IconButton(
+                        style: classic
+                            ? null
+                            : IconButton.styleFrom(
+                                backgroundColor: colors.surfaceContainerHigh,
+                                foregroundColor: colors.onSurface,
+                              ),
+                        tooltip: '同步课表',
+                        onPressed: syncing ? null : sync,
+                        icon: const Icon(Icons.sync_rounded),
+                      ),
+                      WeekMenu(
+                        campus: store.campus,
+                        canClear: store.schedule != null,
+                        canExport: store.loggedIn,
+                        canCustomize: widget.onDesign != null,
+                        onSelected: option,
+                      ),
+                    ],
+                  ),
+                  if (subtitleBelow) subtitle,
                 ],
               ),
-            ],
+            ),
           ),
         ),
         Padding(
@@ -384,6 +468,9 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
           child: SchoolOperationStatus(
             store.foundation,
             fallback: syncProgress,
+            resources: syncProgress == null
+                ? const {}
+                : const {'inspect', 'schedule'},
           ),
         ),
         AnimatedBuilder(
@@ -402,7 +489,7 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
                   child: IgnorePointer(
                     ignoring: !picking,
                     child: SizeTransition(
-                      axisAlignment: -1,
+                      alignment: Alignment.topCenter,
                       sizeFactor: stripEase,
                       child: child,
                     ),
@@ -415,38 +502,85 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
             child: ArchivePart.staggered(
               2,
               child: BlogPanel(
-                Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_month_outlined,
-                      color: colors.primary,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        store.schedule == null
-                            ? store.loggedIn
-                                  ? '尚未同步课表'
-                                  : '登录后可同步课表'
-                            : allLessons.isEmpty
-                            ? '本学期暂无排课'
-                            : '排课时间待确认',
-                        style: TextStyle(color: colors.onSurface, fontSize: 13),
+                InkWell(
+                  onTap: store.schedule == null && !syncing ? sync : null,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_month_outlined,
+                            color: colors.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              store.schedule == null
+                                  ? store.syncingSchedule || syncing
+                                        ? '正在同步课表…'
+                                        : store.needsVerification
+                                        ? '继续验证并同步'
+                                        : store.needsLogin
+                                        ? '登录并同步课表'
+                                        : '同步课表'
+                                  : allLessons.isEmpty
+                                  ? '本学期暂无排课'
+                                  : '排课时间待确认',
+                              style: TextStyle(
+                                color: colors.onSurface,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          if (store.schedule == null)
+                            Icon(Icons.chevron_right, color: colors.primary),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
+                padding: EdgeInsets.zero,
               ),
             ),
           ),
         ArchivePart.staggered(
           1,
-          child: _DateHeader(axis: axis, start: start, today: today),
+          child: _DateHeader(
+            axis: axis,
+            start: start,
+            today: today,
+            openDay: (day) async {
+              final data = await nativeData;
+              if (!context.mounted) return;
+              final items =
+                  lessons
+                      .where((l) => l.day == day && l.weeks!.contains(week))
+                      .toList()
+                    ..sort(
+                      (a, b) => a.sections!.first.compareTo(b.sections!.first),
+                    );
+              await showCourseDetails(
+                context,
+                lessons: items,
+                colors: courseColors,
+                week: week,
+                day: day,
+                times: data['times'][store.campus] as List,
+                campus: campus,
+                onManage: store.initialized
+                    ? (lesson, edit) =>
+                          editCourse(week, source: lesson, edit: edit)
+                    : null,
+              );
+            },
+          ),
         ),
         Expanded(
           child: FutureBuilder<Json>(
@@ -483,11 +617,25 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
                                   .where(
                                     (l) =>
                                         l.day == day &&
-                                        (l is! PersonalLesson ||
+                                        (l is! PersonalLesson &&
+                                                context
+                                                    .design
+                                                    .courses
+                                                    .otherWeeks ||
                                             l.weeks!.contains(page)),
                                   )
                                   .toList(),
                               campus: campus,
+                              onLook: widget.onDesign == null
+                                  ? null
+                                  : (lesson) => customize(
+                                      lesson: lesson,
+                                      index: courseColors[lesson.name],
+                                      week: page,
+                                    ),
+                              onAdd: store.initialized
+                                  ? (slot) => editCourse(page, slot: slot)
+                                  : null,
                               onManage: store.initialized
                                   ? (lesson, edit) => editCourse(
                                       page,
@@ -719,7 +867,9 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
       ListTile(
         leading: const Icon(Icons.event_note_outlined),
         title: Text(l.name),
-        subtitle: Text('排课时间待确认 · ${l.data['weeks'] ?? ''} ${l.place}'),
+        subtitle: Text(
+          '排课时间待确认 · ${l.data['weeks'] ?? ''} ${l.timetablePlace}',
+        ),
         trailing: IconButton(
           tooltip: '添加上课时间',
           onPressed: widget.store.initialized
@@ -740,7 +890,9 @@ class _DateHeader extends StatelessWidget {
   final double axis;
   final DateTime? start;
   final DateTime today;
+  final ValueChanged<int> openDay;
   const _DateHeader({
+    required this.openDay,
     required this.axis,
     required this.start,
     required this.today,
@@ -776,44 +928,63 @@ class _DateHeader extends StatelessWidget {
                   final date = start?.add(Duration(days: d)),
                       active = date == today;
                   final col = active ? c.onPrimary : c.onSurface;
-                  return Container(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 1,
-                      vertical: 4,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 6,
-                      horizontal: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: active ? c.primary : null,
+                  return Tooltip(
+                    message: '查看${_days[d]}全天课程',
+                    child: InkWell(
+                      onTap: () => openDay(d + 1),
                       borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Column(
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            _days[d],
-                            style: TextStyle(
-                              color: col,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 1,
+                          vertical: 2,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 6,
+                          horizontal: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? c.primary
+                              : WikiStyle.classic(context)
+                              ? null
+                              : c.surfaceContainer,
+                          borderRadius: BorderRadius.circular(
+                            WikiStyle.classic(context)
+                                ? 10
+                                : active
+                                ? 28
+                                : 14,
                           ),
                         ),
-                        if (date != null)
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${date.month}/${date.day}',
-                              style: TextStyle(
-                                color: active ? col : c.onSurfaceVariant,
-                                fontSize: 11,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _days[d],
+                                style: TextStyle(
+                                  color: col,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
+                            if (date != null)
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${date.month}/${date.day}',
+                                  style: TextStyle(
+                                    color: active ? col : c.onSurfaceVariant,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   );
                 },
@@ -942,11 +1113,18 @@ class _WeekPickerState extends State<_WeekPicker> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(1.5, 2, 1.5, 7),
                 child: Material(
-                  color: selected ? c.primaryContainer : c.surface,
-                  borderRadius: BorderRadius.circular(10),
+                  color: WikiStyle.classic(context)
+                      ? (selected ? c.primaryContainer : c.surface)
+                      : (selected ? c.primary : c.surfaceContainer),
+                  borderRadius: BorderRadius.circular(
+                    selected && !WikiStyle.classic(context) ? 20 : 10,
+                  ),
+                  animationDuration: WikiMotion.reduced(context)
+                      ? Duration.zero
+                      : WikiMotion.contact,
+                  clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => widget.select(n),
-                    borderRadius: BorderRadius.circular(10),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -960,7 +1138,9 @@ class _WeekPickerState extends State<_WeekPicker> {
                                 margin: const EdgeInsets.only(right: 2),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: c.primary,
+                                  color: selected && !WikiStyle.classic(context)
+                                      ? c.onPrimary
+                                      : c.primary,
                                 ),
                               ),
                             Flexible(
@@ -970,6 +1150,10 @@ class _WeekPickerState extends State<_WeekPicker> {
                                   '第 $n 周',
                                   style: TextStyle(
                                     fontSize: 12,
+                                    color:
+                                        selected && !WikiStyle.classic(context)
+                                        ? c.onPrimary
+                                        : c.onSurface,
                                     fontWeight: selected
                                         ? FontWeight.bold
                                         : FontWeight.normal,
@@ -988,8 +1172,12 @@ class _WeekPickerState extends State<_WeekPicker> {
                             child: CustomPaint(
                               painter: _WeekPreview(
                                 occupied,
-                                c.primary,
-                                c.outlineVariant,
+                                selected && !WikiStyle.classic(context)
+                                    ? c.onPrimary
+                                    : c.primary,
+                                selected && !WikiStyle.classic(context)
+                                    ? c.onPrimary.withValues(alpha: .25)
+                                    : c.outlineVariant,
                               ),
                             ),
                           ),
@@ -1046,7 +1234,11 @@ class _DayColumn extends StatelessWidget {
   final Map<String, int> colors;
   final _CourseTouch touch;
   final void Function(Lesson, bool)? onManage;
+  final ValueChanged<CourseSlot>? onAdd;
+  final ValueChanged<Lesson>? onLook;
   const _DayColumn({
+    required this.onAdd,
+    required this.onLook,
     required this.touch,
     required this.colors,
     required this.day,
@@ -1070,7 +1262,26 @@ class _DayColumn extends StatelessWidget {
         slot.where((l) => l.weeks!.contains(week)).toList(),
     ];
     Lesson? front(int i) => active[i].firstOrNull ?? slots[i].firstOrNull;
-    final blocks = <Widget>[];
+    // Course cards are painted above this target and win hit testing.
+    // The local y coordinate already accounts for scroll and font scaling.
+    final blocks = <Widget>[
+      if (onAdd != null && times.isNotEmpty)
+        Positioned.fill(
+          child: GestureDetector(
+            key: ValueKey('week-empty-$day'),
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onLongPressStart: (event) {
+              final index = (event.localPosition.dy / unit).floor();
+              if (index < 0 || index >= slots.length || slots[index].isNotEmpty)
+                return;
+              final first = index ~/ 2 * 2 + 1;
+              if (first + 1 > times.length) return;
+              onAdd!((day: day, first: first, last: first + 1));
+            },
+          ),
+        ),
+    ];
     for (int i = 0; i < sections;) {
       final from = i, course = front(i);
       i++;
@@ -1106,23 +1317,19 @@ class _DayColumn extends StatelessWidget {
             grey: grey,
             alternate: alternate,
             extra: activeMembers.length - 1,
-            open: () async {
-              final action = await showWikiSheet<(Lesson, bool)>(
-                context,
-                (_) => _CourseDetails(
-                  colors: colors,
-                  lessons: all,
-                  week: week,
-                  day: day,
-                  from: from + 1,
-                  to: end,
-                  times: times,
-                  campus: campus,
-                  canManage: onManage != null,
-                ),
-              );
-              if (action != null) onManage?.call(action.$1, action.$2);
-            },
+            onLongPress: onLook == null ? null : () => onLook!(course),
+            open: () => showCourseDetails(
+              context,
+              colors: colors,
+              lessons: all,
+              week: week,
+              day: day,
+              from: from + 1,
+              to: end,
+              times: times,
+              campus: campus,
+              onManage: onManage,
+            ),
           ),
         ),
       );
@@ -1177,216 +1384,73 @@ class _CourseCard extends StatelessWidget {
     required this.alternate,
     required this.extra,
     required this.open,
+    required this.onLongPress,
   });
   final Lesson course;
   final bool grey, alternate;
   final int extra;
   final VoidCallback open;
+  final VoidCallback? onLongPress;
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final tone = _tone(colorIndex, dark);
-    final bg = grey
-        ? (dark ? const Color(0xff323844) : const Color(0xffdce1e5))
-        : tone.fill;
-    final fg = grey
-        ? (dark ? const Color(0xffb4beca) : const Color(0xff586370))
-        : tone.text;
-    final label = [
-      course.name,
-      course.place,
-      if (course case final PersonalLesson personal) personal.sourceLabel,
-      if (grey) '其他周',
-      if (extra > 0) '本周另有 $extra 门课',
-      if (alternate) '其他周还有其他课程',
-    ].where((s) => s.isNotEmpty).join('，');
+    final liquid = WikiStyle.glass(context);
+    final content = CourseTile(
+      course: course,
+      colorIndex: colorIndex,
+      grey: grey,
+      alternate: alternate,
+      extra: extra,
+      open: open,
+      onLongPress: onLongPress,
+      onHighlightChanged: (down) {
+        if (!liquid && !MediaQuery.disableAnimationsOf(context)) {
+          touch.highlight(slot, down);
+        }
+      },
+      onTapCancel: () {
+        if (touch.active.value == slot) touch.clear();
+      },
+    );
+    if (liquid) return WikiElastic(growth: 4, pull: 4, child: content);
     return ValueListenableBuilder<(Lesson, int)?>(
       valueListenable: touch.active,
       builder: (_, active, child) => ScaleTransition(
         scale: active == slot ? touch.scale : const AlwaysStoppedAnimation(1.0),
         child: child,
       ),
-      child: Semantics(
-        button: true,
-        label: label,
-        onTap: open,
-        child: ExcludeSemantics(
-          child: Material(
-            color: bg,
-            borderRadius: BorderRadius.circular(8),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              splashFactory: WikiMotion.reduced(context)
-                  ? NoSplash.splashFactory
-                  : InkRipple.splashFactory,
-              splashColor: fg.withValues(alpha: .22),
-              highlightColor: Colors.transparent,
-              onHighlightChanged: (down) {
-                if (!MediaQuery.disableAnimationsOf(context))
-                  touch.highlight(slot, down);
-              },
-              onTapCancel: () {
-                if (touch.active.value == slot) touch.clear();
-              },
-              onTap: open,
-              child: LayoutBuilder(
-                builder: (context, bounds) {
-                  final systemScale = MediaQuery.textScalerOf(context);
-                  // Keep two Chinese characters across the narrowest columns. Full course
-                  // details below use the system scale without a cap.
-                  final cellScaler = systemScale.clamp(
-                    maxScaleFactor: math
-                        .max(1.0, (bounds.maxWidth - 9) / 27)
-                        .clamp(1, 1.25)
-                        .toDouble(),
-                  );
-                  final pad = alternate || extra > 0 ? 7.0 : 4.0;
-                  const gap = 4.0;
-                  final nameStyle = TextStyle(
-                    fontSize: 12.5,
-                    height: 1.18,
-                    color: fg,
-                    fontWeight: grey ? FontWeight.w500 : FontWeight.w600,
-                  );
-                  final placeStyle = TextStyle(
-                    fontSize: 11.5,
-                    height: 1.18,
-                    color: fg.withValues(alpha: .93),
-                    fontWeight: FontWeight.w400,
-                  );
-                  final room = course.place.replaceAllMapped(
-                    RegExp(r'([楼区馆])(?=[A-Za-z0-9])'),
-                    (m) => '${m[0]}​',
-                  );
-                  final nameLine =
-                      cellScaler.scale(nameStyle.fontSize!) * nameStyle.height!;
-                  final roomLine =
-                      cellScaler.scale(placeStyle.fontSize!) *
-                      placeStyle.height!;
-                  final available = bounds.maxHeight - 2 * pad - 3;
-                  // Keep a line for the title, then reserve only the room lines
-                  // the actual text needs at this column width.
-                  final roomCapacity = math.max(
-                    0,
-                    (available - 2 * nameLine - gap) ~/ roomLine,
-                  );
-                  final painter = TextPainter(
-                    text: TextSpan(text: room, style: placeStyle),
-                    textDirection: Directionality.of(context),
-                    textScaler: cellScaler,
-                    maxLines: 3,
-                  )..layout(maxWidth: math.max(0, bounds.maxWidth - 6));
-                  final roomLines = room.isEmpty
-                      ? 0
-                      : math.min(
-                          roomCapacity,
-                          painter.computeLineMetrics().length,
-                        );
-                  painter.dispose();
-                  final nameSpace =
-                      available -
-                      (roomLines == 0 ? 0 : gap + roomLines * roomLine);
-                  final nameLines = (nameSpace ~/ nameLine).clamp(
-                    1,
-                    roomLines > 0 ? 3 : 4,
-                  );
-
-                  Widget centered(String text, TextStyle style, int lines) =>
-                      Text(
-                        text,
-                        textScaler: cellScaler,
-                        textAlign: TextAlign.center,
-                        maxLines: lines,
-                        overflow: TextOverflow.ellipsis,
-                        style: style,
-                        strutStyle: StrutStyle.fromTextStyle(
-                          style,
-                          forceStrutHeight: true,
-                        ),
-                      );
-
-                  return Stack(
-                    children: [
-                      Positioned.fill(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 3,
-                            vertical: pad,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              centered(
-                                course.name.trim(),
-                                nameStyle,
-                                nameLines,
-                              ),
-                              if (roomLines > 0) ...[
-                                const SizedBox(height: gap),
-                                centered(room, placeStyle, roomLines),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (alternate)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: CustomPaint(
-                            key: const ValueKey('other-week-corner'),
-                            painter: _OtherWeekCorner(
-                              dark
-                                  ? const Color(0xffe9e6ef)
-                                  : Color.lerp(bg, fg, .68)!,
-                            ),
-                            size: const Size.square(8),
-                          ),
-                        ),
-                      if (extra > 0)
-                        Positioned(
-                          left: 2,
-                          top: 1,
-                          child: Text(
-                            '+$extra',
-                            textScaler: TextScaler.noScaling,
-                            style: TextStyle(
-                              fontSize: 9,
-                              height: 1,
-                              color: fg,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: content,
     );
   }
 }
 
-class _OtherWeekCorner extends CustomPainter {
-  const _OtherWeekCorner(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final triangle = Path()
-      ..moveTo(size.width, 0)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(triangle, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_OtherWeekCorner oldDelegate) =>
-      oldDelegate.color != color;
+/// The week grid, day heading and home agenda all open this same sheet.
+Future<void> showCourseDetails(
+  BuildContext context, {
+  required Map<String, int> colors,
+  required List<Lesson> lessons,
+  required int week,
+  required int day,
+  int? from,
+  int? to,
+  required List times,
+  required String campus,
+  required void Function(Lesson, bool)? onManage,
+}) async {
+  final action = await showWikiSheet<(Lesson, bool)>(
+    context,
+    (_) => _CourseDetails(
+      colors: colors,
+      lessons: lessons,
+      week: week,
+      day: day,
+      from: from,
+      to: to,
+      times: times,
+      campus: campus,
+      canManage: onManage != null,
+    ),
+  );
+  if (action != null && context.mounted) onManage?.call(action.$1, action.$2);
 }
 
 class _CourseDetails extends StatelessWidget {
@@ -1403,17 +1467,30 @@ class _CourseDetails extends StatelessWidget {
     required this.canManage,
   });
   final List<Lesson> lessons;
-  final int week, day, from, to;
+  final int week, day;
+  final int? from, to;
   final List times;
   final String campus;
   final bool canManage;
+
+  String dayTimes(Lesson lesson) {
+    final labels = [
+      for (final range in consecutiveRanges(lesson.sections!))
+        if (range.end <= times.length)
+          '${times[range.start - 1][0]}–${times[range.end - 1][1]}'
+        else
+          '第 ${range.start == range.end ? range.start : "${range.start}–${range.end}"} 节',
+    ];
+    return '${labels.join('、')} · ${campus}作息';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
-    final time = to <= times.length
+    final from = this.from, to = this.to;
+    final time = from != null && to != null && to <= times.length
         ? '${times[from - 1][0]}–${times[to - 1][1]}'
         : '';
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return SafeArea(
       top: false,
       child: ConstrainedBox(
@@ -1427,11 +1504,18 @@ class _CourseDetails extends StatelessWidget {
             ArchivePart(
               start: .12,
               end: .78,
-              child: Text(
-                '${_days[day - 1]} · 第 ${from == to ? from : "$from–$to"} 节',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    from == null
+                        ? '${_days[day - 1]} · 第 $week 周'
+                        : '${_days[day - 1]} · 第 ${from == to ? from : "$from–$to"} 节',
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
               ),
             ),
             if (time.isNotEmpty)
@@ -1442,20 +1526,29 @@ class _CourseDetails extends StatelessWidget {
                   end: .90,
                   travel: const Offset(-8, 0),
                   child: Text(
-                    '$time · ${campus}作息',
+                    MediaQuery.textScalerOf(context).scale(14) > 21
+                        ? '$time\n${campus}作息'
+                        : '$time · ${campus}作息',
                     style: TextStyle(color: c.onSurfaceVariant),
                   ),
                 ),
               ),
             const SizedBox(height: 14),
+            if (lessons.isEmpty) const Text('当天没有已安排的课程'),
             for (final l in lessons)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: c.surfaceContainerLow,
-                    border: Border.all(color: c.outlineVariant),
-                    borderRadius: BorderRadius.circular(14),
+                    color: WikiStyle.classic(context)
+                        ? c.surfaceContainerLow
+                        : c.panel,
+                    border: WikiStyle.classic(context)
+                        ? Border.all(color: c.outlineVariant)
+                        : null,
+                    borderRadius: BorderRadius.circular(
+                      WikiStyle.classic(context) ? 14 : 24,
+                    ),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
@@ -1468,7 +1561,13 @@ class _CourseDetails extends StatelessWidget {
                               width: 4,
                               height: 20,
                               decoration: BoxDecoration(
-                                color: _tone(colors[l.name]!, dark).fill,
+                                color: courseCellColors(
+                                  context.design,
+                                  c,
+                                  l.name,
+                                  colors[l.name]!,
+                                  classic: WikiStyle.classic(context),
+                                ).accent,
                                 borderRadius: BorderRadius.circular(3),
                               ),
                             ),
@@ -1478,7 +1577,7 @@ class _CourseDetails extends StatelessWidget {
                                 start: .28,
                                 end: .96,
                                 travel: const Offset(-8, 0),
-                                child: Text(
+                                child: BalancedText(
                                   l.name,
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(fontWeight: FontWeight.w700),
@@ -1486,13 +1585,37 @@ class _CourseDetails extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              l.weeks!.contains(week) ? '本周' : '其他周',
-                              style: TextStyle(
-                                color: c.onSurfaceVariant,
-                                fontSize: 12,
+                            if (WikiStyle.classic(context))
+                              Text(
+                                l.weeks!.contains(week) ? '本周' : '其他周',
+                                style: TextStyle(
+                                  color: c.onSurfaceVariant,
+                                  fontSize: 12,
+                                ),
+                              )
+                            else
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: l.weeks!.contains(week)
+                                      ? c.primaryContainer
+                                      : c.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                child: Text(
+                                  l.weeks!.contains(week) ? '本周' : '其他周',
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: l.weeks!.contains(week)
+                                            ? c.onPrimaryContainer
+                                            : c.onSurfaceVariant,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
                               ),
-                            ),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -1503,7 +1626,9 @@ class _CourseDetails extends StatelessWidget {
                             time: PersonalTime(:final date?),
                           ))
                             '上课日期': dateLabel(date),
-                          if (l.place.isNotEmpty) '教室': l.place,
+                          if (from == null) '时间': dayTimes(l),
+                          if (l.timetablePlace.isNotEmpty)
+                            '教室': l.timetablePlace,
                           if ((l.data['teacher'] ?? '')
                               .toString()
                               .trim()
@@ -1527,11 +1652,15 @@ class _CourseDetails extends StatelessWidget {
                           '周次': l is PersonalLesson
                               ? formatNumberRanges(l.weeks!)
                               : '${l.data['weeks']}',
-                          '节次':
-                              '${_days[l.day - 1]} · 第 ${formatNumberRanges(l.sections!)} 节',
-                          if (l case PersonalLesson(
-                            :final course,
-                          ) when course.note.isNotEmpty)
+                          if (from == null ||
+                              l.day != day ||
+                              l.sections!.first != from ||
+                              l.sections!.last != to ||
+                              l.sections!.length != to! - from + 1)
+                            '节次':
+                                '${_days[l.day - 1]} · 第 ${formatNumberRanges(l.sections!)} 节',
+                          if (l case PersonalLesson(:final course)
+                              when course.note.isNotEmpty)
                             '备注': course.note,
                         }.entries)
                           Padding(
@@ -1544,7 +1673,7 @@ class _CourseDetails extends StatelessWidget {
                                   style: TextStyle(color: c.onSurfaceVariant),
                                 ),
                                 const SizedBox(width: 14),
-                                Expanded(child: Text(e.value)),
+                                Expanded(child: BalancedText(e.value)),
                               ],
                             ),
                           ),

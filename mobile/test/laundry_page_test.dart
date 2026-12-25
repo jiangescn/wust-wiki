@@ -100,7 +100,7 @@ void main() {
       await _mount(tester, store, dark: dark);
       expect(find.text('我的洗衣'), findsOneWidget);
       expect(find.text('登录'), findsOneWidget);
-      expect(find.text('空'), findsOneWidget);
+      expect(find.text('关注常用楼栋后，在这里查看空闲数。'), findsOneWidget);
       expect(
         find.descendant(of: find.byType(AppBar), matching: find.text('添加关注')),
         findsNothing,
@@ -112,7 +112,7 @@ void main() {
               .getBottomLeft(
                 find
                     .ancestor(
-                      of: find.text('空'),
+                      of: find.text('关注常用楼栋后，在这里查看空闲数。'),
                       matching: find.byType(BlogPanel),
                     )
                     .first,
@@ -125,6 +125,102 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('免登录查看楼栋，返回后不自动关注或保存地点', (tester) async {
+    final store = _Store()
+      ..respond = (resource, options) async {
+        if (resource == 'laundry-orders')
+          throw const AcademicApiException(
+            '未登录',
+            401,
+            code: 'laundry_login_required',
+          );
+        if (resource == 'laundry-shops')
+          return {
+            'shops': [
+              {'id': 'shop', 'name': '合成洗衣点', 'freeMachine': 2},
+            ],
+            'rows': [
+              {
+                'title': '合成洗衣点',
+                'action': _action('laundry-devices', {
+                  'shopId': 'shop',
+                  'shopName': '合成洗衣点',
+                }),
+              },
+            ],
+          };
+        return {
+          'rows': <Json>[],
+          'title': '合成洗衣点',
+          'availableDevices': [
+            {'name': '南5-1'},
+            {'name': '南15-2'},
+            {'name': '北5-2'},
+          ],
+        };
+      };
+    await _mount(tester, store);
+    await tester.tap(find.text('按楼栋查空闲洗衣机'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('合成洗衣点'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('选楼栋'));
+    await tester.pumpAndSettle();
+    final building = find.widgetWithText(CheckedPopupMenuItem<String>, '南5楼');
+    expect(tester.getSize(building).height, greaterThanOrEqualTo(48));
+    await tester.tap(building);
+    await tester.pumpAndSettle();
+    expect(find.text('南5-1'), findsOneWidget);
+    expect(find.text('1 台空闲'), findsOneWidget);
+    expect(find.text('南15-2'), findsNothing);
+    expect(find.text('北5-2'), findsNothing);
+    await tester.tap(find.byTooltip('清空筛选'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '南5');
+    await tester.pumpAndSettle();
+    expect(find.text('南5-1'), findsOneWidget);
+    expect(find.text('南15-2'), findsNothing);
+    expect(find.text('1 台空闲'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '北8');
+    await tester.pumpAndSettle();
+    expect(find.text('当前范围暂无空闲洗衣机'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('合成洗衣点'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(store.laundryFollows, isEmpty);
+    expect(store.laundryShop, isNull);
+    expect(prefs, isEmpty);
+  });
+
+  testWidgets('同一洗衣点关注三个楼栋只查一次设备，分别计算楼栋数量', (tester) async {
+    final store = _Store()
+      ..respond = (resource, _) async =>
+          resource == 'laundry-orders' ? {'rows': <Json>[]} : _devices();
+    for (final building in ['南5-', '北5-', '南4-']) {
+      await store.addLaundryFollow(
+        LaundryFollow(shopId: 'same', shopName: '合成洗衣点', filter: building),
+      );
+    }
+    await _mount(tester, store);
+    expect(
+      store.calls.where((call) => call.$1 == 'laundry-devices'),
+      hasLength(1),
+    );
+    expect(find.text('1 台空闲'), findsNWidgets(2));
+    await tester.scrollUntilVisible(find.text('0 台空闲'), 150);
+    expect(find.text('0 台空闲'), findsOneWidget);
+    await tester.ensureVisible(find.text('刷新').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('刷新').last);
+    await tester.pumpAndSettle();
+    expect(
+      store.calls.where((call) => call.$1 == 'laundry-devices'),
+      hasLength(2),
+    );
+  });
 
   testWidgets('进行中的订单直接展示，点击打开复用的订单详情', (tester) async {
     final store = _Store()
@@ -187,7 +283,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FoundationServicePage), findsNothing);
     expect(find.text('南5-1'), findsOneWidget);
-    expect(find.text('空'), findsOneWidget);
+    expect(find.text('关注常用楼栋后，在这里查看空闲数。'), findsOneWidget);
     expect(store.calls.last.$1, 'laundry-orders');
     expect(store.calls.last.$2, {'running': true});
     expect(store.calls.any((call) => call.$1 == 'laundry-sms'), false);
@@ -243,7 +339,7 @@ void main() {
     expect(find.text('楼层'), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, '添加关注'));
     await tester.pumpAndSettle();
-    expect(find.text('空'), findsNothing);
+    expect(find.text('关注常用楼栋后，在这里查看空闲数。'), findsNothing);
     expect(find.text('南5-1'), findsOneWidget);
     expect(find.text('南楼5-6'), findsOneWidget);
     expect(find.text('南楼15-1'), findsNothing);
@@ -259,7 +355,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '取消关注'));
     await tester.pumpAndSettle();
     expect(store.laundryFollows, isEmpty);
-    expect(find.text('空'), findsOneWidget);
+    expect(find.text('关注常用楼栋后，在这里查看空闲数。'), findsOneWidget);
     expect(jsonDecode(prefs['laundryFollows'] as String), isEmpty);
     expect(tester.takeException(), isNull);
   });

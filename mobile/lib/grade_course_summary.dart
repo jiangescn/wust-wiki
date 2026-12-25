@@ -1,3 +1,5 @@
+import 'balanced_text.dart';
+import 'wiki_style.dart';
 import 'package:flutter/material.dart';
 
 enum GradeMetric { score, point }
@@ -8,6 +10,7 @@ class GradeCourseSummary extends StatelessWidget {
     this.color,
     this.primary = GradeMetric.score,
     this.showAttempt = false,
+    this.showTerm = true,
     this.trailing,
     super.key,
   });
@@ -15,7 +18,7 @@ class GradeCourseSummary extends StatelessWidget {
   final Map<String, dynamic> course;
   final Color? color;
   final GradeMetric primary;
-  final bool showAttempt;
+  final bool showAttempt, showTerm;
   final Widget? trailing;
 
   String value(String key) => course[key]?.toString().trim() ?? '';
@@ -24,7 +27,8 @@ class GradeCourseSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final accent = color ?? colors.secondary;
+    final classic = WikiStyle.classic(context);
+    final accent = color ?? (classic ? colors.secondary : colors.primary);
     final score = value('score');
     final point = value('point');
     final pointFirst = primary == GradeMetric.point;
@@ -32,7 +36,7 @@ class GradeCourseSummary extends StatelessWidget {
     final secondaryValue = pointFirst ? score : point;
     final tags = [
       if (value('credit').isNotEmpty) '${value('credit')} 学分',
-      if (value('term').isNotEmpty) value('term'),
+      if (showTerm && value('term').isNotEmpty) value('term'),
       if (showAttempt && value('attempt').isNotEmpty) value('attempt'),
     ];
     final result = Column(
@@ -66,7 +70,7 @@ class GradeCourseSummary extends StatelessWidget {
         DecoratedBox(
           decoration: BoxDecoration(
             color: accent.withValues(alpha: .1),
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(classic ? 7 : 16),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -90,10 +94,10 @@ class GradeCourseSummary extends StatelessWidget {
           top: 0,
           bottom: 0,
           child: Container(
-            width: 3,
+            width: classic ? 3 : 5,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: .7),
-              borderRadius: BorderRadius.circular(2),
+              color: accent.withValues(alpha: classic ? .7 : .8),
+              borderRadius: BorderRadius.circular(4),
             ),
           ),
         ),
@@ -106,17 +110,18 @@ class GradeCourseSummary extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
+                    BalancedText(
                       value('name'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: colors.onSurface,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: classic ? FontWeight.w600 : FontWeight.w700,
                         height: 1.3,
                       ),
                     ),
                     if (tags.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       SingleChildScrollView(
+                        key: const PageStorageKey('grade-metadata-scroll'),
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
@@ -127,7 +132,9 @@ class GradeCourseSummary extends StatelessWidget {
                                   color: colors.onSurface.withValues(
                                     alpha: .055,
                                   ),
-                                  borderRadius: BorderRadius.circular(7),
+                                  borderRadius: BorderRadius.circular(
+                                    classic ? 7 : 16,
+                                  ),
                                 ),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(

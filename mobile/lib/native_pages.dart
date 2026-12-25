@@ -1,12 +1,21 @@
+import 'foundation_service_page.dart';
+import 'balanced_text.dart';
+import 'wiki_style.dart';
 import 'archive_motion.dart';
 import 'blog_surface.dart';
+import 'expressive.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
 import 'article_reader.dart';
 import 'delayed_loading.dart';
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+
 import 'academic.dart';
+import 'foundation/client.dart';
 import 'countdown.dart';
 import 'course_grade_stats_page.dart';
 import 'local_academic.dart';
@@ -26,18 +35,20 @@ Future<void> openNative(
   if (uri.hasScheme && uri.scheme != 'https' && uri.scheme != 'http') return;
   if ((uri.hasScheme && uri.host != 'wiki.wustacm.com') ||
       uri.path.startsWith('/files/')) {
-    final url = Uri.parse(
-      'https://wiki.wustacm.com',
-    ).resolveUri(uri).toString();
+    final url = Uri.parse('https://wiki.wustacm.com')
+        .resolveUri(uri)
+        .toString();
     final ok = await platform.invokeMethod<bool>('external', url);
     if (ok != true && context.mounted)
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('手机上没有能打开此链接的应用。')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('手机上没有能打开此链接的应用。')));
     return;
   }
   final route = uri.path.replaceFirst(RegExp(r'/$'), '');
-  final p = route == '/study/clubs' ? '/coder' : route;
+  final p = switch (route) {
+    '/study/clubs' || '/study/labs' => '/coder',
+    _ => route,
+  };
   final tab = const {
     '': WikiTab.home,
     '/study/curriculum': WikiTab.schedule,
@@ -58,22 +69,41 @@ Future<void> openNative(
     '/services/shuttle': 'shuttle',
     '/services/second-class': 'second-class',
     '/services/laundry': 'laundry-shops',
-    '/services/training-plan': 'training-plan',
     '/services/captures': 'raw-schedule',
   }[p];
-  final page = resource != null
+  final localOnly =
+      resource != null && DartFoundationClient.requiresSchoolLogin(resource);
+  if (localOnly || p == '/study/grades') {
+    await store.init();
+    if (!context.mounted) return;
+    if (store.localAvailable &&
+        !store.canRecoverLocal &&
+        (localOnly ? !store.hasLocalAccess : store.needsLogin)) {
+      if (!await requestAcademicLogin(context, store, localOnly: localOnly) ||
+          !context.mounted ||
+          ModalRoute.of(context)?.isCurrent == false)
+        return;
+    }
+  }
+  final page = p == '/study/status' || p == '/services/training-plan'
+      ? FoundationServicePage(
+          store: store,
+          resource: 'training-plan',
+          title: '我的培养方案',
+          mark: mark,
+          allPlans: (_) => NativePage(
+            store,
+            '/study/status',
+            '所有培养方案',
+            selectTab: selectTab,
+          ),
+        )
+      : resource != null
       ? FoundationResourcePage(store, resource, title, mark: mark)
       : p == '/study/grades'
       ? AcademicQuery(store, 'grades', mark: mark)
       : p == '/study/course-grade-stats'
-      ? CourseGradeStatsPage(
-          store: store,
-          mark: mark,
-          openProfile: () {
-            Navigator.of(context).popUntil((route) => route.isFirst);
-            selectTab(WikiTab.profile);
-          },
-        )
+      ? CourseGradeStatsPage(store: store, mark: mark)
       : p == '/tools/gpa' || p == '/study/gpa'
       ? AcademicQuery(
           store,
@@ -185,11 +215,8 @@ class _NativeState extends State<NativePage>
     ValueChanged<String> change,
   ) => Material(
     clipBehavior: Clip.antiAlias,
-    color: Theme.of(context).colorScheme.surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-    ),
+    color: Theme.of(context).colorScheme.panel,
+    borderRadius: BorderRadius.circular(20),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: DropdownButtonHideUnderline(
@@ -253,9 +280,8 @@ class _NativeState extends State<NativePage>
       await widget.store.saveCampus(value);
     } catch (_) {
       if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('本次作息已切换，未能保存校区偏好。')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('本次作息已切换，未能保存校区偏好。')));
     }
   }
 
@@ -328,6 +354,7 @@ class _NativeState extends State<NativePage>
           ],
         ),
         revision: campus,
+        revealFromEdge: true,
       ),
     ]);
   }
@@ -335,6 +362,8 @@ class _NativeState extends State<NativePage>
   Widget gpa() {
     double total = 0, weighted = 0;
     bool valid = true;
+    const hint = '填课程绩点，如 3.5';
+    String? error;
     for (final r in rows) {
       if (r.every((v) => v.trim().isEmpty)) continue;
       final nums = r
@@ -345,7 +374,18 @@ class _NativeState extends State<NativePage>
           )
           .toList();
       final c = nums.first, p = nums.last;
-      if (c == null || p == null || !c.isFinite || !p.isFinite || c <= 0) {
+      if (c == null ||
+          p == null ||
+          !c.isFinite ||
+          !p.isFinite ||
+          c <= 0 ||
+          p >= 10) {
+        // Catch percent marks without inventing a school conversion scale.
+        if (p != null && p >= 10) {
+          error = '请先把分数换成绩点';
+        } else if (r.every((value) => value.trim().isNotEmpty)) {
+          error ??= '请核对学分和绩点';
+        }
         valid = false;
         continue;
       }
@@ -364,7 +404,7 @@ class _NativeState extends State<NativePage>
                 const Text('加权平均绩点'),
                 const SizedBox(height: 6),
                 Text(
-                  valid && total > 0
+                  valid && total > 0 && weighted.isFinite && total.isFinite
                       ? (weighted / total).toStringAsFixed(2)
                       : '—',
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
@@ -372,16 +412,25 @@ class _NativeState extends State<NativePage>
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                if (!valid) const Text('请补全学分和课程绩点。'),
+                // All messages share a single measured slot, even at large text sizes.
+                IndexedStack(
+                  index: error == null ? 0 : 1,
+                  children: [
+                    const Text(hint),
+                    Text(
+                      error ?? '请先把分数换成绩点',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
           hue: 266,
         ),
-        revision: (
-          valid,
-          total == 0 ? null : (weighted / total).toStringAsFixed(2),
-        ),
+        revision: rows.length,
       ),
       const SizedBox(height: 16),
       const Text('手动录入', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -414,6 +463,7 @@ class _NativeState extends State<NativePage>
                                   ),
                               decoration: InputDecoration(
                                 labelText: j == 0 ? '学分' : '课程绩点',
+                                hintText: j == 0 ? '如 3' : '如 3.5',
                               ),
                               onChanged: (v) => setState(() => r[j] = v),
                             ),
@@ -445,16 +495,31 @@ class _NativeState extends State<NativePage>
     final categoryIcons = catalog['categoryIcons'] as Json;
     final icons = catalog['assets'] as Json;
     final groups = <(Json, List<Json>)>[];
+    final shortcuts = (data['shortcuts'] as List? ?? const [])
+        .cast<Json>()
+        .where(
+          (link) =>
+              query.length >= 2 && matches([link['title'], link['keywords']]),
+        )
+        .toList();
+    if (shortcuts.isNotEmpty) {
+      groups.add(({'title': '常用查询', 'icon': 'search'}, shortcuts));
+    }
+    final promoted = shortcuts
+        .map((link) => (link['url'] as String).split('#').first)
+        .toSet();
     for (final group in (data['navigation'] as List).cast<Json>()) {
       final matching = (group['links'] as List)
           .cast<Json>()
           .where(
-            (link) => matches([
-              link['title'],
-              link['description'],
-              group['title'],
-              link['keywords'],
-            ]),
+            (link) =>
+                !promoted.contains(link['url']) &&
+                matches([
+                  link['title'],
+                  link['description'],
+                  group['title'],
+                  link['keywords'],
+                ]),
           )
           .toList();
       if (matching.isNotEmpty) groups.add((group, matching));
@@ -476,8 +541,12 @@ class _NativeState extends State<NativePage>
       if (!tile) return glyph;
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: tint.withValues(alpha: .13),
-          borderRadius: BorderRadius.circular(10),
+          color: WikiStyle.classic(context)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: .1)
+              : Theme.of(context).colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(
+            WikiStyle.classic(context) ? 12 : 18,
+          ),
         ),
         child: Padding(padding: const EdgeInsets.all(8), child: glyph),
       );
@@ -492,6 +561,7 @@ class _NativeState extends State<NativePage>
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+              key: ValueKey(query),
               itemCount: groups.length,
               itemBuilder: (context, index) {
                 final (group, links) = groups[index];
@@ -516,40 +586,28 @@ class _NativeState extends State<NativePage>
                           ],
                         ),
                       ),
-                      BlogPanel(
-                        Column(
-                          children: [
-                            for (final (i, link) in links.indexed) ...[
-                              if (i > 0)
-                                const Divider(
-                                  height: 1,
-                                  indent: 60,
-                                  endIndent: 16,
-                                ),
-                              ListTile(
-                                leading: icon(
-                                  link['icon'] as String?,
-                                  tile: true,
-                                ),
-                                title: Text(link['title'] as String),
-                                subtitle:
-                                    (link['description'] as String? ?? '')
-                                        .isEmpty
-                                    ? null
-                                    : Text(link['description'] as String),
-                                trailing: Icon(
-                                  Uri.parse(link['url'] as String).hasScheme
-                                      ? Icons.north_east_rounded
-                                      : Icons.chevron_right_rounded,
-                                  size: 17,
-                                ),
-                                onTap: () => open(link['url'], link['title']),
+                      ExpressiveList(
+                        children: [
+                          for (final link in links)
+                            ListTile(
+                              leading: icon(
+                                link['icon'] as String?,
+                                tile: true,
                               ),
-                            ],
-                          ],
-                        ),
-                        padding: EdgeInsets.zero,
-                        quiet: true,
+                              title: BalancedText(link['title'] as String),
+                              subtitle:
+                                  (link['description'] as String? ?? '').isEmpty
+                                  ? null
+                                  : Text(link['description'] as String),
+                              trailing: Icon(
+                                Uri.parse(link['url'] as String).hasScheme
+                                    ? Icons.north_east_rounded
+                                    : Icons.chevron_right_rounded,
+                                size: 17,
+                              ),
+                              onTap: () => open(link['url'], link['title']),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -678,9 +736,9 @@ class _NativeState extends State<NativePage>
                                     children: [
                                       Text(
                                         r['name'],
-                                        style: Theme.of(
-                                          sheetContext,
-                                        ).textTheme.titleLarge,
+                                        style: Theme.of(sheetContext)
+                                            .textTheme
+                                            .titleLarge,
                                       ),
                                       for (final (label, value) in [
                                         ('类别', '${r['level']} 类'),
@@ -741,8 +799,10 @@ class _NativeState extends State<NativePage>
                               Icons.school_outlined,
                               hue: 265,
                             ),
-                            title: Text(r['program']),
-                            subtitle: Text('${r['college']} · ${r['level']}'),
+                            title: BalancedText(r['program']),
+                            subtitle: BalancedText(
+                              '${r['college']} · ${r['level']}',
+                            ),
                             children: [
                               ListTile(
                                 title: Text(r['status'] ?? ''),
@@ -849,9 +909,8 @@ class _NativeState extends State<NativePage>
               MarkerLayer(
                 markers: [
                   for (final i in [
-                    ...Iterable<int>.generate(
-                      ps.length,
-                    ).where((i) => i != place),
+                    ...Iterable<int>.generate(ps.length)
+                        .where((i) => i != place),
                     place,
                   ])
                     Marker(
@@ -875,9 +934,9 @@ class _NativeState extends State<NativePage>
                                 shape: BoxShape.circle,
                                 color: Theme.of(context).colorScheme.surface,
                                 border: Border.all(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.outlineVariant,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
                                 ),
                               ),
                               child: Padding(
@@ -957,29 +1016,26 @@ class _NativeState extends State<NativePage>
     final path = widget.path == '/previews/example'
         ? '/blog-components'
         : widget.path;
-    if (!d['articles'].containsKey(path))
+    if (!path.startsWith('/images/') && !d['articles'].containsKey(path))
       return const Center(child: Text('此条目暂无内容'));
     return ArticleReader(
       path: path,
       open: (url) {
         final uri = Uri.parse(url);
-        open(url, d['articles'][uri.path]?['title'] ?? widget.title);
+        final title = switch (uri.path) {
+          '/tools/dorm' => '查宿舍',
+          '/study/labs' || '/study/clubs' => '武科大俱乐部',
+          final path when path.startsWith('/images/') => '查看原图',
+          _ => d['articles'][uri.path]?['title'] ?? widget.title,
+        };
+        open(url, title);
       },
     );
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: WikiPageTitle(widget.title, mark: widget.mark),
-      actions: [
-        if (widget.path == '/study/status')
-          TextButton(
-            onPressed: () => open('/services/training-plan', '我的培养方案'),
-            child: const Text('我的培养方案'),
-          ),
-      ],
-    ),
+    appBar: AppBar(title: WikiPageTitle(widget.title, mark: widget.mark)),
     body: SafeArea(
       child: FutureBuilder<Json>(
         future: nativeData,

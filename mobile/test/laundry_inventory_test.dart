@@ -2,6 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/laundry_inventory.dart';
 
 void main() {
+  test('完整名单删除设备后，空闲查询和重启都不补回旧编号', () {
+    const shop = '202608251409070000019431923484';
+    final inventory = LaundryInventory();
+    final original = inventory.observe(shop, []);
+    expect(original, hasLength(59));
+    final reduced = original.skip(1).toList();
+    inventory.observe(shop, [], all: reduced);
+    expect(inventory.observe(shop, []), hasLength(58));
+    final restored = LaundryInventory()..restore(inventory.toJson());
+    expect(restored.observe(shop, []), hasLength(58));
+    expect(restored.observe(shop, [original.first]), hasLength(59));
+  });
+
   test('用户确认南4楼1至6完整编号，不推断南8楼编号', () {
     const shop = '202608251409070000019431923484';
     final devices = LaundryInventory().observe(shop, []);

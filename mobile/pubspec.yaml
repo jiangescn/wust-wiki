@@ -1,12 +1,17 @@
 name: wust_wiki
 description: 武科大 Wiki 安卓客户端
 publish_to: none
-version: 0.6.32+60
+version: 0.6.33+61
 environment:
-  sdk: '>=3.9.0 <4.0.0'
+  sdk: '>=3.14.0 <4.0.0'
+  flutter: '>=3.50.0'
 dependencies:
   crypto: ^3.0.8
+  cupertino_icons: 1.0.8
   html: 0.15.7
+  liquid_glass_widgets: 1.33.0
+  motor: 2.0.0
+  prism_ui: 0.2.0
   flutter_localizations:
     sdk: flutter
   flutter_map: ^8.2.2
@@ -15,6 +20,7 @@ dependencies:
   flutter_svg: ^2.2.3
   flutter:
     sdk: flutter
+  two_dimensional_scrollables: 0.5.6
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -11,7 +11,6 @@ import 'geetest_verification.dart';
 class CourseGradeStatsPage extends StatefulWidget {
   const CourseGradeStatsPage({
     required this.store,
-    required this.openProfile,
     this.mark,
     this.service,
     this.verify = showGeeTestVerification,
@@ -19,7 +18,6 @@ class CourseGradeStatsPage extends StatefulWidget {
   });
 
   final AcademicStore store;
-  final VoidCallback openProfile;
   final WikiPageMark? mark;
   final CourseGradeStatsService? service;
   final Future<GeeTestProof?> Function(BuildContext, GeeTestChallenge) verify;
@@ -28,10 +26,18 @@ class CourseGradeStatsPage extends StatefulWidget {
   State<CourseGradeStatsPage> createState() => _CourseGradeStatsPageState();
 }
 
-class _CourseGradeStatsPageState extends State<CourseGradeStatsPage> {
+class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
+    with SingleTickerProviderStateMixin {
+  late final _tabs = TabController(length: 2, vsync: this)
+    ..addListener(_syncTab);
+  void _syncTab() => _selectTab(_tabs.index);
+  List<Json>? _observedGrades;
+  late int _observedRevision;
   final _keyword = TextEditingController();
   late final _service = widget.service ?? CourseGradeStatsService();
   late String _session;
+  String get _activeSession =>
+      widget.store.needsLogin ? '' : widget.store.token;
   bool _mine = false, _searching = false, _mineOpened = false;
   String _searchTerm = '', _personalStatsTerm = '', _scheduleTerm = '';
   String _searchError = '', _gradeError = '', _scheduleError = '';
@@ -49,7 +55,9 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage> {
   @override
   void initState() {
     super.initState();
-    _session = widget.store.token;
+    _session = _activeSession;
+    _observedGrades = widget.store.gradeCourses;
+    _observedRevision = widget.store.scheduleRevision;
     _observedSchedule = widget.store.schedule;
     widget.store.addListener(_sessionChanged);
   }
@@ -57,29 +65,50 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage> {
   @override
   void dispose() {
     widget.store.removeListener(_sessionChanged);
+    _tabs.dispose();
     _keyword.dispose();
     if (widget.service == null) _service.close();
     super.dispose();
   }
 
   void _sessionChanged() {
-    final token = widget.store.token;
+    final token = _activeSession;
     if (_session == token) {
-      final schedule = widget.store.schedule;
-      if (identical(schedule, _observedSchedule)) return;
+      final store = widget.store;
+      final schedule = store.schedule;
+      final grades = store.gradeCourses;
+      final changed = !identical(schedule, _observedSchedule);
+      final cleared =
+          store.scheduleRevision != _observedRevision ||
+          (changed && schedule == null);
+      if (!changed && !cleared && identical(grades, _observedGrades)) return;
       _observedSchedule = schedule;
-      if (!_mineOpened || schedule == null) return;
-      final term = courseGradeScheduleTerm(schedule);
-      final lessons = schedule['lessons'];
-      if (term.isEmpty || lessons is! List) return;
-      setState(() => _schedules[term] = lessons.whereType<Json>().toList());
-      // A refresh performed by the timetable updates this page too. Reads
-      // already in progress adopt the new cache without starting a loop.
-      if (_mine && _mineRequest == null) unawaited(_readMine());
+      _observedGrades = grades;
+      _observedRevision = store.scheduleRevision;
+      if (!_mineOpened) return;
+      setState(() {
+        _grades = grades ?? const [];
+        if (cleared) {
+          // A clear also invalidates earlier term reads and their teacher links.
+          _mineRequest = null;
+          _schedules.clear();
+          _scheduleTerm = _scheduleError = _loadingMine = '';
+          _cancelLookup();
+        } else if (changed && schedule != null) {
+          final term = courseGradeScheduleTerm(schedule);
+          if (schedule['lessons'] case final List lessons) {
+            _schedules[term] = lessons.whereType<Json>().toList();
+          }
+        }
+      });
+      if (_mine && changed && !cleared && _mineRequest == null)
+        unawaited(_readMine());
       return;
     }
     setState(() {
       _session = token;
+      _observedGrades = widget.store.gradeCourses;
+      _observedRevision = widget.store.scheduleRevision;
       _observedSchedule = widget.store.schedule;
       _mineRequest = null;
       _mineOpened = false;
@@ -90,7 +119,7 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage> {
       _gradeError = _scheduleError = _loadingMine = '';
       if (_mine) _cancelLookup();
     });
-    if (_mine && widget.store.loggedIn) unawaited(_readMine());
+    if (_mine && !widget.store.needsLogin) unawaited(_readMine());
   }
 
   void _selectTab(int index) {
@@ -101,7 +130,13 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage> {
       _mine = mine;
       _cancelLookup();
     });
-    if (_mine) unawaited(_readMine());
+    if (_mine) {
+      if (widget.store.needsLogin && widget.store.localAvailable) {
+        unawaited(requestAcademicLogin(context, widget.store));
+      } else {
+        unawaited(_readMine());
+      }
+    }
   }
 
   String _message(Object error, String fallback) =>
@@ -133,7 +168,7 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage> {
 
   Future<void> _readMine() async {
     final store = widget.store;
-    if (!store.loggedIn || _mineRequest != null) return;
+    if (store.needsLogin || _mineRequest != null) return;
     final request = Object();
     bool current() => mounted && identical(_mineRequest, request);
     setState(() {
@@ -427,62 +462,68 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage> {
     );
   }
 
-  Widget _filters(Map<String, List<CourseGradeRow>> timeline) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (!_mine) ...[
-        _searchForm(context),
-        if (_searchError.isNotEmpty) _notice(_searchError, error: true),
-        if (_results?.isEmpty == true) _notice('没有查到匹配的课程。'),
-      ] else if (!widget.store.loggedIn) ...[
-        _notice('请先在「个人」登录学校账号。'),
-        FilledButton(onPressed: widget.openProfile, child: const Text('前往个人')),
-      ] else ...[
-        if (timeline.isNotEmpty)
-          _termFilter(
-            label: '课表学期',
-            value: timeline.containsKey(_scheduleTerm) ? _scheduleTerm : '',
-            defaultLabel: '全部学期',
-            terms: timeline.keys.where((term) => term.isNotEmpty),
-            onChanged: (term) => setState(() {
-              _scheduleTerm = term;
-              _cancelLookup();
-            }),
-          ),
-        if (_loadingMine.isNotEmpty) _notice(_loadingMine),
-        if (_gradeError.isNotEmpty) _notice(_gradeError, error: true),
-        if (_scheduleError.isNotEmpty) _notice(_scheduleError, error: true),
-        if (_mineOpened &&
-            _mineRequest == null &&
-            timeline.isEmpty &&
-            _gradeError.isEmpty &&
-            _scheduleError.isEmpty)
-          _notice('没有查到课程或成绩记录。'),
-      ],
-      if (_mine ? timeline.isNotEmpty : _results?.isNotEmpty == true) ...[
-        const SizedBox(height: 10),
-        _termFilter(
-          label: '统计学期',
-          value: _mine ? _personalStatsTerm : _searchTerm,
-          defaultLabel: '历年汇总',
-          terms: _statsTerms({
-            ...timeline.keys,
-            _mine ? _personalStatsTerm : _searchTerm,
-          }),
-          onChanged: _selectStatsTerm,
-        ),
-      ],
-    ],
-  );
+  Widget _filters(bool personal, Map<String, List<CourseGradeRow>> timeline) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!personal) ...[
+            _searchForm(context),
+            if (_searchError.isNotEmpty) _notice(_searchError, error: true),
+            if (_results?.isEmpty == true) _notice('没有查到匹配的课程。'),
+          ] else if (widget.store.needsLogin) ...[
+            _notice('登录后可按我的课表和成绩查统计。'),
+            FilledButton(
+              onPressed: () => requestAcademicLogin(context, widget.store),
+              child: const Text('学校统一认证'),
+            ),
+          ] else ...[
+            if (timeline.isNotEmpty)
+              _termFilter(
+                label: '课表学期',
+                value: timeline.containsKey(_scheduleTerm) ? _scheduleTerm : '',
+                defaultLabel: '全部学期',
+                terms: timeline.keys.where((term) => term.isNotEmpty),
+                onChanged: (term) => setState(() {
+                  _scheduleTerm = term;
+                  _cancelLookup();
+                }),
+              ),
+            if (_loadingMine.isNotEmpty) _notice(_loadingMine),
+            if (_gradeError.isNotEmpty) _notice(_gradeError, error: true),
+            if (_scheduleError.isNotEmpty) _notice(_scheduleError, error: true),
+            if (_mineOpened &&
+                _mineRequest == null &&
+                timeline.isEmpty &&
+                _gradeError.isEmpty &&
+                _scheduleError.isEmpty)
+              _notice('没有查到课程或成绩记录。'),
+          ],
+          if (personal
+              ? timeline.isNotEmpty
+              : _results?.isNotEmpty == true) ...[
+            const SizedBox(height: 10),
+            _termFilter(
+              label: '统计学期',
+              value: personal ? _personalStatsTerm : _searchTerm,
+              defaultLabel: '历年汇总',
+              terms: _statsTerms({
+                ...timeline.keys,
+                personal ? _personalStatsTerm : _searchTerm,
+              }),
+              onChanged: _selectStatsTerm,
+            ),
+          ],
+        ],
+      );
 
-  Widget _row(CourseGradeRow row, String term) {
+  Widget _row(CourseGradeRow row, String term, {bool personal = false}) {
     final course = row.target;
     final lookup = course == null ? null : (course: course, term: term);
     final stats = _stats[lookup];
     return _CourseGradeCard(
       row: row,
       stats: stats,
-      personal: _mine,
+      personal: personal,
       loading: lookup != null && _activeLookup == lookup,
       error: _lookupError?.lookup == lookup ? _lookupError?.text : null,
       onLookup: lookup != null && _activeLookup == null && stats == null
@@ -494,116 +535,113 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final results = _results;
-    final timeline = _mine
-        ? courseGradeTimeline(_grades, _schedules)
-        : const <String, List<CourseGradeRow>>{};
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(title: WikiPageTitle('课程成绩统计', mark: widget.mark)),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: Column(
-                children: [
-                  TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    dividerColor: colors.outlineVariant,
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    onTap: _selectTab,
-                    tabs: const [
-                      Tab(text: '搜索课程'),
-                      Tab(text: '我的课程'),
-                    ],
+    return Scaffold(
+      appBar: AppBar(title: WikiPageTitle('课程成绩统计', mark: widget.mark)),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              children: [
+                TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  dividerColor: colors.outlineVariant,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  controller: _tabs,
+                  tabs: const [
+                    Tab(text: '搜索课程'),
+                    Tab(text: '我的课程'),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabs,
+                    children: [_page(false), _page(true)],
                   ),
-                  Expanded(
-                    child: CustomScrollView(
-                      key: PageStorageKey(
-                        _mine ? 'personalCourses' : 'courseSearch',
-                      ),
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                          sliver: SliverToBoxAdapter(child: _filters(timeline)),
-                        ),
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                          sliver: SliverMainAxisGroup(
-                            slivers: [
-                              if (!_mine && results != null)
-                                SliverList.builder(
-                                  itemCount: results.length,
-                                  itemBuilder: (context, index) => _row(
-                                    CourseGradeRow(
-                                      results[index].courseName,
-                                      results[index].teacherName,
-                                    ),
-                                    _searchTerm,
-                                  ),
-                                ),
-                              if (_mine)
-                                for (final MapEntry(:key, :value)
-                                    in timeline.entries)
-                                  if (_scheduleTerm.isEmpty ||
-                                      !timeline.containsKey(_scheduleTerm) ||
-                                      _scheduleTerm == key) ...[
-                                    SliverToBoxAdapter(
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: 8,
-                                          bottom: 6,
-                                        ),
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            color:
-                                                colors.surfaceContainerHighest,
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 8,
-                                            ),
-                                            child: Semantics(
-                                              header: true,
-                                              child: Text(
-                                                key.isEmpty
-                                                    ? '学期未标注'
-                                                    : courseGradeTermLabel(key),
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    SliverList.builder(
-                                      itemCount: value.length,
-                                      itemBuilder: (context, index) => _row(
-                                        value[index],
-                                        _personalStatsTerm,
-                                      ),
-                                    ),
-                                  ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _page(bool personal) {
+    final colors = Theme.of(context).colorScheme;
+    final results = _results;
+    final timeline = personal
+        ? courseGradeTimeline(_grades, _schedules)
+        : const <String, List<CourseGradeRow>>{};
+    return CustomScrollView(
+      key: PageStorageKey(personal ? 'personalCourses' : 'courseSearch'),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          sliver: SliverToBoxAdapter(child: _filters(personal, timeline)),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (!personal && results != null)
+                SliverList.builder(
+                  itemCount: results.length,
+                  itemBuilder: (context, index) => _row(
+                    CourseGradeRow(
+                      results[index].courseName,
+                      results[index].teacherName,
+                    ),
+                    _searchTerm,
+                  ),
+                ),
+              if (personal)
+                for (final MapEntry(:key, :value) in timeline.entries)
+                  if (_scheduleTerm.isEmpty ||
+                      !timeline.containsKey(_scheduleTerm) ||
+                      _scheduleTerm == key) ...[
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8, bottom: 6),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                key.isEmpty
+                                    ? '学期未标注'
+                                    : courseGradeTermLabel(key),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SliverList.builder(
+                      itemCount: value.length,
+                      itemBuilder: (context, index) => _row(
+                        value[index],
+                        _personalStatsTerm,
+                        personal: true,
+                      ),
+                    ),
+                  ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -720,6 +758,8 @@ class _CourseGradeCard extends StatelessWidget {
                       ),
                       if (row.teacherName.isNotEmpty)
                         Text(row.teacherName, style: muted),
+                      if (row.group.isNotEmpty)
+                        Text('分组 ${row.group}', style: muted),
                     ],
                   ),
                 ),

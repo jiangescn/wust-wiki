@@ -498,8 +498,7 @@ Future<int> runCampusServiceChecks() async {
           '',
           status: 302,
           headers: {
-            'location':
-                'https://auth.wust.edu.cn/lyuapServer/login?service=https%3A%2F%2Fportal.wust.edu.cn%2Fshiro-cas',
+            'location': 'https://auth.wust.edu.cn/lyuapServer/login?service=https%3A%2F%2Fportal.wust.edu.cn%2Fshiro-cas',
           },
         );
       if (r.uri.path == '/shiro-cas')
@@ -508,8 +507,7 @@ Future<int> runCampusServiceChecks() async {
           '',
           status: 302,
           headers: {
-            'location':
-                '/#/index70?Authorization=synthetic%2Bauthorization%26test%3Dvalue',
+            'location': '/#/index70?Authorization=synthetic%2Bauthorization%26test%3Dvalue',
             'set-cookie': 'XSRF-TOKEN=synthetic%2Bxsrf; Path=/',
           },
         );
@@ -565,12 +563,53 @@ Future<int> runCampusServiceChecks() async {
       digests.every(
         (c) =>
             c.$2['algorithm'] == 'MD5' &&
-            RegExp(
-              r'^timestamp=[0-9]+,key=lianyi2019$',
-            ).hasMatch(utf8.decode(base64Decode(c.$2['data']))),
+            RegExp(r'^timestamp=[0-9]+,key=lianyi2019$')
+                .hasMatch(utf8.decode(base64Decode(c.$2['data']))),
       ),
       'shuttle signature uses exact upstream bytes',
     );
+
+    Future<Map<String, dynamic>> queryCard(String body) async {
+      final http = transport(
+        (request) => _reply(request, {
+          'meta': {'success': true, 'statusCode': 200},
+          'data': request.uri.path.endsWith('/tryLoginUserInfo')
+              ? {'userId': 42, 'accessToken': 'sample-only'}
+              : {
+                  'contentDisplay': {'html': body},
+                },
+        }),
+      );
+      return CampusServices(
+        http,
+        CampusFakePlatform(),
+        ticketProvider: (_) async =>
+            throw StateError('the test session is already valid'),
+      ).query('shuttle');
+    }
+
+    final wideCard = await queryCard(
+      '<table><tr><th>日期</th><th>甲校区发车时刻</th><th>乙校区发车时刻</th></tr>'
+      '<tr><td>工作日</td><td>6:40 经西门<br>7:30</td><td>17:00</td></tr></table>',
+    );
+    check(
+      wideCard['rows'].length == 3 &&
+          wideCard['rows'][0]['title'] == '甲校区 发车 6:40' &&
+          wideCard['schedule']['departures'][0]['route'] == '经西门',
+      'keep campus-only departures in the complete service result',
+    );
+    final textCard = await queryCard(
+      '<p>班车临时调整</p><script>test-secret</script>',
+    );
+    check(
+      textCard['rows'].isEmpty &&
+          textCard['schedule']['sourceText'] == '班车临时调整' &&
+          !jsonEncode(textCard).contains('test-secret'),
+      'preserve readable notice and no fake departures',
+    );
+    await rejects('shuttle_empty', () => queryCard('<p><br></p>'));
+    await rejects('shuttle_image', () => queryCard('<img src="/example.jpg">'));
+    await rejects('invalid_schedule', () => queryCard('<div>没有权限访问</div>'));
 
     final smsPlatform = CampusFakePlatform();
     final smsHTTP = transport((r) {
@@ -623,9 +662,8 @@ Future<int> runCampusServiceChecks() async {
     );
     await sms.query('laundry-login', options: {'action': 'restore'});
     check(
-      CampusLaundryCredential.decode(
-            smsPlatform.values['laundry']!,
-          ).firstVerifiedAt ==
+      CampusLaundryCredential.decode(smsPlatform.values['laundry']!)
+              .firstVerifiedAt ==
           stored.firstVerifiedAt,
       'restore preserves first verification date',
     );

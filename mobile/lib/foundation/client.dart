@@ -1,9 +1,9 @@
 import 'dart:async';
+
 import 'progress.dart';
 import 'academic_queries.dart';
 import 'auth.dart';
 import 'auth_diagnostics.dart';
-import 'auth_response.dart' show schoolServices;
 import 'campus_services.dart';
 import 'platform.dart';
 import 'transport.dart';
@@ -83,6 +83,11 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
     'training-plan',
     'raw-schedule',
   };
+  static bool requiresSchoolLogin(String resource) =>
+      academicResources.contains(resource) ||
+      resource.startsWith('library') ||
+      const {'shuttle', 'second-class'}.contains(resource);
+
   static const campusResources = {
     'notices',
     'notice-detail',
@@ -298,9 +303,7 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
           'academicVerified': auth.academicVerified,
         };
       case 'inspect':
-        // A cached identity flag cannot prove that the school still accepts SSO.
-        // Ticket issuance also shares the existing key/password recovery path.
-        await auth.serviceTicket(schoolServices['academic']!);
+        await auth.inspectIdentity();
         _check(generation);
         return {
           'ok': true,
@@ -329,9 +332,7 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
             return AcademicQueries(http).query(resource, options: options);
           });
         } else {
-          final protected =
-              resource.startsWith('library') ||
-              {'shuttle', 'second-class'}.contains(resource);
+          final protected = requiresSchoolLogin(resource);
           final key = resource.startsWith('library') ? 'library' : resource;
           late final CampusServices service;
           if (protected) {

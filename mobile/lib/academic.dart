@@ -1,3 +1,4 @@
+import 'home_layout.dart';
 import 'school_operation_status.dart';
 import 'wiki_page.dart';
 import 'blog_surface.dart';
@@ -11,6 +12,7 @@ import 'exam_schedule.dart';
 import 'local_academic.dart';
 import 'personal_schedule.dart';
 import 'foundation/client.dart';
+import 'foundation/schedule_ranges.dart';
 import 'foundation/progress.dart';
 import 'foundation/flutter_platform.dart';
 import 'foundation/transport.dart';
@@ -20,6 +22,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:crypto/crypto.dart';
+
+export 'foundation/schedule_ranges.dart' show rangeList;
 
 typedef Json = Map<String, dynamic>;
 const platform = MethodChannel('wiki/native');
@@ -65,33 +69,22 @@ int? teachingWeek(Json r, DateTime day) =>
         !day.isBefore(DateTime.utc(2027, 8, 31))
     ? null
     : day.difference(autumnStart).inDays ~/ 7 + 1;
-List<int>? rangeList(String text, int limit) {
-  if (!RegExp(r'^\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*$').hasMatch(text)) return null;
-  final values = <int>{};
-  for (final g in text.split(',')) {
-    final pair = g.split('-').map(int.tryParse).toList();
-    final start = pair.first, end = pair.last;
-    if (start == null || end == null || start < 1 || end < start || end > limit)
-      return null;
-    for (int i = start; i <= end; i++) {
-      values.add(i);
-    }
-  }
-  return values.toList()..sort();
-}
 
-String formatNumberRanges(List<int> values) {
-  final ranges = <String>[];
+/// Split school section lists at gaps. The agenda and the day sheet must
+/// not imply that an unoccupied period between two classes is booked.
+Iterable<({int start, int end})> consecutiveRanges(List<int> values) sync* {
   for (var index = 0; index < values.length;) {
     final first = values[index++];
     while (index < values.length && values[index] == values[index - 1] + 1) {
       index++;
     }
-    final last = values[index - 1];
-    ranges.add(first == last ? '$first' : '$first–$last');
+    yield (start: first, end: values[index - 1]);
   }
-  return ranges.join('、');
 }
+
+String formatNumberRanges(List<int> values) => consecutiveRanges(
+  values,
+).map((r) => r.start == r.end ? '${r.start}' : '${r.start}–${r.end}').join('、');
 
 class Lesson {
   final Json data;
@@ -101,6 +94,9 @@ class Lesson {
       sections = parseSections(data);
   String get name => data['name'] ?? '';
   String get place => data['location'] ?? '';
+  // Keep the imported location intact for editing and syncing.
+  static final _campusSuffix = RegExp(r'\s*[（(]\s*黄家湖(?:校区)?\s*[）)]\s*$');
+  String get timetablePlace => place.replaceFirst(_campusSuffix, '').trim();
   int get day => data['day'] is int ? data['day'] : 0;
   bool get placed =>
       day >= 1 &&
@@ -108,35 +104,7 @@ class Lesson {
       sections != null &&
       weeks != null &&
       weeks!.isNotEmpty;
-  static List<int>? parseWeeks(String s) {
-    s = s
-        .replaceAll(RegExp(r'[\s()（）周]'), '')
-        .replaceAll(RegExp('[，、]'), ',')
-        .replaceAll(RegExp('[–—~～至]'), '-');
-    List<int>? group(String part) {
-      final last = part.endsWith('单')
-          ? 1
-          : part.endsWith('双')
-          ? 0
-          : null;
-      final parsed = rangeList(
-        last == null ? part : part.substring(0, part.length - 1),
-        60,
-      );
-      return parsed?.where((week) => last == null || week % 2 == last).toList();
-    }
-
-    // A single trailing qualifier applies to a comma-separated set, as in
-    // the Wiki parser. Interior qualifiers mark individual week ranges.
-    if (!RegExp(r'[单双],').hasMatch(s)) return group(s);
-    final result = <int>{};
-    for (final part in s.split(',')) {
-      final parsed = group(part);
-      if (parsed == null) return null;
-      result.addAll(parsed);
-    }
-    return result.toList()..sort();
-  }
+  static List<int>? parseWeeks(String s) => scheduleWeeks(s);
 
   static List<int>? parseSections(Json d) {
     final s = d['sections'];
@@ -158,36 +126,263 @@ class Lesson {
 }
 
 class AcademicStore extends ChangeNotifier {
-  AcademicStore({FoundationApi? foundation})
-    : foundation =
+  AcademicStore({FoundationApi? foundation, DateTime Function()? now})
+    : _now = now ?? DateTime.now,
+      foundation =
           foundation ?? DartFoundationClient(AndroidFoundationPlatform());
   final FoundationApi foundation;
+  final DateTime Function() _now;
 
   void cancelLocal() => foundation.cancel();
+
+  // Foundation cancels all transports together. A departing page can detach
+  // from a shared operation, but must not abort another page's authentication.
+  void cancelServiceQuery() {
+    final activity = switch (foundation) {
+      FoundationProgressSource source =>
+        source.currentProgress?.activeCount ?? 0,
+      _ => 0,
+    };
+    if (_homeRefresh != null ||
+        _sessionCheck != null ||
+        _recovery != null ||
+        _academicRequests.isNotEmpty ||
+        activity > 1)
+      return;
+    cancelLocal();
+  }
 
   List<ScheduledExam>? examSchedule;
   Future<Json>? _examRequest;
   Map<String, Object?>? _examDefaults;
-  DateTime? _lastExamRequest;
+  DateTime? _lastExamRequest, _homeStartedAt;
+  DateTime? get examSyncStartedAt => _homeStartedAt ?? _lastExamRequest;
   int _examAccount = 0;
-  bool get syncingExams => _examRequest != null;
-
-  Future<void> ensureExamSchedule() async {
-    final last = _lastExamRequest;
-    if (!initialized ||
-        token != 'local' ||
-        syncingExams ||
-        (last != null &&
-            DateTime.now().difference(last) < const Duration(minutes: 15)))
-      return;
-    try {
-      await queryService('exams');
-    } on Exception {
-      // The explicit exam page can show the error and retry on request.
+  // These flags are deliberately separate from the presence of an encrypted
+  // account. A cancelled login or a logout must never sign itself back in.
+  bool _savedLoginPending = false;
+  Future<void>? _recovery, _homeRefresh;
+  Future<bool>? _loginRoute;
+  String? _loginIssue;
+  String? get loginIssue => _loginIssue;
+  bool _retryStopped = false;
+  bool _scheduleDue = false;
+  DateTime? _lastScheduleAttempt;
+  // The dashboard and login can request a timetable in the same frame.
+  // Join an active fetch. After a fast failure, don't start it again immediately.
+  bool _canFillSchedule({bool force = false}) {
+    if (_scheduleCleared || schedule != null) return false;
+    final last = _lastScheduleAttempt;
+    if (force ||
+        last == null ||
+        _academicRequests.containsKey(('schedule', null))) {
+      return true;
     }
+    final elapsed = _now().difference(last);
+    return elapsed.isNegative || elapsed >= const Duration(minutes: 1);
+  }
+
+  bool _scheduleCleared = false;
+  bool _examFailed = false;
+  bool get examFailed => _examFailed;
+  Json? _defaultExamResult;
+  Json? get currentExamResult {
+    final last = _lastExamRequest;
+    if (last == null ||
+        !hasLocalAccess ||
+        _restoredToken.isNotEmpty ||
+        _examFailed ||
+        _examRequest != null)
+      return null;
+    final elapsed = _now().difference(last);
+    return !elapsed.isNegative && elapsed < const Duration(minutes: 15)
+        ? _defaultExamResult
+        : null;
+  }
+
+  void _forgetExams() {
+    _examAccount++;
+    _examRequest = null;
+    _defaultExamResult = null;
+    _lastExamRequest = null;
+    _examDefaults = null;
+    examSchedule = null;
+    _examFailed = false;
+  }
+
+  int _autoFailures = 0;
+  DateTime? _lastCheck, _lastSyncFailure;
+  bool _syncCancelled = false;
+
+  void _resetSyncBackoff() {
+    _autoFailures = 0;
+    _lastSyncFailure = null;
+    _syncCancelled = false;
+  }
+
+  bool get hasLocalAccess => token == 'local' && _loginIssue == null;
+  bool get canRecoverLocal => _savedLoginPending && token.isEmpty;
+  bool get canSyncExams => hasLocalAccess || canRecoverLocal;
+  bool get syncingExams =>
+      _examRequest != null ||
+      (_homeRefresh != null && examSchedule == null && canSyncExams);
+  bool get syncingSchedule =>
+      _academicRequests.containsKey(('schedule', null)) ||
+      (_homeRefresh != null && _scheduleDue && schedule == null);
+  bool get needsLogin => !loggedIn || token == 'local' && _loginIssue != null;
+  bool get needsVerification =>
+      const {'mfa_required', 'otp_enrollment_required'}.contains(_loginIssue);
+
+  static const loginIssues = {
+    'login_required',
+    'credentials_rejected',
+    'password_expired',
+    'account_locked',
+    'interactive_login_required',
+    'mfa_required',
+    'otp_enrollment_required',
+    'identity_expired',
+  };
+
+  Future<String> _storedOwner() async {
+    final client = foundation;
+    if (client is DartFoundationClient) {
+      try {
+        final user = await client.platform.load('active-account');
+        if (user != null && user.isNotEmpty) return _ownerKey(user);
+      } on Exception {
+        // Courses that don't belong to a school account are still available.
+      }
+    }
+    return '';
+  }
+
+  // Only an already bound account can resume without the user. The status
+  // command is local and never enrolls a token or sends a verification code.
+  Future<void> recoverSavedLogin() {
+    final pending = _recovery;
+    if (pending != null) return pending;
+    if (!canRecoverLocal || _loginIssue != null || _retryStopped) {
+      return Future.value();
+    }
+    final account = _academicAccount;
+    void check() {
+      if (account != _academicAccount || !canRecoverLocal) {
+        throw const AcademicApiException('学校账号已切换', 0, code: 'cancelled');
+      }
+    }
+
+    late final Future<void> task;
+    task =
+        Future<void>.microtask(() async {
+          check();
+          final otp = await sendLocal({'action': 'otp', 'command': 'status'});
+          check();
+          if (otp['state'] != 'bound') {
+            _loginIssue = 'otp_enrollment_required';
+            _savedLoginPending = false;
+            return;
+          }
+          final session = await sendLocal({'action': 'inspect'});
+          check();
+          if (session['state'] != 'authenticated') {
+            _loginIssue = 'login_required';
+            _savedLoginPending = false;
+            return;
+          }
+          final owner = await _storedOwner();
+          check();
+          _courseOwner = owner;
+          await remember('local', 0);
+        }).whenComplete(() {
+          if (identical(_recovery, task)) {
+            _recovery = null;
+            notifyListeners();
+          }
+        });
+    return _recovery = task;
+  }
+
+  // The dashboard, countdown and foreground listener share one recovery.
+  // A query page can join the same inspect and default exam requests.
+  Future<void> ensureExamSchedule({bool resume = false, bool force = false}) {
+    final current = _homeRefresh;
+    if (current != null) return current;
+    if (!initialized || !canSyncExams || _retryStopped) return Future.value();
+    final now = _now();
+    bool recent(DateTime? at, Duration duration) =>
+        at != null && !now.isBefore(at) && now.difference(at) < duration;
+    // A long outage must not leave the dashboard disabled for this process.
+    // Only transient query failures can cool down. A user's cancellation and
+    // a locked, rejected or exhausted login require explicit action.
+    final delay = switch (_autoFailures) {
+      < 2 => const Duration(minutes: 1),
+      >= 3 when !resume => const Duration(minutes: 15),
+      _ => const Duration(minutes: 2),
+    };
+    if (!force && (_syncCancelled || recent(_lastSyncFailure, delay))) {
+      return Future.value();
+    }
+    final checkSession =
+        resume &&
+        token == 'local' &&
+        !recent(_lastCheck, const Duration(minutes: 2));
+    final checkExams =
+        force ||
+        _examFailed ||
+        !recent(_lastExamRequest, const Duration(minutes: 15));
+    bool checkSchedule() => _scheduleDue && _canFillSchedule(force: force);
+    if (!checkSession && !checkExams && !checkSchedule()) return Future.value();
+    _homeStartedAt = now;
+    late final Future<void> task;
+    task =
+        Future<void>.microtask(() async {
+          bool active() => identical(_homeRefresh, task) && hasLocalAccess;
+          if (!identical(_homeRefresh, task)) return;
+          notifyListeners();
+          try {
+            if (canRecoverLocal) await recoverSavedLogin();
+            if (!active()) return;
+            if (checkSession || _restoredToken == 'local') {
+              await restoreLocalSession();
+            }
+            if (!active()) return;
+            // Both operations await the same login, but one slow endpoint
+            // shouldn't keep a completed result off the screen.
+            await Future.wait([
+              if (checkSchedule()) academicResult('schedule'),
+              if (checkExams) queryService('exams'),
+            ]);
+            if (!active()) return;
+            _resetSyncBackoff();
+          } on Exception catch (error) {
+            if (!identical(_homeRefresh, task) || !canSyncExams) return;
+            if (checkExams && examSchedule == null) _examFailed = true;
+            _syncCancelled =
+                error is AcademicApiException && error.code == 'cancelled';
+            _autoFailures++;
+            _lastSyncFailure = _now();
+          }
+        }).whenComplete(() {
+          if (identical(_homeRefresh, task)) {
+            _homeStartedAt = null;
+            _homeRefresh = null;
+            notifyListeners();
+          }
+        });
+    return _homeRefresh = task;
   }
 
   Future<Json> queryService(String resource, {Json options = const {}}) {
+    if (DartFoundationClient.requiresSchoolLogin(resource) && initialized) {
+      if (canRecoverLocal) {
+        return recoverSavedLogin().then((_) {
+          if (!hasLocalAccess) throw _loginError();
+          return queryService(resource, options: options);
+        });
+      }
+      if (!hasLocalAccess) return Future.error(_loginError());
+    }
     final defaults = _examDefaults;
     final defaultExamQuery =
         options.isEmpty ||
@@ -200,11 +395,23 @@ class AcademicStore extends ChangeNotifier {
     final pending = _examRequest;
     if (pending != null) return pending;
     final account = _examAccount;
-    _lastExamRequest = DateTime.now();
+    _lastExamRequest = _now();
+    _examFailed = false;
     final request = _queryService(resource, options)
         .then((result) {
-          if (account == _examAccount && result['rows'] is List) {
-            examSchedule = readScheduledExams(result['rows']);
+          if (result['rows'] is! List) throw const FormatException('考试安排读取失败');
+          if (account == _examAccount) {
+            final exams = readScheduledExams(result['rows']);
+            if ((result['rows'] as List).isNotEmpty && exams.isEmpty) {
+              throw const FormatException('考试安排缺少课程信息');
+            }
+            examSchedule = exams;
+            _examFailed = false;
+            _defaultExamResult = result;
+            _lastExamRequest = _now();
+            if (_homeRefresh == null) {
+              _resetSyncBackoff();
+            }
             final controls = result['controls'];
             if (controls is List) {
               _examDefaults = {
@@ -216,6 +423,13 @@ class AcademicStore extends ChangeNotifier {
           }
           return result;
         })
+        .onError<Object>((error, trace) {
+          if (account == _examAccount) {
+            _examFailed = true;
+            _lastSyncFailure = _now();
+          }
+          Error.throwWithStackTrace(error, trace);
+        })
         .whenComplete(() {
           if (account == _examAccount) {
             _examRequest = null;
@@ -226,25 +440,37 @@ class AcademicStore extends ChangeNotifier {
     return request;
   }
 
+  AcademicApiException _loginError() => AcademicApiException(
+    needsVerification ? '请完成学校验证' : '请登录学校统一认证',
+    401,
+    code: _loginIssue ?? 'login_required',
+  );
+
   Future<Json> _queryService(String resource, Json options) async {
+    final account = _academicAccount;
     if (token == 'local' &&
         DartFoundationClient.academicResources.contains(resource) &&
         _restoredToken == token) {
       await _checkRestoredSession(token);
+    }
+    if (account != _academicAccount) {
+      throw const AcademicApiException('学校账号已切换', 0, code: 'cancelled');
     }
     final response = await sendLocal({
       'action': 'query',
       'resource': resource,
       'options': options,
     });
+    if (response['result'] is! Json || response['state'] != 'complete') {
+      throw const FormatException('学校查询尚未完成');
+    }
     return response['result'] as Json;
   }
 
   bool localAvailable = false, localSaved = false;
   bool localVerified = false, unifiedVerified = false;
   String token = '', campus = 'huangjiahu';
-  final _pinnedHomeTools = <String>{};
-  Iterable<String> get pinnedHomeTools => _pinnedHomeTools;
+  HomeLayout homeLayout = const HomeLayout();
   ({String id, String name, String filter})? laundryShop;
   List<LaundryFollow> _laundryFollows = [];
   List<LaundryFollow> get laundryFollows => List.unmodifiable(_laundryFollows);
@@ -256,6 +482,8 @@ class AcademicStore extends ChangeNotifier {
   List<Json>? gradeCourses;
   final _academicRequests = <(String, String?), Future<Json>>{};
   int _academicAccount = 0;
+  int _scheduleRevision = 0;
+  int get scheduleRevision => _scheduleRevision;
   bool initialized = false;
   List<Lesson> lessons = [];
   List<PersonalCourse> _personalCourses = [];
@@ -363,6 +591,7 @@ class AcademicStore extends ChangeNotifier {
   Future<void>? _initializing;
   Future<void> init() => _initializing ??= _restore();
   Future<void> _restore() async {
+    final revision = _scheduleRevision;
     final personal = _restorePersonalCourses();
     try {
       final raw = await platform.invokeMapMethod<String, dynamic>('restore');
@@ -371,26 +600,24 @@ class AcademicStore extends ChangeNotifier {
         localSaved = raw['localSaved'] == true;
         token = raw['token'] ?? '';
         if (token == 'local' && !localSaved) token = '';
-        final client = foundation;
-        if (token == 'local' && client is DartFoundationClient) {
-          try {
-            final account = await client.platform.load('active-account');
-            if (account != null && account.isNotEmpty)
-              _courseOwner = _ownerKey(account);
-          } on Exception {
-            // Personal schedules remain available without an account.
-          }
-        }
+        _savedLoginPending =
+            localAvailable &&
+            (localSaved ||
+                raw['token'] == 'local' && raw['localReadFailed'] == true) &&
+            token.isEmpty &&
+            raw['pauseSchoolLogin'] != true;
+        _scheduleCleared =
+            raw['scheduleCleared'] == true || revision != _scheduleRevision;
+        if (token == 'local') _courseOwner = await _storedOwner();
         _restoredToken = token;
         expires = raw['expires'] ?? 0;
         if (raw['campus'] == 'qingshan' || raw['campus'] == 'huangjiahu') {
           campus = raw['campus'];
         }
-        if (raw['pinnedHomeTools'] case final String pins) {
-          _pinnedHomeTools.addAll(
-            pins.split('\n').where((path) => path.isNotEmpty),
-          );
-        }
+        homeLayout = HomeLayout.restore(
+          raw['homeLayout'],
+          raw['pinnedHomeTools'],
+        );
         if (raw['laundryShopId'] case final String id when id.isNotEmpty) {
           if (raw['laundryShopName'] case final String name
               when name.isNotEmpty) {
@@ -426,7 +653,8 @@ class AcademicStore extends ChangeNotifier {
         }
         final cached = jsonDecode(raw['snapshot'] ?? 'null');
         final now = DateTime.now().millisecondsSinceEpoch;
-        if (cached is Json &&
+        if (revision == _scheduleRevision &&
+            cached is Json &&
             cached['result'] is Json &&
             cached['result']['lessons'] is List &&
             cached['expiresAt'] is int &&
@@ -441,6 +669,7 @@ class AcademicStore extends ChangeNotifier {
       /* No usable previous cache. */
     }
     await personal;
+    _scheduleDue = canSyncExams && schedule == null && !_scheduleCleared;
     initialized = true;
     notifyListeners();
   }
@@ -451,6 +680,8 @@ class AcademicStore extends ChangeNotifier {
         .map(Lesson.new)
         .toList();
     schedule = data;
+    _scheduleDue = false;
+    _scheduleCleared = false;
     final year = data['schoolYear']?.toString() ?? '';
     final semester = data['semester']?.toString();
     if (RegExp(r'^\d{4}-\d{4}$').hasMatch(year)) {
@@ -466,6 +697,7 @@ class AcademicStore extends ChangeNotifier {
         DateTime.now().millisecondsSinceEpoch >= savedUntil) {
       schedule = null;
       lessons = [];
+      _scheduleDue = canSyncExams && !_scheduleCleared;
       notifyListeners();
     }
   }
@@ -476,19 +708,13 @@ class AcademicStore extends ChangeNotifier {
     await platform.invokeMethod('save', {'campus': value});
   }
 
-  Future<void> setHomeToolPinned(String path, bool pinned) async {
-    final changed = pinned
-        ? _pinnedHomeTools.add(path)
-        : _pinnedHomeTools.remove(path);
-    if (!changed) return;
-    notifyListeners();
-    try {
-      await platform.invokeMethod<void>('save', {
-        'pinnedHomeTools': _pinnedHomeTools.join('\n'),
-      });
-    } on Exception {
-      return;
-    }
+  Future<void> saveHomeLayout(HomeLayout value, {String? design}) async {
+    await platform.invokeMethod<void>('save', {
+      ...value.preferences,
+      if (design != null) 'wikiDesign': design,
+    });
+    homeLayout = value;
+    if (hasListeners) notifyListeners();
   }
 
   Future<void> rememberLaundryShop(
@@ -559,8 +785,8 @@ class AcademicStore extends ChangeNotifier {
   Future<void> saveSchedule(Json data) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     acceptCache(data, now + const Duration(days: 7).inMilliseconds);
-    notifyListeners();
-    await platform.invokeMethod('save', {
+    final write = platform.invokeMethod('save', {
+      'scheduleCleared': false,
       'snapshot': jsonEncode({
         'version': 1,
         'fetchedAt': now,
@@ -568,18 +794,42 @@ class AcademicStore extends ChangeNotifier {
         'result': data,
       }),
     });
+    notifyListeners();
+    await write;
   }
 
   Future<void> clearSchedule() async {
+    _scheduleRevision++;
+    _scheduleDue = false;
+    _scheduleCleared = true;
+    _academicRequests.removeWhere((key, _) => key.$1 == 'schedule');
     schedule = null;
     lessons = [];
     savedUntil = 0;
+    final write = platform.invokeMethod('save', {
+      'snapshot': '',
+      'scheduleCleared': true,
+    });
     notifyListeners();
-    await platform.invokeMethod('save', {'snapshot': ''});
+    await write;
   }
 
   Future<void> remember(String value, int until) async {
-    final switched = token != value;
+    final switched = token != value || value.isEmpty;
+    final recovering = canRecoverLocal && _recovery != null && value == 'local';
+    _savedLoginPending = false;
+    _loginIssue = null;
+    _retryStopped = false;
+    _resetSyncBackoff();
+    _lastCheck = value == 'local' ? _now() : null;
+    _lastScheduleAttempt = null;
+    if (!recovering) {
+      _homeRefresh = null;
+      _homeStartedAt = null;
+      _recovery = null;
+      _scheduleDue = false;
+      if (switched) _scheduleCleared = false;
+    }
     if (switched) {
       _academicAccount++;
       _sessionCheck = null;
@@ -592,13 +842,14 @@ class AcademicStore extends ChangeNotifier {
     }
     _restoredToken = '';
     token = value;
-    if (value != 'local') _courseOwner = '';
-    if (value != 'local') {
-      _examAccount++;
-      examSchedule = null;
-      _examDefaults = null;
-      _examRequest = null;
-      _lastExamRequest = null;
+    if (value == 'local') {
+      localSaved = true;
+      // Login can succeed while the timetable endpoint alone is offline.
+      // Only accepting a snapshot or explicitly clearing it settles this work.
+      _scheduleDue = !_scheduleCleared && schedule == null;
+    } else {
+      _courseOwner = '';
+      _forgetExams();
       localVerified = false;
       unifiedVerified = false;
     }
@@ -607,15 +858,33 @@ class AcademicStore extends ChangeNotifier {
     await platform.invokeMethod('save', {
       'token': value,
       'expires': until,
+      'pauseSchoolLogin': value != 'local',
       if (switched) 'snapshot': '',
+      if (switched) 'scheduleCleared': _scheduleCleared,
     });
   }
 
   Future<void> logout() async {
-    final old = token;
+    final old = token.isEmpty && localSaved ? 'local' : token;
     localSaved = false;
     await remember('', 0);
     if (old.isNotEmpty) await api('logout', old);
+  }
+
+  Future<void> resumeLocalLogin() async {
+    final account = _academicAccount;
+    final session = await api('inspect', 'local');
+    if (session['state'] != 'authenticated') throw _loginError();
+    await ensureLocalOtp();
+    final owner = await _storedOwner();
+    if (account != _academicAccount) {
+      throw const AcademicApiException('学校账号已切换', 0, code: 'cancelled');
+    }
+    _courseOwner = owner;
+    localSaved = true;
+    await remember('local', 0);
+    if (schedule == null || gradeCourses == null)
+      unawaited(loadAcademicOverview());
   }
 
   Future<void> loginLocal(String username, String password) async {
@@ -701,7 +970,8 @@ class AcademicStore extends ChangeNotifier {
   Future<void> loadAcademicOverview() async {
     final account = _academicAccount;
     for (final resource in ['schedule', 'grades']) {
-      if (account != _academicAccount || !loggedIn) return;
+      if (account != _academicAccount || needsLogin || _retryStopped) return;
+      if (resource == 'schedule' && !_canFillSchedule()) continue;
       if (resource == 'grades' && gradeCourses != null) return;
       try {
         await academicResult(resource);
@@ -713,21 +983,46 @@ class AcademicStore extends ChangeNotifier {
 
   Future<Json> academicResult(String resource, {String? scheduleTerm}) {
     assert(scheduleTerm == null || resource == 'schedule');
+    if (canRecoverLocal) {
+      return recoverSavedLogin().then((_) {
+        if (!hasLocalAccess) throw _loginError();
+        return academicResult(resource, scheduleTerm: scheduleTerm);
+      });
+    }
+    if (token == 'local' && _loginIssue != null)
+      return Future.error(_loginError());
     final key = (resource, scheduleTerm);
     final pending = _academicRequests[key];
     if (pending != null) return pending;
+    if (resource == 'schedule' && scheduleTerm == null) {
+      _lastScheduleAttempt = _now();
+    }
     final account = _academicAccount;
     final bearer = token;
-    final request =
+    late final Future<Json> request;
+    request =
         _fetchAcademicResult(
           resource,
           bearer,
           account,
           scheduleTerm,
+          _scheduleRevision,
         ).whenComplete(() {
-          if (_academicAccount == account) _academicRequests.remove(key);
+          if (identical(_academicRequests[key], request)) {
+            _academicRequests.remove(key);
+            if (resource == 'schedule' &&
+                scheduleTerm == null &&
+                schedule == null) {
+              notifyListeners();
+            }
+          }
         });
     _academicRequests[key] = request;
+    if (resource == 'schedule' && scheduleTerm == null && schedule == null) {
+      scheduleMicrotask(() {
+        if (identical(_academicRequests[key], request)) notifyListeners();
+      });
+    }
     return request;
   }
 
@@ -736,6 +1031,7 @@ class AcademicStore extends ChangeNotifier {
     String bearer,
     int account,
     String? scheduleTerm,
+    int scheduleRevision,
   ) async {
     if (scheduleTerm != null && bearer.isNotEmpty && bearer == _restoredToken) {
       await _checkRestoredSession(bearer);
@@ -759,6 +1055,9 @@ class AcademicStore extends ChangeNotifier {
     final data = response['result'] as Json;
     switch (resource) {
       case 'schedule':
+        if (scheduleRevision != _scheduleRevision) {
+          throw const FormatException('已清除课表，取消本次同步');
+        }
         if (data['lessons'] is! List) throw const FormatException('课表读取失败');
         if (scheduleTerm == null) {
           await saveSchedule(data);
@@ -781,30 +1080,39 @@ class AcademicStore extends ChangeNotifier {
       if (account != _academicAccount) {
         throw const FoundationException('cancelled', '学校账号已切换');
       }
-      if (data['unifiedVerified'] == true) {
-        unifiedVerified = true;
-        notifyListeners();
-      }
-      if (data['academicVerified'] == true) {
-        localVerified = true;
-        notifyListeners();
-      }
+      final unified = data['unifiedVerified'] == true;
+      final academic = data['academicVerified'] == true;
+      final changed = unified && !unifiedVerified || academic && !localVerified;
+      if (unified) unifiedVerified = true;
+      if (academic) localVerified = true;
+      if (changed) notifyListeners();
       return data;
     } on FoundationException catch (error) {
       if (account != _academicAccount) {
         throw const AcademicApiException('学校账号已切换', 0, code: 'cancelled');
       }
-      if ({
-        'credentials_rejected',
-        'account_locked',
-        'password_expired',
-        'interactive_login_required',
-        'login_required',
-        'identity_expired',
-      }.contains(error.code)) {
+      final resource = body['resource'];
+      final protected = body['action'] == 'query'
+          ? resource is String &&
+                DartFoundationClient.requiresSchoolLogin(resource)
+          : body['action'] != 'passkey';
+      final needsReauth =
+          error.code == 'authentication_required' &&
+          DartFoundationClient.academicResources.contains(resource);
+      if (protected &&
+          (needsReauth ||
+              loginIssues.contains(error.code) ||
+              error.details?['retryStopped'] == true)) {
+        _retryStopped = error.details?['retryStopped'] == true;
+        _loginIssue = _retryStopped
+            ? 'retry_stopped'
+            : needsReauth
+            ? 'login_required'
+            : error.code;
+        _savedLoginPending = false;
         unifiedVerified = false;
         localVerified = false;
-        examSchedule = null;
+        if (!_retryStopped) _forgetExams();
         notifyListeners();
       }
       final campusQuery =
@@ -813,9 +1121,9 @@ class AcademicStore extends ChangeNotifier {
       if (!campusQuery &&
           body['action'] != 'passkey' &&
           body['action'] != 'otp') {
-        localVerified = false;
-        if (error.code == 'login_required' && token == 'local') {
-          await remember('', 0);
+        if (localVerified) {
+          localVerified = false;
+          notifyListeners();
         }
       }
       throw AcademicApiException(
@@ -835,7 +1143,7 @@ class AcademicStore extends ChangeNotifier {
   }
 
   Future<void> restoreLocalSession() {
-    if (!initialized || token != 'local') return Future<void>.value();
+    if (!initialized || !hasLocalAccess) return Future<void>.value();
     _restoredToken = token;
     return _checkRestoredSession(token);
   }
@@ -843,6 +1151,8 @@ class AcademicStore extends ChangeNotifier {
   Future<void> _checkRestoredSession(String bearer) {
     final pending = _sessionCheck;
     if (pending != null) return pending;
+    if (bearer == 'local' && _loginIssue != null)
+      return Future.error(_loginError());
     final account = _academicAccount;
     late final Future<void> task;
     task =
@@ -856,6 +1166,7 @@ class AcademicStore extends ChangeNotifier {
             throw const AcademicApiException('请重新登录教务。', 401);
           }
           _restoredToken = '';
+          _lastCheck = _now();
         })().whenComplete(() {
           if (identical(_sessionCheck, task)) _sessionCheck = null;
         });
@@ -918,6 +1229,80 @@ class AcademicStore extends ChangeNotifier {
   }
 }
 
+/// Both timetable buttons resume a user-initiated sync once after sign-in.
+/// The first query can discover an expired session even with a saved account.
+Future<void> syncAcademicSchedule(
+  BuildContext context,
+  AcademicStore store,
+) async {
+  final previous = store.schedule;
+  final revision = store.scheduleRevision;
+  if (!store.needsLogin) {
+    try {
+      await store.academicResult('schedule');
+      return;
+    } on AcademicApiException catch (error) {
+      if (error.code == 'cancelled') return;
+      if (!store.needsLogin || !store.localAvailable) rethrow;
+    }
+  }
+  if (!context.mounted ||
+      !await requestAcademicLogin(context, store) ||
+      !context.mounted ||
+      revision != store.scheduleRevision) {
+    return;
+  }
+  // Login may already have filled the timetable. Avoid a second fetch, and
+  // allow an explicit sync following an intentional cache clear.
+  if (store.schedule == null || identical(previous, store.schedule)) {
+    await store.academicResult('schedule');
+  }
+}
+
+/// Opens login above the caller so back and successful sign-in resume the task.
+Future<bool> requestAcademicLogin(
+  BuildContext context,
+  AcademicStore store, {
+  bool localOnly = false,
+}) {
+  bool ready() => localOnly ? store.hasLocalAccess : !store.needsLogin;
+  final existing = store._loginRoute;
+  if (existing != null) return existing.then((_) => ready());
+  late final Future<bool> task;
+  task =
+      (() async {
+        await store.init();
+        if (store.canRecoverLocal) {
+          try {
+            await store.recoverSavedLogin();
+          } on Exception {
+            if (store.canRecoverLocal) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('暂时无法连接学校，请稍后重试')));
+              }
+              return false;
+            }
+          }
+        }
+        if (ready()) return true;
+        if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) {
+          return false;
+        }
+        await Navigator.of(context).push(
+          WikiRoute(
+            AcademicQuery(store, 'login'),
+            MediaQuery.disableAnimationsOf(context),
+          ),
+        );
+        return ready();
+      })().whenComplete(() {
+        if (identical(store._loginRoute, task)) store._loginRoute = null;
+      });
+  return store._loginRoute = task;
+}
+
 class AcademicQuery extends StatefulWidget {
   final AcademicStore store;
   final String resource;
@@ -944,7 +1329,7 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
   DateTime? lastPoll;
   int until = 0, run = 0;
   bool busy = false, foreground = true, failed = false;
-  bool loginRequired = false;
+  bool loginRequired = false, promptedForLogin = false;
   FoundationProgress? waiting;
   List<Json>? grades;
   Timer? timer;
@@ -999,7 +1384,11 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
         setState(() => localForm = true);
         return;
       }
-      if (store.loggedIn && !(remoteMode && widget.resource == 'login')) {
+      if (widget.resource != 'login' && store.canRecoverLocal) {
+        await store.recoverSavedLogin();
+        if (!mounted || run != n) return;
+      }
+      if (!store.needsLogin && !(remoteMode && widget.resource == 'login')) {
         await query(n);
         return;
       }
@@ -1007,7 +1396,7 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
         setState(() {
           waiting = null;
           loginRequired = true;
-          message = widget.resource == 'gpa' ? '登录后可使用已有成绩' : '请先在「个人」登录教务。';
+          message = widget.resource == 'gpa' ? '登录后可使用已有成绩' : '登录学校账号后查看课程成绩。';
         });
         return;
       }
@@ -1043,6 +1432,19 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
       schedulePoll();
     } catch (e) {
       error(n, e);
+      if (!mounted ||
+          n != run ||
+          promptedForLogin ||
+          !loginRequired ||
+          !store.localAvailable ||
+          widget.resource == 'login' ||
+          widget.resource == 'gpa' ||
+          !store.needsLogin)
+        return;
+      promptedForLogin = true;
+      if (await requestAcademicLogin(context, store) && mounted && n == run) {
+        await begin();
+      }
     }
   }
 
@@ -1092,12 +1494,10 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
       failed = true;
       waiting = null;
       final code = e is AcademicApiException ? e.code : null;
-      loginRequired = const {
-        'credentials_rejected',
-        'password_expired',
-        'login_required',
-        'account_locked',
-      }.contains(code);
+      loginRequired =
+          AcademicStore.loginIssues.contains(code) ||
+          e is AcademicApiException && e.status == 401 ||
+          store.loginIssue != null;
       qr = '';
       schoolLogin = null;
       schoolPortalOpen = false;
@@ -1315,6 +1715,7 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
                     child: SchoolOperationStatus(
                       store.foundation,
                       fallback: waiting,
+                      resources: waiting == null ? const {} : null,
                     ),
                   ),
                   Expanded(
@@ -1330,7 +1731,13 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
             ? ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
-                  SchoolOperationStatus(store.foundation, fallback: waiting),
+                  SchoolOperationStatus(
+                    store.foundation,
+                    fallback: waiting,
+                    resources: waiting == null ? const {} : null,
+                    reserveSpace:
+                        widget.resource == 'grades' || widget.resource == 'gpa',
+                  ),
                   if (widget.resource == 'login' &&
                       store.localAvailable &&
                       remoteMode)
@@ -1403,15 +1810,10 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
                   if (loginRequired && widget.resource != 'login')
                     FilledButton(
                       onPressed: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => AcademicQuery(store, 'login'),
-                          ),
-                        );
-                        if (mounted &&
-                            store.loggedIn &&
-                            (store.token != 'local' || store.unifiedVerified))
-                          begin();
+                        if (await requestAcademicLogin(context, store) &&
+                            mounted) {
+                          await begin();
+                        }
                       },
                       child: Text(failed ? '更新学校账号' : '学校统一认证'),
                     )
@@ -1432,6 +1834,7 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
                       child: SchoolOperationStatus(
                         store.foundation,
                         fallback: waiting,
+                        resources: waiting == null ? const {} : null,
                       ),
                     ),
                   Expanded(

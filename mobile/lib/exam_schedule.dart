@@ -1,6 +1,11 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 class ScheduledExam {
   ScheduledExam.fromRow(Map<String, dynamic> row)
-    : name = row['title']?.toString().trim() ?? '',
+    : _personalTime = null,
+      name = row['title']?.toString().trim() ?? '',
       fields = {
         for (final field
             in (row['fields'] is List ? row['fields'] as List : const [])
@@ -9,6 +14,12 @@ class ScheduledExam {
             field['name'] as String: field['value'].toString().trim(),
       };
 
+  ScheduledExam.personal(this.name, DateTime starts, String note)
+    : _personalTime = starts,
+      fields = {'场地': note};
+
+  final DateTime? _personalTime;
+  bool get isPersonal => _personalTime != null;
   final String name;
   final Map<String, String> fields;
   String get time => fields['时间'] ?? '';
@@ -19,7 +30,17 @@ class ScheduledExam {
     if (fields['座位号']?.isNotEmpty == true) '座位 ${fields['座位号']}',
   ].join(' · ');
 
-  late final DateTime? startsAt = _startTime(time);
+  late final DateTime? startsAt = _personalTime ?? _startTime(time);
+
+  // A room or seat correction should not deselect a saved exam. Keep names,
+  // notes and venue details out of the home layout preferences.
+  late final String selectionId = sha256
+      .convert(
+        utf8.encode(
+          jsonEncode([name.trim(), startsAt?.millisecondsSinceEpoch]),
+        ),
+      )
+      .toString();
 
   String get key => [
     fields['学年学期'],
@@ -73,4 +94,69 @@ List<ScheduledExam> upcomingExams(
         if (!startsAt.isBefore(now) && (end == null || startsAt.isBefore(end)))
           exam,
   ]..sort((a, b) => a.startsAt!.compareTo(b.startsAt!));
+}
+
+/// Personal reminders use the same name + instant rule as the countdown page.
+/// Prefer the school's room/seat data when both sources describe one exam.
+List<ScheduledExam> mergeHomeExams(
+  List<ScheduledExam> school,
+  List<ScheduledExam> manual,
+) {
+  final unique = <String, ScheduledExam>{};
+  for (final exam in [...school, ...manual]) {
+    if (exam.startsAt == null || exam.name.isEmpty) continue;
+    unique.putIfAbsent(exam.selectionId, () => exam);
+  }
+  return unique.values.toList();
+}
+
+class HomeExamFilter {
+  const HomeExamFilter({
+    this.days = 14,
+    this.selection,
+    bool manual = true,
+    this.includePersonal = true,
+  }) : manual = manual && selection != null;
+  final int days;
+  // Keep the last picks when temporarily switching to a rolling window.
+  // An empty selection is intentional. A null selection has never been edited.
+  final Set<String>? selection;
+  final bool includePersonal, manual;
+  String get label => manual
+      ? '自选考试'
+      : switch (days) {
+          7 => '近一周考试',
+          14 => '近两周考试',
+          _ => '近 $days 天考试',
+        };
+
+  factory HomeExamFilter.restore(Object? raw) {
+    if (raw is! Map) return const HomeExamFilter();
+    final days = raw['days'], ids = raw['ids'];
+    return HomeExamFilter(
+      days: days is int ? days.clamp(1, 180) : 14,
+      selection: ids is List ? Set.unmodifiable(ids.whereType<String>()) : null,
+      manual: raw['manual'] != false,
+      includePersonal: raw['personal'] != false,
+    );
+  }
+
+  Map<String, Object> toJson() => {
+    'days': days,
+    'personal': includePersonal,
+    if (selection != null) ...{'ids': selection!.toList(), 'manual': manual},
+  };
+
+  List<ScheduledExam> visible(List<ScheduledExam> exams, DateTime now) =>
+      upcomingExams(
+        exams
+            .where(
+              (exam) => manual
+                  ? selection!.contains(exam.selectionId)
+                  : includePersonal || !exam.isPersonal,
+            )
+            .toList(),
+        now,
+        within: manual ? null : Duration(days: days),
+      );
 }

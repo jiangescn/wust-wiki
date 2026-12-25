@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/academic.dart';
@@ -47,9 +49,66 @@ class Fixture extends AcademicStore {
   };
 }
 
+class _SlowGrades extends Fixture {
+  final result = Completer<Json>();
+  @override
+  Future<Json> api(String action, String bearer, {String? resource}) =>
+      result.future;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => await nativeData);
+
+  for (final delay in [100, 500, 1100, 5000]) {
+    testWidgets('成绩等待 $delay 毫秒，快请求不闪提示，慢请求有进度，返回后迟到结果不重新开页', (t) async {
+      final store = _SlowGrades();
+      addTearDown(store.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  PageRouteBuilder<void>(
+                    transitionDuration: Duration.zero,
+                    reverseTransitionDuration: Duration.zero,
+                    pageBuilder: (_, _, _) => AcademicQuery(store, 'grades'),
+                  ),
+                ),
+                child: const Text('打开成绩'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('打开成绩'));
+      await t.pump();
+      await t.pump();
+      await t.pump(Duration(milliseconds: delay < 500 ? delay : 350));
+      expect(find.byKey(const ValueKey('query-placeholder')), findsOneWidget);
+      expect(find.textContaining('已等待'), findsNothing);
+      if (delay > 100) {
+        await t.pump(Duration(milliseconds: delay - 350));
+        expect(find.textContaining('已等待'), findsOneWidget);
+        expect(find.byKey(const ValueKey('query-placeholder')), findsNothing);
+      }
+      if (delay == 5000) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
+      store.result.complete({
+        'state': 'complete',
+        'result': {'courses': records},
+      });
+      await t.pumpAndSettle();
+      expect(find.textContaining('已等待'), findsNothing);
+      expect(find.text('70'), delay == 5000 ? findsNothing : findsOneWidget);
+      if (delay == 5000) expect(find.text('打开成绩'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('打开绩点计算立即使用教务成绩，底部可从零开始', (t) async {
     final store = Fixture();

@@ -171,6 +171,72 @@ int runCampusParserChecks() {
     'invalid_schedule',
     () => parseShuttle(campusShuttleFixture.replaceFirst('17:00', '25:00')),
   );
+  final nested = parseShuttle('''
+    <table><tr><td>公告栏</td></tr></table><table><tr><td>
+    <table><caption>测试运行表</caption>
+    <tr><th>序号</th><th>发车时刻</th><th>起点站</th><th>终点站</th><th>运行日期</th><th>备注</th></tr>
+    <tr><td>1</td><td>6 ： 40、08:10<br>16:05</td><td>甲</td><td>乙</td><td>工作日</td><td>北门</td></tr></table>
+    </td></tr></table>
+    <table><tr><th>日期</th><th>方向</th><th>发车时间</th></tr>
+    <tr><td>周末</td><td>乙 → 甲</td><td>09:20</td></tr></table>
+  ''');
+  final times = campusRecords(nested['departures']);
+  check(
+    times.map((v) => v['departureTime']).join('/') ==
+            '6:40/08:10/16:05/09:20' &&
+        times.last['origin'] == '乙' &&
+        times.first['route'] == '北门' &&
+        nested['title'] == '测试运行表',
+    'ignore layout tables, parse reordered and optional columns and multiple times',
+  );
+  final wide = parseShuttle('''
+    <table><tr><th>日&nbsp;期</th><th>甲校区<br>发车时刻</th><th>乙校区发车时刻</th></tr>
+    <tr><td rowspan="2">周六</td><td>06:50 经东门<br/>06:50 经西门</td><td></td></tr>
+    <tr><td>停运</td><td>17:00</td></tr></table>
+  ''');
+  final wideRows = campusRecords(wide['departures']);
+  check(
+    wideRows.length == 3 &&
+        wideRows.last['operatingDays'] == '周六' &&
+        wideRows[0]['route'] == '经东门' &&
+        wideRows[1]['route'] == '经西门' &&
+        wideRows[2]['origin'] == '乙校区' &&
+        wideRows[0]['destination'] == '',
+    'campus columns and equal departure times keep their own routes without guessed destinations',
+  );
+  check(
+    parseShuttle(
+          campusShuttleFixture.replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+        )['departures'].length ==
+        2,
+    'escaped card HTML',
+  );
+  final announcement = readShuttleCard(
+    '<script>secret</script><p>班车暂时停运</p><form>hidden</form>',
+  );
+  check(
+    announcement['sourceText'] == '班车暂时停运' &&
+        announcement['departures'].isEmpty,
+    'visible notice only',
+  );
+  for (final bad in ['25:00', '10:75', '08:00–10:00', '9:1']) {
+    final card = readShuttleCard(
+      campusShuttleFixture.replaceFirst('17:00', bad),
+    );
+    check(
+      card['departures'].isEmpty && card['sourceText'].contains(bad),
+      'preserve the full original for ambiguous or invalid $bad',
+    );
+  }
+  rejects('shuttle_empty', () => readShuttleCard('<p>&nbsp;</p>'));
+  rejects('shuttle_image', () => readShuttleCard('<img src="/t.png">'));
+  rejects('invalid_schedule', () => readShuttleCard('<p>请登录</p>'));
+  rejects(
+    'invalid_schedule',
+    () => parseShuttle(
+      campusShuttleFixture.replaceFirst('rowspan="2"', 'rowspan="900"'),
+    ),
+  );
   final transcript = parseSecondClass(campusSecondClassFixture, {
     'code': 0,
     'data': {'ZXF': '1.5', 'PJ': '合成评价'},
@@ -253,9 +319,8 @@ int runCampusParserChecks() {
   );
   check(snapshot['remainingSeconds'] == 142, 'server clock countdown');
   check(
-    DateTime.parse(
-          snapshot['estimatedCompletionTime'],
-        ).millisecondsSinceEpoch ==
+    DateTime.parse(snapshot['estimatedCompletionTime'])
+            .millisecondsSinceEpoch ==
         1794229342000,
     'Shanghai completion time',
   );

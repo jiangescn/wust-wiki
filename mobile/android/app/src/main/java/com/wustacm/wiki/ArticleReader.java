@@ -8,22 +8,24 @@ import android.webkit.*;
 import io.flutter.plugin.common.MethodChannel;
 import io.flutter.plugin.platform.PlatformView;
 import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.*;
-import java.util.concurrent.*;
-import java.util.zip.*;
 
 final class ArticleReader implements PlatformView {
     private static final String HOST="appassets.androidplatform.net";
-    private static Future<ZipFile> resources;
     private final WebView web;
     private final MethodChannel channel;
     private boolean disposed;
     private volatile boolean readerDark;
+    private final boolean classicStyle;
+    private final boolean image;
     private boolean disableMotion, preparing, failed;
     private int navigation;
 
     private int background() {
-        return readerDark ? 0xff1b1b1f : 0xfffafafa;
+        if (classicStyle) return readerDark ? 0xff1b1b1f : 0xfffafafa;
+        return readerDark ? 0xff10131c : 0xfff3f5fc;
     }
 
     private void fail() {
@@ -40,7 +42,7 @@ final class ArticleReader implements PlatformView {
 
     private void prepareFirstFrame(int page, long deadline) {
         if (disposed || failed || page != navigation) return;
-        boolean allowBeforeHydration = SystemClock.uptimeMillis() >= deadline;
+        boolean allowBeforeHydration = image || SystemClock.uptimeMillis() >= deadline;
         String js = "window.wikiReaderPrepare?.(" + disableMotion + "," + allowBeforeHydration + ") === true";
         web.evaluateJavascript(js, result -> {
             if (disposed || failed || page != navigation) return;
@@ -48,11 +50,29 @@ final class ArticleReader implements PlatformView {
                 web.postDelayed(() -> prepareFirstFrame(page, deadline), 32);
                 return;
             }
+            channel.invokeMethod("prepared", null);
+        });
+    }
+
+    // The prepared DOM is still transparent. Signal Flutter only after the
+    // revealed frame is ready to draw, so a skeleton never gives way to it.
+    private void showFirstFrame(boolean reduce) {
+        int page = navigation;
+        String script = "window.__wikiReaderStarted=true;window.wikiReaderPlay?.(" + reduce + ");"
+                + "document.documentElement.removeAttribute('data-reader-pending');";
+        web.evaluateJavascript(script, ignored -> {
+            if (disposed || failed || page != navigation) return;
             web.postVisualStateCallback(page, new WebView.VisualStateCallback() {
                 @Override public void onComplete(long id) {
-                    if (!disposed && !failed && id == navigation) {
-                        channel.invokeMethod("ready", null);
-                    }
+                    // An animation callback runs before traversal, so unmasking
+                    // from its first tick can expose the previous empty texture.
+                    // Keep the cover across a draw, independent of refresh rate.
+                    if (disposed || failed || id != navigation) return;
+                    web.postOnAnimation(() -> web.postOnAnimation(() -> {
+                        if (!disposed && !failed && id == navigation) {
+                            channel.invokeMethod("ready", null);
+                        }
+                    }));
                 }
             });
         });
@@ -70,7 +90,8 @@ final class ArticleReader implements PlatformView {
             matched = b == marker[matched] ? matched + 1 : (b == marker[0] ? 1 : 0);
             if (matched == marker.length) {
                 String mode = readerDark ? "dark" : "light";
-                String script = "<script>localStorage.setItem('nuxt-color-mode','" + mode + "')</script>";
+                String script = "<script>" + (classicStyle ? "document.documentElement.dataset.wikiClassic='true';" : "")
+                        + "localStorage.setItem('nuxt-color-mode','" + mode + "')</script>";
                 prefix.write(script.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
                 break;
             }
@@ -78,30 +99,6 @@ final class ArticleReader implements PlatformView {
         return new SequenceInputStream(new ByteArrayInputStream(prefix.toByteArray()), html);
     }
 
-
-    static synchronized Future<ZipFile> resources(Context ctx){
-        if(resources==null){
-            Context app=ctx.getApplicationContext();
-            FutureTask<ZipFile> task=new FutureTask<>(()->{
-                long updated=app.getPackageManager().getPackageInfo(app.getPackageName(),0).lastUpdateTime;
-                File dir=new File(app.getCacheDir(),"reader-"+updated);
-                if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("reader cache");
-                File zip=new File(dir,"articles.zip");
-                if(!zip.exists()){
-                    File tmp=new File(dir,"bundle.partial");
-                    try(InputStream src=app.getAssets().open("wiki-reader.zip");OutputStream dst=new FileOutputStream(tmp)){
-                        byte[] bytes=new byte[65536];int n;
-                        while((n=src.read(bytes))!=-1)dst.write(bytes,0,n);
-                    }
-                    if(!tmp.renameTo(zip))throw new IOException("reader cache");
-                }
-                return new ZipFile(zip);
-            });
-            resources=task;
-            new Thread(task,"wiki-article-assets").start();
-        }
-        return resources;
-    }
     private static String mime(String name){
         if(name.endsWith(".js")||name.endsWith(".mjs"))return "text/javascript";
         if(name.endsWith(".wasm"))return "application/wasm";
@@ -116,17 +113,43 @@ final class ArticleReader implements PlatformView {
     }
     private static WebResourceResponse missing(){return new WebResourceResponse("text/plain","UTF-8",404,"Not found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
     ArticleReader(Context context,MethodChannel channel,String path,boolean dark){
+        classicStyle = context.getSharedPreferences("native-wiki", Context.MODE_PRIVATE).getBoolean("classicStyle", false);
         this.channel=channel;readerDark=dark;web=new WebView(context);
         web.setBackgroundColor(background());
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
+        // Only open supported raster image paths outside the article directory.
+        image = path.matches("/images/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+[.](?:jpg|jpeg|png|webp|gif)");
+        if (image) {
+            s.setUseWideViewPort(true);
+            s.setLoadWithOverviewMode(true);
+            s.setBuiltInZoomControls(true);
+            s.setDisplayZoomControls(false);
+        }
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        Future<ZipFile> files=resources(context);
+        ArticleAssets.Source files = context.getAssets()::open;
+        File cache = context.getCacheDir();
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 Uri u=req.getUrl();if(!HOST.equals(u.getHost()))return req.isForMainFrame()?missing():null;
-                String key=u.getPath();if(key==null||key.contains("..")||!key.startsWith("/"))return missing();
+                String key=u.getPath();if(key==null||!key.startsWith("/")||!ArticleAssets.validPath(key.substring(1)))return missing();
+                if (key.startsWith(CampusModelReader.PREFIX)) {
+                    if (req.isForMainFrame()) return missing();
+                    URL target = CampusModelReader.target(req.getMethod(), u.toString());
+                    if (target == null) return missing();
+                    try {
+                        boolean manifest = key.endsWith(".json");
+                        Map<String,String> headers = new HashMap<>();
+                        headers.put("Cache-Control", manifest ? "no-store" : "private, max-age=31536000, immutable");
+                        headers.put("X-Content-Type-Options", "nosniff");
+                        return new WebResourceResponse(manifest ? "application/json" : "model/gltf-binary",
+                                manifest ? "UTF-8" : null, 200, "OK", headers,
+                                CampusModelReader.stream((HttpURLConnection) target.openConnection()));
+                    } catch (IOException unavailable) {
+                        return missing();
+                    }
+                }
                 if(key.startsWith("/api/food/")) {
                     FoodReaderProxy.Response response=FoodReaderProxy.open(req.getMethod(),u.toString());
                     Map<String,String> headers=new HashMap<>();
@@ -137,14 +160,25 @@ final class ArticleReader implements PlatformView {
                             response.status,"Food API",headers,response.body);
                 }
                 key=key.substring(1);
+                if (ReaderImages.handles(key)) {
+                    if (!"GET".equals(req.getMethod()) || !"https".equals(u.getScheme())
+                            || !HOST.equals(u.getEncodedAuthority())) return missing();
+                    Map<String,String> headers = new HashMap<>();
+                    headers.put("Cache-Control", "no-store");
+                    headers.put("X-Content-Type-Options", "nosniff");
+                    try {
+                        return new WebResourceResponse(mime(key), null, 200, "OK", headers,
+                                ReaderImages.open(key, cache, files));
+                    } catch (IOException unavailable) {
+                        return new WebResourceResponse("text/plain", "UTF-8", 503, "Image unavailable",
+                                headers, new ByteArrayInputStream(new byte[0]));
+                    }
+                }
                 try{
-                    ZipFile zip=files.get();
-                    ZipEntry e=zip.getEntry(key);
-                    if(e==null || e.isDirectory())e=zip.getEntry(key.replaceAll("/$","")+"/index.html");
-                    if(e==null)return missing();
-                    String type=mime(e.getName());Map<String,String> headers=new HashMap<>();
+                    ArticleAssets item = ArticleAssets.open(key, files);
+                    String type=mime(item.name);Map<String,String> headers=new HashMap<>();
                     if(type.equals("text/html"))headers.put("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https:; media-src 'self' blob: data: https:; frame-src https://player.bilibili.com https://www.bilibili.com https://www.youtube.com https://open.douyin.com https://www.tiktok.com; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'");
-                    InputStream content=zip.getInputStream(e);
+                    InputStream content=item.content;
                     return new WebResourceResponse(type,type.startsWith("text/")?"UTF-8":null,200,"OK",headers,type.equals("text/html")?themedHtml(content):content);
                 }catch(Exception error){return missing();}
             }
@@ -177,9 +211,14 @@ final class ArticleReader implements PlatformView {
                 navigation++;
                 preparing=false;
                 failed=false;
-                if(path.matches("/[a-z0-9/-]+"))web.loadUrl("https://"+HOST+path);result.success(null);
+                if(image || path.matches("/[a-z0-9/-]+"))web.loadUrl("https://"+HOST+path);
+                else fail();
+                result.success(null);
             }else if("playText".equals(call.method)){
-                web.evaluateJavascript("window.wikiReaderPlay?.(" + Boolean.TRUE.equals(call.arguments) + ");",null);
+                showFirstFrame(Boolean.TRUE.equals(call.arguments));
+                result.success(null);
+            }else if("reduceMotion".equals(call.method)){
+                web.evaluateJavascript("window.wikiReaderPlay?.(true);",null);
                 result.success(null);
             }else if("theme".equals(call.method) && call.arguments instanceof Boolean){
                 readerDark=(Boolean)call.arguments;

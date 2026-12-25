@@ -1,13 +1,22 @@
+import 'wiki_glass.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart' show SpringSimulation;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassSpring;
 
 import 'archive_motion.dart';
+import 'expressive.dart';
 import 'wiki_motion.dart';
+import 'wiki_style.dart';
 import 'wiki_sticker_flight.dart';
 
 // blog-v3 color.scss: primary hue 220°, accent hue 180°.
 Color blogTint(BuildContext context, double hue) {
+  if (!WikiStyle.classic(context))
+    return Theme.of(context).colorScheme.accent(hue);
   final dark = Theme.of(context).brightness == Brightness.dark;
   if (hue == 220)
     return dark ? const Color(0xff6699ff) : const Color(0xff1a66ff);
@@ -21,42 +30,51 @@ class BlogPanel extends StatelessWidget {
     this.hue = 220,
     this.padding = const EdgeInsets.all(16),
     this.quiet = false,
+    this.zone,
     super.key,
   });
   final Widget child;
   final double hue;
   final EdgeInsetsGeometry padding;
   final bool quiet;
+  final ColorZone? zone;
 
   @override
   Widget build(BuildContext context) {
+    final classic = WikiStyle.classic(context);
+    final colors = Theme.of(context).colorScheme;
+    final design = context.design;
     final accent = blogTint(context, hue);
-    final paper = Theme.of(context).colorScheme.surface;
     Color wash(double alpha) =>
-        Color.alphaBlend(accent.withValues(alpha: alpha), paper);
-    final corners = BorderRadius.circular(16);
+        Color.alphaBlend(accent.withValues(alpha: alpha), colors.surface);
+    final fill = classic
+        ? quiet
+              ? colors.surface
+              : wash(.06)
+        : quiet
+        ? colors.panel
+        : Color.lerp(colors.panel, colors.tone(hue), .72)!;
+    final area = zone == null ? const AreaStyle() : design.style(zone!);
+    final tones = area.resolve(colors, fill: fill, fallbackAccent: accent);
     return Material(
-      color: paper,
+      color: tones.fill,
       shape: RoundedRectangleBorder(
-        borderRadius: corners,
-        side: BorderSide(
-          color: quiet
-              ? Theme.of(context).colorScheme.outlineVariant
-              : wash(.26),
+        borderRadius: BorderRadius.circular(
+          design.corner(
+            classic
+                ? 16
+                : quiet
+                ? 22
+                : 28,
+          ),
         ),
+        side: classic
+            ? BorderSide(color: quiet ? colors.outlineVariant : wash(.26))
+            : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          borderRadius: corners,
-          gradient: quiet
-              ? null
-              : LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [wash(.14), wash(.045), paper],
-                ),
-        ),
+      child: AreaContent(
+        tones,
         child: Padding(padding: padding, child: child),
       ),
     );
@@ -69,15 +87,37 @@ class BlogIcon extends StatelessWidget {
   final double hue;
   @override
   Widget build(BuildContext context) {
-    final tint = blogTint(context, hue);
+    final colors = Theme.of(context).colorScheme;
+    final local = AreaContent.accentOf(context);
+    final classic = WikiStyle.classic(context);
+    final themed = context.design.seed != null;
+    final iconColor = wikiIconAccent(context, blogTint(context, hue));
+    final background =
+        local?.tint ??
+        (classic || themed
+            ? Color.alphaBlend(
+                iconColor.withValues(alpha: classic ? .13 : .18),
+                colors.surface,
+              )
+            : colors.tone(context.design.coloredIcons ? hue : 220.0));
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: .13),
-        borderRadius: BorderRadius.circular(12),
+        color: background,
+        borderRadius: BorderRadius.circular(
+          classic
+              ? 12
+              : hue == 220
+              ? 24
+              : 14,
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Icon(icon, color: tint, size: 22),
+        padding: EdgeInsets.all(classic ? 8 : 9),
+        child: Icon(
+          icon,
+          color: local?.onTint ?? readableAccent(background, iconColor),
+          size: 22,
+        ),
       ),
     );
   }
@@ -273,9 +313,17 @@ class WikiPageTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final label = Text(title, maxLines: 1, overflow: TextOverflow.ellipsis);
     final text = ContentReveal(
-      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title.runes.length <= 7
+          ? Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              child: FittedBox(fit: BoxFit.scaleDown, child: label),
+            )
+          : label,
       revision: title,
+      revealFromEdge: mark != null,
       axis: ArchiveRevealAxis.horizontal,
     );
     if (mark == null) return text;
@@ -296,28 +344,34 @@ class WikiPageTitle extends StatelessWidget {
   }
 }
 
-// Same paint-only reveal used by Wenku8; restart on a content change without
-// replacing descendants (e.g. a focused field or the scroll position).
+// Preserve the timed Wenku8 title hand-off and the staggered timetable.
+// Other surfaces settle in place without hiding a focused field or list.
 class ContentReveal extends StatefulWidget {
   const ContentReveal(
     this.child, {
     this.revision,
     this.axis = ArchiveRevealAxis.vertical,
+    this.revealFromEdge = false,
     super.key,
   }) : grouped = false,
        lift = false;
   const ContentReveal.grouped(this.child, {this.revision, super.key})
     : axis = ArchiveRevealAxis.vertical,
+      revealFromEdge = false,
       grouped = true,
       lift = true;
-  const ContentReveal.sequence(this.child, {this.revision, super.key})
-    : axis = ArchiveRevealAxis.vertical,
-      grouped = true,
-      lift = false;
+  const ContentReveal.sequence(
+    this.child, {
+    this.revision,
+    this.revealFromEdge = false,
+    super.key,
+  }) : axis = ArchiveRevealAxis.vertical,
+       grouped = true,
+       lift = false;
   final Widget child;
   final Object? revision;
   final ArchiveRevealAxis axis;
-  final bool grouped;
+  final bool grouped, revealFromEdge;
   final bool lift;
   @override
   State<ContentReveal> createState() => _ContentRevealState();
@@ -331,7 +385,21 @@ class _ContentRevealState extends State<ContentReveal>
   );
   late final rise = clock.drive(CurveTween(curve: WikiMotion.ease));
   bool? reduced;
+  bool settle = false, gentle = false;
   Animation<double>? arrival;
+  static final _spring = GlassSpring.smooth(
+    duration: const Duration(milliseconds: 280),
+  );
+
+  void settleContent({bool entering = false}) {
+    // Seed velocity, not position, when redirecting a visible surface.
+    final v = entering
+        ? 0.0
+        : (clock.velocity - (gentle ? 3.0 : 6.0)).clamp(-8.0, 0.0).toDouble();
+    clock.animateWith(
+      SpringSimulation(_spring, clock.value, 1, v, snapToEnd: true),
+    );
+  }
 
   void startOnArrival(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
@@ -344,8 +412,25 @@ class _ContentRevealState extends State<ContentReveal>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final next = MediaQuery.disableAnimationsOf(context);
-    if (next) {
+    final next = WikiMotion.reduced(context);
+    settle = !widget.revealFromEdge && !WikiStyle.classic(context);
+    gentle = context.design.motion == MotionChoice.calm;
+    if (settle && !next) {
+      arrival?.removeStatusListener(startOnArrival);
+      arrival = null;
+      if (reduced == null) {
+        // A route in flight already moves the entire subtree. Avoid a
+        // second reveal after landing, especially on cached pages.
+        final route = ModalRoute.of(context)?.animation;
+        if (route?.isAnimating == true ||
+            !TickerMode.valuesOf(context).enabled) {
+          clock.value = 1;
+        } else {
+          clock.value = gentle ? .8 : .42;
+          settleContent(entering: true);
+        }
+      }
+    } else if (next) {
       arrival?.removeStatusListener(startOnArrival);
       arrival = null;
       clock.value = 1;
@@ -371,13 +456,41 @@ class _ContentRevealState extends State<ContentReveal>
     if (oldWidget.revision != widget.revision &&
         reduced == false &&
         arrival == null) {
-      clock.forward(from: 0);
+      if (settle) {
+        settleContent();
+      } else {
+        clock.forward(from: widget.grouped ? .20 : .0);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (reduced == true) return widget.child;
+    if (settle) {
+      final surface = widget.grouped
+          ? ArchiveMotionScope(
+              animation: kAlwaysCompleteAnimation,
+              enabled: false,
+              child: widget.child,
+            )
+          : widget.child;
+      return AnimatedBuilder(
+        animation: clock,
+        child: RepaintBoundary(child: surface),
+        builder: (_, child) {
+          final travel = (1 - clock.value) * (gentle ? 4.0 : 12.0);
+          return Transform.translate(
+            offset: widget.axis == ArchiveRevealAxis.horizontal
+                ? Offset(travel, 0)
+                : Offset(0, travel),
+            child: widget.grouped && !widget.lift
+                ? child
+                : Opacity(opacity: .78 + .22 * clock.value, child: child),
+          );
+        },
+      );
+    }
     if (widget.grouped) {
       final parts = ArchiveMotionScope(animation: clock, child: widget.child);
       if (!widget.lift) return parts;
@@ -420,25 +533,41 @@ class WikiPress extends StatefulWidget {
 class _WikiPressState extends State<WikiPress> {
   bool pressed = false, cancelled = false;
   @override
-  Widget build(BuildContext context) => AnimatedScale(
-    scale: pressed && !MediaQuery.disableAnimationsOf(context) ? .97 : 1,
-    curve: WikiMotion.settle,
-    duration: MediaQuery.disableAnimationsOf(context) || cancelled
-        ? Duration.zero
-        : (pressed ? WikiMotion.contact : WikiMotion.enter),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(12),
-      splashFactory: WikiMotion.reduced(context)
-          ? NoSplash.splashFactory
-          : InkRipple.splashFactory,
-      splashColor: Theme.of(context).colorScheme.primary.withValues(alpha: .20),
-      onTap: widget.onTap,
-      onTapCancel: () => cancelled = true,
-      onHighlightChanged: (value) => setState(() {
-        pressed = value;
-        if (value) cancelled = false;
-      }),
-      child: widget.child,
-    ),
-  );
+  Widget build(BuildContext context) {
+    if (WikiStyle.glass(context)) {
+      return WikiElastic(
+        growth: 4,
+        pull: 4,
+        child: InkWell(
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: Theme.of(context).colorScheme.primary
+              .withValues(alpha: .08),
+          onTap: widget.onTap,
+          child: widget.child,
+        ),
+      );
+    }
+    return AnimatedScale(
+      scale: pressed && !MediaQuery.disableAnimationsOf(context) ? .97 : 1,
+      curve: WikiMotion.settle,
+      duration: MediaQuery.disableAnimationsOf(context) || cancelled
+          ? Duration.zero
+          : (pressed ? WikiMotion.contact : WikiMotion.enter),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        splashFactory: WikiMotion.reduced(context)
+            ? NoSplash.splashFactory
+            : InkRipple.splashFactory,
+        splashColor: Theme.of(context).colorScheme.primary
+            .withValues(alpha: .20),
+        onTap: widget.onTap,
+        onTapCancel: () => cancelled = true,
+        onHighlightChanged: (value) => setState(() {
+          pressed = value;
+          if (value) cancelled = false;
+        }),
+        child: widget.child,
+      ),
+    );
+  }
 }

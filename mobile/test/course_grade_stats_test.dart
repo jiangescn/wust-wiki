@@ -232,7 +232,6 @@ void main() {
           home: CourseGradeStatsPage(
             store: store,
             service: service,
-            openProfile: () {},
             verify: (_, challenge) async {
               expect(challenge.scene, GeeTestScene.courseGradeStats);
               expect(challenge.captchaId, _captchaId);
@@ -302,9 +301,7 @@ void main() {
       final store = _StudentStore();
       addTearDown(store.dispose);
       await tester.pumpWidget(
-        MaterialApp(
-          home: CourseGradeStatsPage(store: store, openProfile: () {}),
-        ),
+        MaterialApp(home: CourseGradeStatsPage(store: store)),
       );
       await tester.tap(find.text('我的课程'));
       await tester.pumpAndSettle();
@@ -343,9 +340,7 @@ void main() {
       addTearDown(store.dispose);
       store.releaseHistory.complete();
       await tester.pumpWidget(
-        MaterialApp(
-          home: CourseGradeStatsPage(store: store, openProfile: () {}),
-        ),
+        MaterialApp(home: CourseGradeStatsPage(store: store)),
       );
       await tester.tap(find.text('我的课程'));
       await tester.pumpAndSettle();
@@ -370,9 +365,7 @@ void main() {
     addTearDown(store.dispose);
     store.releaseHistory.complete();
     await tester.pumpWidget(
-      MaterialApp(
-        home: CourseGradeStatsPage(store: store, openProfile: () {}),
-      ),
+      MaterialApp(home: CourseGradeStatsPage(store: store)),
     );
     await tester.tap(find.text('我的课程'));
     await tester.pumpAndSettle();
@@ -402,8 +395,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('标签外刷新教师'), findsOneWidget);
     expect(find.text('刷新后的教师'), findsNothing);
+    store.gradeCourses = [
+      {'name': '大学英语', 'term': _current, 'score': '91'},
+    ];
+    store.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('91'), findsOneWidget);
+    expect(find.text('优秀'), findsNothing);
+    await store.clearSchedule();
+    await tester.pumpAndSettle();
+    expect(find.text('标签外刷新教师'), findsNothing);
+    expect(find.text('91'), findsOneWidget);
     expect(store.reads, [_previous, _first]);
     expect(tester.takeException(), isNull);
+  });
+
+  test('同名课程按分组关联，缺少唯一对应时不猜教师', () {
+    final grades = [
+      {'name': '数学', 'term': _first, 'code': 'A', 'group': 'A', 'score': '95'},
+      {'name': '数学', 'term': _first, 'code': 'A', 'group': 'B', 'score': '62'},
+    ];
+    final rows = courseGradeTimeline(grades, {
+      _first: [
+        {'name': '数学', 'teacher': '甲', 'group': '(分组A)'},
+        {'name': '数学', 'teacher': '乙', 'group': '（分组B）'},
+      ],
+    })[_first]!;
+    expect(rows.map((r) => (r.teacherName, r.scores.single.score)), [
+      ('甲', '95'),
+      ('乙', '62'),
+    ]);
+    final ambiguous = courseGradeTimeline(grades, {
+      _first: [
+        {'name': '数学', 'teacher': '甲'},
+      ],
+    })[_first]!;
+    expect(ambiguous.first.scores, isEmpty);
+    expect(ambiguous.skip(1).expand((r) => r.scores).map((s) => s.score), [
+      '95',
+      '62',
+    ]);
   });
 
   test('ambiguous teaching classes keep the original transcript rows', () {
@@ -437,47 +468,69 @@ void main() {
     );
   });
 
-  testWidgets(
-    'the Campus Study entry opens the native page and can switch to Profile',
-    (tester) async {
-      final store = AcademicStore();
-      final scroll = ScrollController();
-      addTearDown(store.dispose);
-      addTearDown(scroll.dispose);
-      await tester.runAsync(() async => await nativeData);
-      WikiTab? tab;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: CampusDirectory(
-                controller: scroll,
-                onOpen: (entry) => openNative(
-                  context,
-                  store,
-                  entry.path,
-                  entry.label,
-                  selectTab: (value) => tab = value,
-                ),
+  testWidgets('校园学习入口支持横滑、直接登录和返回原先的课程列表', (tester) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      platform,
+      (call) async =>
+          call.method == 'restore' ? {'localAvailable': true} : null,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
+    final store = AcademicStore();
+    await store.init();
+    final scroll = ScrollController();
+    addTearDown(store.dispose);
+    addTearDown(scroll.dispose);
+    await tester.runAsync(() async => await nativeData);
+    WikiTab? tab;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: CampusDirectory(
+              controller: scroll,
+              onOpen: (entry) => openNative(
+                context,
+                store,
+                entry.path,
+                entry.label,
+                selectTab: (value) => tab = value,
               ),
             ),
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ChoiceChip, '学习'));
-      await tester.pumpAndSettle();
-      final entry = find.text('课程成绩统计');
-      await tester.scrollUntilVisible(entry, 180);
-      await tester.tap(entry);
-      await tester.pumpAndSettle();
-      expect(find.byType(CourseGradeStatsPage), findsOneWidget);
-      await tester.tap(find.text('我的课程'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('前往个人'));
-      await tester.pumpAndSettle();
-      expect(tab, WikiTab.profile);
-      expect(find.byType(CourseGradeStatsPage), findsNothing);
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, '学习'));
+    await tester.pumpAndSettle();
+    final entry = find.text('平均分');
+    await tester.scrollUntilVisible(
+      entry,
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byType(CourseGradeStatsPage), findsOneWidget);
+    await tester.fling(find.byType(TabBarView), const Offset(-550, 0), 1200);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('学校统一认证'));
+    await tester.pumpAndSettle();
+    expect(find.text('统一认证密码'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tab, isNull);
+    expect(find.byType(CourseGradeStatsPage), findsOneWidget);
+    expect(find.text('学校统一认证'), findsOneWidget);
+    await tester.fling(find.byType(TabBarView), const Offset(550, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text('查找课程'), findsOneWidget);
+  });
 }

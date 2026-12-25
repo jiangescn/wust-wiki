@@ -12,6 +12,35 @@
   }
   document.addEventListener('click', openLink, true)
 
+  // This list is generated from the same signed index as the Android cache.
+  const remoteImages = new Set(/* reader-images */)
+  const failures = new WeakMap()
+  document.addEventListener('error', ({ target: image }) => {
+    if (!(image instanceof HTMLImageElement) || !image.src) return
+    const url = new URL(image.src)
+    if (url.origin !== location.origin || !remoteImages.has(url.pathname) || failures.has(image)) return
+    const retry = document.createElement('button')
+    failures.set(image, retry)
+    retry.type = 'button'
+    retry.className = 'app-component-action'
+    retry.textContent = '图片加载失败，点此重试'
+    retry.addEventListener('click', () => {
+      retry.remove()
+      failures.delete(image)
+      image.removeAttribute('data-error')
+      image.removeAttribute('srcset')
+      // Bypass Chromium's failed request. The native cache uses only the path.
+      url.searchParams.set('retry', Date.now())
+      image.src = url.href
+    })
+    const anchor = image.closest('figure, .campus-viewport, .campus-placeholder, a') || image
+    anchor.after(retry)
+  }, true)
+  document.addEventListener('load', ({ target }) => {
+    failures.get(target)?.remove()
+    failures.delete(target)
+  }, true)
+
   let playArticle
   window.wikiReaderPrepare = (disableMotion, allowBeforeHydration) => {
     if (document.readyState === 'loading') return false
@@ -19,6 +48,8 @@
     if (!article) return allowBeforeHydration
     const nuxt = document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt
     if ((!nuxt || nuxt.isHydrating) && !allowBeforeHydration) return false
+    if (!allowBeforeHydration && document.fonts?.status === 'loading') return false
+    mountTools()
     if (playArticle || disableMotion || typeof IntersectionObserver !== 'function') return true
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     if (reduced.matches) return true
@@ -113,8 +144,12 @@
   window.wikiReaderPlay = disableMotion => {
     if (articlePlayed && !disableMotion) return
     articlePlayed = true
+    document.documentElement.removeAttribute('data-reader-pending')
     playArticle?.(disableMotion)
   }
+  // This script runs in <head>. Stage both SSR and the hydrated layout
+  // behind the same surface until Flutter releases the prepared first frame.
+  if (!window.__wikiReaderStarted) document.documentElement.setAttribute('data-reader-pending', '')
 
   // Use the original Vue/Tippy actions without depending on hover in WebView.
   const toolTargets = [

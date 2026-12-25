@@ -1,0 +1,11 @@
+FlClash 0.9.7+2026110401
+Project: https://github.com/concord-net/FlClash
+Source: https://github.com/concord-net/FlClash/blob/3bd22c49e67c1ae805a6278d102bd317435ad844/lib/views/dashboard/edit.dart
+Copyright: FlClash contributors
+License: GNU General Public License version 3. See GPL-3.0.txt.
+
+WUST Wiki, 2026-12-24
+mobile/lib/third_party/flclash_dashboard_edit.dart retains DashboardEditSway
+and the size-aware scale transform of DashboardEditLift. The dependency on
+the FlClash badge overlay and prism_ui shadows is removed. The host uses
+Flutter's reorderable list, a Material drag surface and a brief sway on entry.

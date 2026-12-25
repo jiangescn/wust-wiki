@@ -1,6 +1,8 @@
+import 'wiki_style.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'delayed_loading.dart';
+import 'expressive.dart';
 import 'foundation/client.dart';
 import 'foundation/progress.dart';
 import 'wiki_motion.dart';
@@ -9,11 +11,31 @@ class SchoolOperationStatus extends StatelessWidget {
   const SchoolOperationStatus(
     this.api, {
     this.fallback,
+    this.reserveSpace = false,
+    this.resources,
+    this.compact = false,
     this.cancelLabel = '取消',
     this.onCancel,
     super.key,
   });
+  factory SchoolOperationStatus.examSync(
+    FoundationApi api,
+    DateTime? startedAt,
+  ) => SchoolOperationStatus(
+    api,
+    compact: true,
+    resources: const {'inspect', 'otp', 'exams'},
+    fallback: FoundationProgress(
+      message: '正在同步考试安排…',
+      resource: 'exams',
+      activeCount: 1,
+      startedAt: startedAt ?? DateTime.now(),
+    ),
+  );
+
   final FoundationApi api;
+  final bool reserveSpace, compact;
+  final Set<String>? resources;
   final FoundationProgress? fallback;
   final String cancelLabel;
   final VoidCallback? onCancel;
@@ -29,12 +51,11 @@ class SchoolOperationStatus extends StatelessWidget {
       initialData: events?.currentProgress,
       builder: (context, snapshot) {
         final live = snapshot.data;
-        final progress =
-            live != null &&
-                (fallback?.resource == null ||
-                    live.resource == fallback!.resource)
-            ? live
-            : fallback;
+        final matches =
+            resources?.contains(live?.resource) ??
+            (fallback?.resource == null ||
+                live?.resource == fallback!.resource);
+        final progress = matches && live != null ? live : fallback;
         return AnimatedSize(
           alignment: Alignment.topCenter,
           duration: reduced ? Duration.zero : const Duration(milliseconds: 210),
@@ -44,8 +65,22 @@ class SchoolOperationStatus extends StatelessWidget {
               : DelayedLoading(
                   key: ValueKey(fallback?.startedAt ?? progress.startedAt),
                   startedAt: fallback?.startedAt ?? progress.startedAt,
+                  placeholder: reserveSpace
+                      ? Container(
+                          key: const ValueKey('query-placeholder'),
+                          height: 68,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                   child: _RunningStatus(
                     progress,
+                    compact: compact,
                     cancelLabel: cancelLabel,
                     onCancel: onCancel,
                   ),
@@ -59,10 +94,12 @@ class SchoolOperationStatus extends StatelessWidget {
 class _RunningStatus extends StatefulWidget {
   const _RunningStatus(
     this.progress, {
+    required this.compact,
     required this.cancelLabel,
     this.onCancel,
   });
   final FoundationProgress progress;
+  final bool compact;
   final String cancelLabel;
   final VoidCallback? onCancel;
   @override
@@ -95,6 +132,31 @@ class _RunningStatusState extends State<_RunningStatus> {
     final elapsed = seconds < 60
         ? '${seconds} 秒'
         : '${seconds ~/ 60} 分 ${seconds % 60} 秒';
+    if (widget.compact) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              p.message,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+          Text(
+            '已等待 $elapsed',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          ),
+        ],
+      );
+    }
     final phaseSeconds = now
         .difference(p.phaseStartedAt)
         .inSeconds
@@ -104,23 +166,24 @@ class _RunningStatusState extends State<_RunningStatus> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colors.outlineVariant),
+          border: WikiStyle.classic(context)
+              ? Border.all(color: colors.outlineVariant)
+              : null,
+          borderRadius: BorderRadius.circular(
+            WikiStyle.classic(context) ? 12 : 22,
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              if (reduced)
-                Icon(
-                  Icons.hourglass_top_rounded,
-                  color: colors.onPrimaryContainer,
-                  size: 18,
-                )
+              if (seconds < 5)
+                const ExcludeSemantics(child: ExpressiveLoader(size: 26))
               else
-                const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                Icon(
+                  Icons.timer_outlined,
+                  color: colors.onPrimaryContainer,
+                  size: 26,
                 ),
               const SizedBox(width: 12),
               Expanded(
@@ -153,7 +216,7 @@ class _RunningStatusState extends State<_RunningStatus> {
                     const SizedBox(height: 3),
                     DefaultTextStyle.merge(
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                        color: colors.onPrimaryContainer,
                       ),
                       child: Wrap(
                         spacing: 10,

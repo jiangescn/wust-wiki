@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/foundation/client.dart';
 import 'package:wust_wiki/foundation/progress.dart';
 import 'package:wust_wiki/school_operation_status.dart';
+import 'package:wust_wiki/home_agenda.dart';
 
 class _Api extends FoundationProgressHub implements FoundationApi {
   @override
@@ -10,6 +11,62 @@ class _Api extends FoundationProgressHub implements FoundationApi {
 }
 
 void main() {
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('后台认证阶段留在考试卡内部，不挪动工具或其他页面，字号 $scale', (t) async {
+      t.view.physicalSize = const Size(1080, 2376);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      final api = _Api();
+      final progress = FoundationProgress(
+        message: '正在同步考试安排…',
+        startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+        resource: 'exams',
+        activeCount: 1,
+      );
+      Widget show(bool loading) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              children: [
+                SchoolOperationStatus(api, resources: const {'schedule'}),
+                HomeExamAgenda(
+                  now: DateTime.now(),
+                  exams: loading ? null : const [],
+                  syncing: loading,
+                  progress: SchoolOperationStatus(
+                    api,
+                    compact: true,
+                    resources: const {'inspect', 'exams'},
+                    fallback: progress,
+                  ),
+                ),
+                const Text('成绩查询'),
+              ],
+            ),
+          ),
+        ),
+      );
+      await t.pumpWidget(show(true));
+      final top = t.getTopLeft(find.text('成绩查询')).dy;
+      final id = api.begin('正在恢复统一认证', resource: 'inspect');
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('正在恢复统一认证'), findsOneWidget);
+      expect(t.getTopLeft(find.text('成绩查询')).dy, top);
+      api.update(id, '正在从学校统一身份认证中心恢复会话');
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(t.getTopLeft(find.text('成绩查询')).dy, top);
+      expect(t.takeException(), isNull);
+      api.finish(id);
+      await t.pumpWidget(show(false));
+      await t.pumpAndSettle();
+      expect(find.text('近两周暂无考试'), findsOneWidget);
+      expect(t.getTopLeft(find.text('成绩查询')).dy, top);
+    });
+  }
   test('同阶段更新保留计时，切换实际阶段记录新的开始时间', () {
     final hub = FoundationProgressHub();
     final id = hub.begin('正在连接统一认证中心', resource: 'login');

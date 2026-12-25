@@ -162,9 +162,11 @@ Future<Map<String, dynamic>> query(
 
 无 options 和 controls。按原门户流程先 POST `https://portal.wust.edu.cn/tryLoginUserInfo`，失败时 GET `/auth?service=https://portal.wust.edu.cn/#/index70`，严格校验其 CAS service 为 `/shiro-cas`，获取 ST 并处理回调 `Authorization/tokenId`。从 Cookie 响应提取 XSRF-TOKEN，门户 GET 请求带秒级 `_t`，所有门户请求带毫秒级 csrfTimestamp 及上述 MD5 csrfToken。用户、组织、部门 ID 均兼容整数或字符串。
 
-读取卡片 `/api/upp/contentDisplay/queryAppointCard/e05973ba27214e7a97234733848f05d5`。表格要求日期/起点/终点/发车时间/行车线路五列，解析 rowspan/colspan，校验 24 小时时间，保留标题、表内和表外备注。返回每班车的五个可见字段、备注 message，额外 `schedule={title,departures,notes}`。departure 为 `{operatingDays,origin,destination,departureTime,route}`。
+读取卡片 `/api/upp/contentDisplay/queryAppointCard/e05973ba27214e7a97234733848f05d5`。0.6.32-m3e-dock.3 继续使用原有查询和会话逻辑。由 `shuttle_schedule.dart` 按列名识别多个表格，处理表头空白、顺序变化、合并单元格、多班同列和文字备注。支持日期加发车校区的横表，只有出发校区时 `destination` 为空，界面显示该校区发车。没有提供的站点、路线和日期保持为空。格式参考学校[常规班车表](https://www.wust.edu.cn/__local/7/8D/2A/8EEA4EA8323C1DBEEDF911D93A1_0BB04DD3_5AF99.pdf)和[补考周分校区通知](https://www.wust.edu.cn/info/1501/464412.htm)。这些公告只用于核对格式，不写入客户端班次。
 
-错误包括 `invalid_schedule/invalid_response/shuttle_rejected_<门户业务码>`，以及学校授权/状态/重定向错误。格式无法识别不会返回空时刻表。
+结构化结果为 `schedule={title,departures,notes}`，班次为 `{operatingDays,origin,destination,departureTime,route}`。原查询合同的 rows 与 message 保留。严格解析仍拒绝越界时间等异常。学校明确的通勤通知或存在歧义的表格使用 `sourceText` 提供可选取的学校文字，去掉脚本、表单等内容，显示「学校原文」及门户入口。校车列表与原文两种状态分开展示。
+
+错误包括 `invalid_schedule`、`shuttle_empty`、`shuttle_image`、`invalid_response`、`shuttle_rejected_<门户业务码>` 以及学校授权、状态和重定向错误。空白、仅图片或不相关页面不作为有效班次。前文 0.6.3 的现场结果保留，2067 的测试范围另见[预览记录](dock-motion.md)。
 
 ### `second-class`
 

@@ -1,6 +1,6 @@
 # 移动端接口总册（0.6.3）
 
-业务源码为 `lib/foundation/`。账号密码入口直接连接学校，通知与胖乖直接连接各自服务器，客户端无需另部署后端。Android Java 提供加密存储、图像、OCR、文件及系统视图。保留的学校网页／微信入口仍使用 Wiki 后端，另见 [academic-query.md](../../docs/academic-query.md)。
+业务源码为 `lib/foundation/`。账号密码入口直接连接学校，通知与胖乖直接连接各自服务器，客户端无需另部署后端。Android Java 提供加密存储、图像、二维码、文件及系统视图。保留的学校网页／微信入口仍使用 Wiki 后端，另见 [academic-query.md](../../docs/academic-query.md)。
 
 本总册与 [教务完整合同](academic-port.md)、[校园及洗衣完整合同](campus-port.md) 共同构成完整接口文档。两个分册逐项列明 options、返回、学校端点、controls/actions、错误码、来源与合成示例。示例不含真实账号，不能作为真实服务已经授权的证明。
 
@@ -88,6 +88,8 @@ api.cancel();
 
 重启分别恢复统一认证和业务 Cookie；业务失效先用 SSO 取票，统一认证过期才读取加密密码。临时失败首次后最多重试四次，总计五次，间隔一秒；明确账号密码错误、锁定、密码过期或额外验证立即停止。取消立即打断等待和网络。并发恢复共享一个流程，业务 authentication_required 触发一次共享恢复并重查一次。网络故障保留磁盘凭据。学校会话期限由学校决定。本机账号切换清可见旧课表；退出清当前学校账号的 password/session/dart-session/tgt 和 active-account。胖乖独立退出。
 
+2026-12-25 预览版 2069 开始，`inspect` 由 `inspectIdentity` 统一判断。首次恢复直接使用该次学校取票的校验结果，已有活跃内存会话时仍发起真实复核。凭据被拒的标记保留，已通过学校验证的通行密钥可以恢复独立校园业务。学校明确锁定、密码过期、额外身份验证的限制不变。持久化统一认证或教务会话失败时返回 `session_save_failed`，释放尚未接受的连接，不触发密码回退。无调用的 Android `ocr` 适配和 ML Kit 依赖已移除，`raster` 与 `otpQr` 继续提供。
+
 2026-12-08 本地修复：`inspect` 使用 `serviceTicket` 向认证中心复核当前会话，过期时优先使用已启用密钥恢复。`AcademicStore.restoreLocalSession()` 在本机已登录账号返回前台时触发，成绩、绩点及其他教务查询等待同一个复核 Future；退出或切换账号后拒绝迟到结果。取票仅校验允许的教务回调，检查本身不访问教务服务器，也不建立教务 Cookie。手机验收边界见[本机密钥记录](school-passkey.md#后台恢复校验2026-12-08本地修复)。
 
 2026-12-10 本地修复：学校成绩入口匿名实测在原 URL 返回 HTTP 200 和直接跳往 `https://auth.wust.edu.cn/lyuapServer/login` 的内联脚本。`AcademicQueries` 现在先将这类明确的登录跳转识别为 `authentication_required`，再由已有 `withSession` 重建教务会话并重查一次；有效 SSO 优先取票，SSO 过期时按原流程使用已启用密钥恢复。只识别立即执行的直接 location 赋值及固定学校 HTTPS 登录端点，不执行页面脚本。函数、注释、登录示例和真正的表单结构变化保持原处理。该响应已在本机复现；用户这次手机查询的响应和修复后真机结果尚待采集。
@@ -129,7 +131,6 @@ api.cancel();
 | aes | key,iv,data(Base64) | `{data:Base64}`，AES/CBC/PKCS5Padding |
 | rsa | key,data(Base64) | `{data:Base64}`，原库1024位裸RSA协议 |
 | raster | data(Base64),height?:int | `{width,height,pixels:Base64}`，预乘透明度RGBA |
-| ocr | data(Base64) | `{text:String}`，ML Kit Latin 16.0.1，去换行 |
 | decodeText | data(Base64),charset | `{text:String}`，仅GBK/GB2312/GB18030严格解码 |
 | exportFile | name,mime,base64 | `{ok:true}`，用户取消 `{ok:false,cancelled:true}` |
 | openPdf | name?,base64 | `{ok:true}`，打开本机PDF视图 |

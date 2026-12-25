@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'academic.dart' show Json;
 import 'archive_motion.dart';
 import 'blog_surface.dart';
+import 'expressive.dart';
+import 'laundry_categories.dart';
 import 'laundry_follow.dart';
 
 String _label(Object? value) =>
@@ -75,9 +77,9 @@ class LibraryLoanList extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return ContentReveal.sequence(
-      BlogPanel(
-        items.isEmpty
-            ? Padding(
+      items.isEmpty
+          ? BlogPanel(
+              Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Center(
                   child: Text(
@@ -85,57 +87,59 @@ class LibraryLoanList extends StatelessWidget {
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ),
-              )
-            : Column(
-                children: [
-                  for (final (index, book) in items.indexed) ...[
-                    if (index > 0) const Divider(height: 1),
-                    ArchivePart.staggered(
-                      index,
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 5,
-                        ),
-                        title: Text(
-                          _label(book['title']).isEmpty
-                              ? '未命名图书'
-                              : _label(book['title']),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (_label(book['dueDate']).isNotEmpty)
-                              Text(
-                                '应还 ${_label(book['dueDate'])}',
-                                style: TextStyle(
-                                  color: colors.onPrimaryContainer,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            if (_label(book['author']).isNotEmpty ||
-                                _label(book['location']).isNotEmpty)
-                              Text(
-                                [
-                                  if (_label(book['author']).isNotEmpty)
-                                    _label(book['author']),
-                                  if (_label(book['location']).isNotEmpty)
-                                    _label(book['location']),
-                                ].join(' · '),
-                              ),
-                          ],
+              ),
+              quiet: true,
+              padding: EdgeInsets.zero,
+            )
+          : ExpressiveList(
+              children: [
+                for (final (index, book) in items.indexed)
+                  ArchivePart.staggered(
+                    index,
+                    child: ListTile(
+                      leading: const BlogIcon(
+                        Icons.menu_book_rounded,
+                        hue: 178,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 5,
+                      ),
+                      title: Text(
+                        _label(book['title']).isEmpty
+                            ? '未命名图书'
+                            : _label(book['title']),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_label(book['dueDate']).isNotEmpty)
+                            Text(
+                              '应还 ${_label(book['dueDate'])}',
+                              style: TextStyle(
+                                color: colors.onPrimaryContainer,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          if (_label(book['author']).isNotEmpty ||
+                              _label(book['location']).isNotEmpty)
+                            Text(
+                              [
+                                if (_label(book['author']).isNotEmpty)
+                                  _label(book['author']),
+                                if (_label(book['location']).isNotEmpty)
+                                  _label(book['location']),
+                              ].join(' · '),
+                            ),
+                        ],
+                      ),
                     ),
-                  ],
-                ],
-              ),
-        quiet: true,
-        padding: EdgeInsets.zero,
-      ),
+                  ),
+              ],
+            ),
       revision: (empty, items.length, items.firstOrNull?['title']),
     );
   }
@@ -157,23 +161,20 @@ class LibraryAccount extends StatelessWidget {
     final entries = labels.entries
         .where((entry) => _label(stats[entry.key]).isNotEmpty)
         .toList();
-    return BlogPanel(
-      entries.isEmpty
-          ? const Text('暂无账户概览')
-          : Column(
-              children: [
-                for (final (index, entry) in entries.indexed) ...[
-                  if (index > 0) const Divider(height: 1),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(entry.value),
-                    trailing: Text(_label(stats[entry.key])),
+    return entries.isEmpty
+        ? const BlogPanel(Text('暂无账户概览'), quiet: true)
+        : ExpressiveList(
+            children: [
+              for (final entry in entries)
+                ListTile(
+                  title: Text(entry.value),
+                  trailing: Text(
+                    _label(stats[entry.key]),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                ],
-              ],
-            ),
-      quiet: true,
-    );
+                ),
+            ],
+          );
   }
 }
 
@@ -186,30 +187,28 @@ class LaundryShops extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return BlogPanel(
-      shops.isEmpty
-          ? const Padding(padding: EdgeInsets.all(16), child: Text('附近暂无洗衣点'))
-          : Column(
-              children: [
-                for (final (index, shop) in shops.indexed) ...[
-                  if (index > 0) const Divider(height: 1),
-                  ListTile(
-                    title: Text(_label(shop['name'])),
-                    subtitle: shop['freeMachine'] == null
-                        ? null
-                        : Text(
-                            '空闲 ${shop['freeMachine']} 台',
-                            style: TextStyle(color: colors.onPrimaryContainer),
-                          ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => onOpen(index),
+    return shops.isEmpty
+        ? const BlogPanel(Text('附近暂无洗衣点'), quiet: true)
+        : ExpressiveList(
+            children: [
+              for (final (index, shop) in shops.indexed)
+                ListTile(
+                  leading: const BlogIcon(
+                    Icons.local_laundry_service_rounded,
+                    hue: 266,
                   ),
-                ],
-              ],
-            ),
-      padding: EdgeInsets.zero,
-      quiet: true,
-    );
+                  title: Text(_label(shop['name'])),
+                  subtitle: shop['freeMachine'] == null
+                      ? null
+                      : Text(
+                          '空闲 ${shop['freeMachine']} 台',
+                          style: TextStyle(color: colors.onPrimaryContainer),
+                        ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => onOpen(index),
+                ),
+            ],
+          );
   }
 }
 
@@ -306,13 +305,16 @@ class LaundryMachines extends StatefulWidget {
   const LaundryMachines(
     this.devices, {
     required this.shopName,
+    this.shopId = '',
+    this.inventory = const [],
     this.filter = '',
     this.onFilterChanged,
     super.key,
   });
 
   final List<Json> devices;
-  final String shopName, filter;
+  final String shopId, shopName, filter;
+  final List<Json> inventory;
   final ValueChanged<String>? onFilterChanged;
 
   @override
@@ -346,13 +348,21 @@ class _LaundryMachinesState extends State<LaundryMachines> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final input = _normalize(_filter.text);
-    final keyword = input.replaceFirst(RegExp(r'(?<=\d)[层楼]$'), '-');
     final devices = widget.devices
-        .where((device) => _normalize(_label(device['name'])).contains(keyword))
+        .where((device) => matchesLaundryFilter(_label(device['name']), input))
         .toList();
+    final areas = laundryAreas(widget.shopId, [
+      ...widget.inventory,
+      ...widget.devices,
+    ]);
+    final buildings = [
+      for (final area in areas)
+        for (final number in area.buildings) '${area.key}$number楼',
+    ];
     final wings = [
       for (final wing in ['南', '北'])
         if (input.startsWith(wing) ||
+            areas.any((area) => area.key == wing) ||
             widget.devices.any(
               (device) => _normalize(_label(device['name'])).startsWith(wing),
             ))
@@ -394,6 +404,42 @@ class _LaundryMachinesState extends State<LaundryMachines> {
             child: Wrap(
               spacing: 8,
               children: [
+                if (buildings.isNotEmpty)
+                  PopupMenuButton<String>(
+                    tooltip: '选择楼栋',
+                    onSelected: _selectFilter,
+                    itemBuilder: (_) => [
+                      for (final building in buildings)
+                        CheckedPopupMenuItem(
+                          value: building,
+                          checked:
+                              laundryFilterKey(_filter.text) ==
+                              laundryFilterKey(building),
+                          child: Text(building),
+                        ),
+                    ],
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '选楼栋',
+                            style: TextStyle(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_drop_down,
+                            color: colors.primary,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 for (final (label, value) in [
                   ('全部', ''),
                   for (final wing in wings) (wing, wing),

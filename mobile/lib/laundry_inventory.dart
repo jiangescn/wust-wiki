@@ -101,7 +101,10 @@ class LaundryInventory {
     List<Map<String, dynamic>>? all,
   }) {
     if (all == null) {
-      _remember(shopId, _observedNames[shopId] ?? []);
+      // Seed only a new catalog. A full list (also an empty one) or its
+      // persisted snapshot already supersedes the bundled names.
+      if (!_names.containsKey(shopId))
+        _remember(shopId, _observedNames[shopId] ?? []);
     } else {
       // An authoritative complete list supersedes old names, including removals.
       _names[shopId] = {};

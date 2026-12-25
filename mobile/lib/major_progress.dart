@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'archive_motion.dart';
 import 'blog_surface.dart';
+import 'expressive.dart';
 import 'wiki_page.dart';
 
 typedef _Fields = Map<String, String>;
@@ -144,23 +145,26 @@ class MajorProgress extends StatelessWidget {
           _section(context, '查看明细'),
           ArchivePart.staggered(
             2,
-            child: BlogPanel(
-              Column(
-                children: [
-                  for (final (index, (title, caption, content))
-                      in details.indexed) ...[
-                    if (index > 0) const Divider(height: 1, indent: 16),
-                    ListTile(
-                      title: Text(title),
-                      subtitle: caption == null ? null : Text(caption),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => _open(context, title, content()),
+            child: ExpressiveList(
+              children: [
+                for (final (index, (title, caption, content))
+                    in details.indexed)
+                  ListTile(
+                    leading: BlogIcon(
+                      const [
+                        Icons.insights_rounded,
+                        Icons.school_outlined,
+                        Icons.category_outlined,
+                        Icons.list_alt_rounded,
+                      ][index],
+                      hue: const [220.0, 178.0, 32.0, 266.0][index],
                     ),
-                  ],
-                ],
-              ),
-              padding: EdgeInsets.zero,
-              quiet: true,
+                    title: Text(title),
+                    subtitle: caption == null ? null : Text(caption),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _open(context, title, content()),
+                  ),
+              ],
             ),
           ),
         ],
@@ -195,16 +199,12 @@ class MajorProgress extends StatelessWidget {
 
   List<Widget> _statisticsDetails() => [
     if (statistics case final stats? when stats.isNotEmpty)
-      BlogPanel(
-        Column(
-          children: [
-            for (final (key, label, unit) in _statistics)
-              if (stats[key] case final value?)
-                _ProgressMetric(label, '$value $unit'),
-          ],
-        ),
-        padding: EdgeInsets.zero,
-        quiet: true,
+      ExpressiveList(
+        children: [
+          for (final (key, label, unit) in _statistics)
+            if (stats[key] case final value?)
+              _ProgressMetric(label, '$value $unit'),
+        ],
       )
     else
       const ListTile(title: Text('暂无课程统计')),
@@ -239,28 +239,22 @@ class MajorProgress extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
           child: Text(term.key),
         ),
-        BlogPanel(
-          Column(
-            children: [
-              for (final (index, course) in term.value.indexed) ...[
-                if (index > 0) const Divider(height: 1, indent: 16),
-                ListTile(
-                  title: Text(course['课程']!),
-                  subtitle: Text(
-                    [
-                      for (final name in ['课程性质', '课程属性', '状态'])
-                        if (course[name] case final value?) value,
-                    ].toSet().join(' · '),
-                  ),
-                  trailing: course['学分'] == '未提供' || course['学分'] == null
-                      ? null
-                      : Text('${course['学分']} 学分'),
+        ExpressiveList(
+          children: [
+            for (final course in term.value)
+              ListTile(
+                title: Text(course['课程']!),
+                subtitle: Text(
+                  [
+                    for (final name in ['课程性质', '课程属性', '状态'])
+                      if (course[name] case final value?) value,
+                  ].toSet().join(' · '),
                 ),
-              ],
-            ],
-          ),
-          quiet: true,
-          padding: EdgeInsets.zero,
+                trailing: course['学分'] == '未提供' || course['学分'] == null
+                    ? null
+                    : Text('${course['学分']} 学分'),
+              ),
+          ],
         ),
         const SizedBox(height: 10),
       ],

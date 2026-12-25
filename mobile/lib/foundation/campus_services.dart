@@ -546,9 +546,8 @@ class CampusServices {
             _row(item.$2, {'总数': result['total'], '页码': result['currentPage']}),
           );
           rows.addAll(
-            campusRecords(
-              result['items'],
-            ).map((record) => _row('${record['title'] ?? '书名缺失'}', record)),
+            campusRecords(result['items'])
+                .map((record) => _row('${record['title'] ?? '书名缺失'}', record)),
           );
         }
       }
@@ -569,9 +568,9 @@ class CampusServices {
           .where(
             (e) =>
                 keyword.isEmpty ||
-                campusDisplay(
-                  e['booklistName'],
-                ).toLowerCase().contains(keyword.toLowerCase()),
+                campusDisplay(e['booklistName'])
+                    .toLowerCase()
+                    .contains(keyword.toLowerCase()),
           )
           .toList();
       return {
@@ -776,9 +775,8 @@ class CampusServices {
   void _captureXsrf(SchoolResponse response) {
     final cookie = response.headers['set-cookie'];
     if (cookie == null) return;
-    final match = RegExp(
-      r'(?:^|[,;]\s*)XSRF-TOKEN=([^;,]+)',
-    ).firstMatch(cookie);
+    final match = RegExp(r'(?:^|[,;]\s*)XSRF-TOKEN=([^;,]+)')
+        .firstMatch(cookie);
     if (match != null) _portalXsrf = Uri.decodeComponent(match[1]!);
   }
 
@@ -897,7 +895,7 @@ class CampusServices {
       );
       final content = campusMap(card['contentDisplay'])['html'];
       if (content is! String) campusFail('invalid_response', '校车信息卡片缺少正文。');
-      return parseShuttle(content);
+      return readShuttleCard(content);
     }
 
     Map<String, dynamic> schedule;
@@ -952,7 +950,7 @@ class CampusServices {
       'rows': [
         for (final departure in campusRecords(schedule['departures']))
           _row(
-            '${departure['origin']} → ${departure['destination']} ${departure['departureTime']}',
+            '${shuttleDirection(departure['origin'] as String, departure['destination'] as String)} ${departure['departureTime']}',
             {
               '日期': departure['operatingDays'],
               '起点': departure['origin'],
@@ -982,9 +980,8 @@ class CampusServices {
     final ordered = {
       for (final key in (fields.keys.toList()..sort())) key: fields[key]!,
     };
-    final uri = Uri.parse(
-      '$_laundryOrigin/$path',
-    ).replace(queryParameters: method == 'GET' ? ordered : null);
+    final uri = Uri.parse('$_laundryOrigin/$path')
+        .replace(queryParameters: method == 'GET' ? ordered : null);
     final response = await http.send(
       uri,
       method: method,
@@ -1313,9 +1310,9 @@ class CampusServices {
       throw FoundationException('account_changed', '胖乖账号已变化，请重新查询。');
     final total = campusInt(payload['total']);
     if (total < 0) campusFail('invalid_response', '胖乖订单总数无效。');
-    final items = campusRecords(
-      payload['items'],
-    ).map(parseLaundryOrder).toList();
+    final items = campusRecords(payload['items'])
+        .map(parseLaundryOrder)
+        .toList();
     return {
       'items': items,
       'total': total,

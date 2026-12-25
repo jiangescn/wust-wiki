@@ -5,6 +5,27 @@ import json
 import sys
 import zipfile
 
+
+def payload_size(archive, total):
+    """Compressed bytes, counting archive headers and signatures separately."""
+    sizes = dict(reader=0, flutter=0, app=0, mlkit=0, other=0)
+    for item in archive.infolist():
+        name = item.filename
+        if name == 'assets/wiki-reader.zip' or name.startswith('assets/wiki-reader/'):
+            group = 'reader'
+        elif name.endswith('/libflutter.so'):
+            group = 'flutter'
+        elif name.endswith('/libapp.so'):
+            group = 'app'
+        elif 'mlkit' in name.lower():
+            group = 'mlkit'
+        else:
+            group = 'other'
+        sizes[group] += item.compress_size
+    sizes['apkOverhead'] = total - sum(sizes.values())
+    return sizes
+
+
 for argument in sys.argv[1:]:
     path = Path(argument)
     with zipfile.ZipFile(path) as archive:
@@ -19,4 +40,5 @@ for argument in sys.argv[1:]:
                 assert b'Lcn/edu/wust/foundation/' not in archive.read(name), 'Legacy business bridge in DEX'
         print(json.dumps({'file':path.name,'bytes':path.stat().st_size,
                           'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
+                          'compressedBytes':payload_size(archive, path.stat().st_size),
                           'native':native,'swiftPayload':False}, ensure_ascii=False))

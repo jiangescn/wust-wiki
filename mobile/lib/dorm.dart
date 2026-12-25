@@ -1,3 +1,4 @@
+import 'wiki_style.dart';
 import 'blog_surface.dart';
 import 'archive_motion.dart';
 import 'dorm_service.dart';
@@ -111,9 +112,9 @@ class _DormState extends State<DormPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '宿舍区域',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -123,7 +124,15 @@ class _DormState extends State<DormPage> {
                         for (final option in ['A', 'B', 'C', 'D'])
                           ChoiceChip(
                             label: Text('$option 区'),
+                            showCheckmark: WikiStyle.classic(context),
                             selected: area == option,
+                            shape: WikiStyle.classic(context)
+                                ? null
+                                : RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      area == option ? 24 : 10,
+                                    ),
+                                  ),
                             onSelected: active
                                 ? null
                                 : (_) => setState(() {

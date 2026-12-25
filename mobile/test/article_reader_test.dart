@@ -1,0 +1,243 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wust_wiki/academic.dart';
+import 'package:wust_wiki/article_reader.dart';
+import 'package:wust_wiki/dorm.dart';
+import 'package:wust_wiki/native_pages.dart';
+import 'package:wust_wiki/wiki_motion.dart';
+import 'package:wust_wiki/wiki_page.dart';
+
+// Drive Flutter's half of the reader protocol without a real Android WebView.
+// The packaged HTML and its actual animations are checked by qa-offline-reader.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final calls = <int, List<MethodCall>>{};
+
+  setUp(() {
+    calls.clear();
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+      call,
+    ) async {
+      if (call.method == 'create') {
+        expect(call.arguments['viewType'], 'wiki/article');
+        final id = call.arguments['id'] as int;
+        calls[id] = [];
+        messenger.setMockMethodCallHandler(MethodChannel('wiki/article/$id'), (
+          event,
+        ) async {
+          calls[id]!.add(event);
+          return null;
+        });
+        return id + 1;
+      }
+      if (call.method == 'resize') {
+        return {
+          'width': call.arguments['width'],
+          'height': call.arguments['height'],
+        };
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    for (final id in calls.keys) {
+      messenger.setMockMethodCallHandler(
+        MethodChannel('wiki/article/$id'),
+        null,
+      );
+    }
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+  });
+
+  Future<void> receive(int id, String method, [String? argument]) =>
+      messenger.handlePlatformMessage(
+        'wiki/article/$id',
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall(method, argument),
+        ),
+        null,
+      );
+
+  Future<int> openPage(WidgetTester tester, String path) async {
+    final store = AcademicStore();
+    addTearDown(store.dispose);
+    await tester.runAsync(() async => await nativeData);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NativePage(
+          store,
+          path,
+          '测试文章',
+          selectTab: (_) => fail('不应离开文章栈'),
+        ),
+      ),
+    );
+    // Stop before either native lifecycle callback.
+    final previous = calls.length;
+    for (var i = 0; i < 6 && calls.length == previous; i++) {
+      await tester.pump();
+    }
+    await tester.pump();
+    final id = calls.keys.last;
+    expect(calls[id]!.single.method, 'start');
+    return id;
+  }
+
+  testWidgets('正文就绪前一直遮盖且不可点击，重复回调只揭示一次', (tester) async {
+    final id = await openPage(tester, '/campus/anti-fraud');
+    final reader = find.byType(ArticleReader);
+    final view = find.byType(AndroidView);
+    final cover = find.descendant(
+      of: reader,
+      matching: find.byType(ColoredBox),
+    );
+    expect(tester.getRect(cover.first), tester.getRect(view));
+    final gate = find
+        .ancestor(of: view, matching: find.byType(IgnorePointer))
+        .first;
+    expect(tester.widget<IgnorePointer>(gate).ignoring, isTrue);
+    await receive(id, 'ready'); // Premature draw before layout is ignored.
+    await receive(id, 'prepared');
+    await receive(id, 'prepared');
+    await tester.pump(const Duration(milliseconds: 510));
+    expect(tester.getRect(cover.first), tester.getRect(view));
+    expect(tester.widget<IgnorePointer>(gate).ignoring, isTrue);
+    expect(find.byType(WikiSkeleton), findsOneWidget);
+    await receive(id, 'ready');
+    await receive(id, 'ready');
+    expect(calls[id]!.length, 2);
+    await tester.pumpAndSettle();
+    expect(tester.widget<IgnorePointer>(gate).ignoring, isFalse);
+    expect(cover, findsNothing);
+    expect(calls[id]!.map((call) => call.method), ['start', 'playText']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('再次打开文章，滑入和排版期间共用同一个占位，正文出现后不再闪回', (t) async {
+    final first = await openPage(t, '/campus/accommodation');
+    await receive(first, 'prepared');
+    await receive(first, 'ready');
+    await t.pumpAndSettle();
+    await t.pumpWidget(const SizedBox.shrink());
+    final next = await openPage(t, '/campus/apps');
+    final skeleton = t.element(find.byType(WikiSkeleton));
+    await receive(next, 'prepared');
+    for (final elapsed in [150, 320, 70]) {
+      await t.pump(Duration(milliseconds: elapsed));
+      expect(t.element(find.byType(WikiSkeleton)), same(skeleton));
+    }
+    await receive(next, 'ready');
+    await t.pumpAndSettle();
+    expect(find.byType(WikiSkeleton), findsNothing);
+    expect(calls[next]!.map((item) => item.method), ['start', 'playText']);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('滑入期间就开始排版，正文就绪后只播一次，转场结束才可点击', (t) async {
+    await t.runAsync(() async => await nativeData);
+    final navigator = GlobalKey<NavigatorState>();
+    final links = <String>[];
+    await t.pumpWidget(
+      MaterialApp(navigatorKey: navigator, home: const Scaffold()),
+    );
+    navigator.currentState!.push(
+      WikiRoute(
+        Scaffold(
+          body: ArticleReader(path: '/campus/accommodation', open: links.add),
+        ),
+        false,
+        hasSticker: true,
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    final id = calls.keys.single;
+    expect(calls[id]!.single.method, 'start');
+    final view = find.byType(AndroidView);
+    final pointer = find
+        .ancestor(of: view, matching: find.byType(IgnorePointer))
+        .first;
+    expect(t.widget<IgnorePointer>(pointer).ignoring, isTrue);
+    await receive(id, 'prepared');
+    await receive(id, 'ready');
+    await t.pump(const Duration(milliseconds: 90));
+    expect(t.widget<IgnorePointer>(pointer).ignoring, isTrue);
+    await receive(id, 'open', 'https://wiki.wustacm.com/tools/dorm');
+    expect(links, isEmpty);
+    await receive(id, 'ready');
+    await t.pumpAndSettle();
+    expect(t.widget<IgnorePointer>(pointer).ignoring, isFalse);
+    expect(calls[id]!.map((item) => item.method), ['start', 'playText']);
+    await receive(id, 'open', 'https://wiki.wustacm.com/tools/dorm');
+    expect(links, hasLength(1));
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('加载失败后忽略迟到的就绪消息，保留原地重试', (tester) async {
+    final id = await openPage(tester, '/campus/anti-fraud');
+    await receive(id, 'prepared');
+    await receive(id, 'error');
+    await receive(id, 'ready');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重新加载正文'));
+    await tester.pumpAndSettle();
+    expect(calls[id]!.last.method, 'retry');
+    await receive(id, 'ready');
+    await tester.pump(const Duration(milliseconds: 510));
+    expect(find.byType(WikiSkeleton), findsOneWidget);
+    await receive(id, 'prepared');
+    await receive(id, 'ready');
+    await tester.pumpAndSettle();
+    expect(calls[id]!.map((call) => call.method), [
+      'start',
+      'playText',
+      'retry',
+      'playText',
+    ]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final (source, link, destination) in [
+    ('/campus/accommodation', '/tools/dorm', '/tools/dorm'),
+    (
+      '/campus/major',
+      '/images/campus/huangjiahu-campus-map.jpg',
+      '/images/campus/huangjiahu-campus-map.jpg',
+    ),
+    ('/changelog', '/study/labs', '/coder'),
+  ]) {
+    testWidgets('从 $source 打开 $link 并返回同一个阅读器', (tester) async {
+      final id = await openPage(tester, source);
+      await receive(id, 'prepared');
+      await receive(id, 'ready');
+      await tester.pumpAndSettle();
+      final original = tester.state(find.byType(ArticleReader));
+      await receive(id, 'open', 'https://wiki.wustacm.com$link');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NativePage>(find.byType(NativePage)).path,
+        destination,
+      );
+      if (destination == '/tools/dorm') {
+        expect(find.byType(DormPage), findsOneWidget);
+        expect(calls.length, 1);
+      } else {
+        expect(
+          tester.widget<ArticleReader>(find.byType(ArticleReader)).path,
+          destination,
+        );
+        expect(calls.length, 2);
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(ArticleReader)), same(original));
+      expect(calls[id]!.map((call) => call.method), ['start', 'playText']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+}

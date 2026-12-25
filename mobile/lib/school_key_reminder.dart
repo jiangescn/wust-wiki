@@ -50,7 +50,7 @@ class _SchoolKeyReminderState extends State<SchoolKeyReminder>
 
   void _changed() {
     if (!mounted) return;
-    if (widget.store.token != 'local') {
+    if (!widget.store.hasLocalAccess) {
       _generation++;
       _timer?.cancel();
       return;
@@ -78,9 +78,7 @@ class _SchoolKeyReminderState extends State<SchoolKeyReminder>
         'action': 'passkey',
         'command': 'reminder',
       });
-      if (!mounted ||
-          generation != _generation ||
-          widget.store.token != 'local')
+      if (!mounted || generation != _generation || !widget.store.hasLocalAccess)
         return;
       final account = saved['account'];
       if (account is! String ||

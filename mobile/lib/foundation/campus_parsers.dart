@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 
+part 'shuttle_schedule.dart';
+
 class CampusParseException implements Exception {
   const CampusParseException(this.code, this.message);
   final String code;
@@ -108,9 +110,8 @@ bool isNoticeList(Uri uri, String source) {
       !uri.hasQuery &&
       (uri.path == base.path ||
           (uri.path.startsWith(prefix) &&
-              RegExp(
-                r'^[0-9]+\.htm$',
-              ).hasMatch(uri.path.substring(prefix.length))));
+              RegExp(r'^[0-9]+\.htm$')
+                  .hasMatch(uri.path.substring(prefix.length))));
 }
 
 String? noticeDate(String text, {bool exact = false}) {
@@ -451,9 +452,9 @@ Map<String, dynamic> parseNoticeDetail(
         .querySelectorAll('iframe[src], embed[src], object[data]')
         .map((n) => n.attributes[n.localName == 'object' ? 'data' : 'src']!),
     for (final script in body.querySelectorAll('script'))
-      ...RegExp(
-        "showVsbpdfIframe\\(\\s*[\"']([^\"']+)[\"']",
-      ).allMatches(script.text).map((m) => m[1]!),
+      ...RegExp("showVsbpdfIframe\\(\\s*[\"']([^\"']+)[\"']")
+          .allMatches(script.text)
+          .map((m) => m[1]!),
   ];
   for (final value in embedded) {
     final url = resolveNoticeURL(value, uri);
@@ -567,9 +568,8 @@ num secondClassNumber(Object? value) {
 num _secondClassRemaining(num required, num earned) {
   (BigInt, int) parts(num number) {
     if (number == 0) return (BigInt.zero, 0);
-    final match = RegExp(
-      r'^([0-9]+)(?:\.([0-9]+))?(?:e([+-]?[0-9]+))?$',
-    ).firstMatch('$number')!;
+    final match = RegExp(r'^([0-9]+)(?:\.([0-9]+))?(?:e([+-]?[0-9]+))?$')
+        .firstMatch('$number')!;
     final fraction = match[2] ?? '';
     return (
       BigInt.parse('${match[1]}$fraction'),
@@ -642,115 +642,6 @@ Map<String, dynamic> parseSecondClass(Object? grades, Object? summary) {
   };
 }
 
-Map<String, dynamic> parseShuttle(String input) {
-  final document = html.parseFragment(input);
-  final table = document.querySelector('table');
-  if (table == null) campusFail('invalid_schedule', '没有识别到校车时刻表。');
-  final grid = <List<_ShuttleCell?>>[];
-  final cells = <_ShuttleCell>[];
-  Element? parentTable(Element node) {
-    var parent = node.parent;
-    while (parent != null && parent.localName != 'table') {
-      parent = parent.parent;
-    }
-    return parent;
-  }
-
-  final rows = table
-      .querySelectorAll('tr')
-      .where((r) => parentTable(r) == table)
-      .toList();
-  for (var r = 0; r < rows.length; r++) {
-    while (grid.length <= r) {
-      grid.add([]);
-    }
-    var column = 0;
-    for (final node in rows[r].children.where(
-      (n) => ['td', 'th'].contains(n.localName),
-    )) {
-      while (column < grid[r].length && grid[r][column] != null) {
-        column++;
-      }
-      final rs = int.tryParse(node.attributes['rowspan'] ?? '1'),
-          cs = int.tryParse(node.attributes['colspan'] ?? '1');
-      if (rs == null ||
-          cs == null ||
-          rs < 1 ||
-          cs < 1 ||
-          r + rs > rows.length ||
-          cs > 100 ||
-          column + cs > 100)
-        campusFail('invalid_schedule', '校车表格合并单元格无效。');
-      final cell = _ShuttleCell(r, cs, _text(node));
-      cells.add(cell);
-      for (var y = r; y < r + rs; y++) {
-        while (grid.length <= y) {
-          grid.add([]);
-        }
-        while (grid[y].length < column + cs) {
-          grid[y].add(null);
-        }
-        for (var x = column; x < column + cs; x++) {
-          if (grid[y][x] != null) campusFail('invalid_schedule', '校车表格单元格重叠。');
-          grid[y][x] = cell;
-        }
-      }
-      column += cs;
-    }
-  }
-  const labels = ['日期', '起点', '终点', '发车时间', '行车线路'];
-  if (grid.any((r) => r.length != 5 || r.any((c) => c == null)))
-    campusFail('invalid_schedule', '校车表格列数无效。');
-  final header = grid.indexWhere(
-    (r) => List.generate(
-      5,
-      (c) =>
-          r[c]!.row == grid.indexOf(r) &&
-          r[c]!.span == 1 &&
-          r[c]!.text.replaceAll(RegExp(r'\s'), '') == labels[c],
-    ).every((v) => v),
-  );
-  if (header < 0) campusFail('invalid_schedule', '校车表格标题无效。');
-  final titles = cells.where(
-    (c) => c.row < header && c.span == 5 && c.text.isNotEmpty,
-  );
-  final title = titles.isNotEmpty
-      ? titles.first.text
-      : table.querySelector('caption')?.text ?? '校车时刻表';
-  final departures = <Map<String, dynamic>>[], notes = <String>[];
-  for (var r = header + 1; r < grid.length; r++) {
-    final row = grid[r];
-    if (row[0]!.span == 5) {
-      if (row[0]!.row == r && row[0]!.text.isNotEmpty) notes.add(row[0]!.text);
-      continue;
-    }
-    final values = row.map((c) => c!.text).toList();
-    if (values[3].isEmpty && values[4].isEmpty) continue;
-    if (values.any((v) => v.isEmpty) ||
-        !RegExp(r'^(?:[01]?[0-9]|2[0-3])[:：][0-5][0-9]$').hasMatch(values[3]))
-      campusFail('invalid_schedule', '校车发车时间或行程无效。');
-    departures.add({
-      'operatingDays': values[0],
-      'origin': values[1],
-      'destination': values[2],
-      'departureTime': values[3].replaceAll('：', ':'),
-      'route': values[4],
-    });
-  }
-  if (departures.isEmpty) campusFail('invalid_schedule', '没有有效校车班次。');
-  table.remove();
-  for (final node in document.nodes) {
-    notes.addAll(campusParagraphs(node));
-  }
-  return {'title': title, 'departures': departures, 'notes': notes};
-}
-
-class _ShuttleCell {
-  _ShuttleCell(this.row, this.span, this.text);
-  final int row, span;
-  final String text;
-}
-
 String shuttleSignatureInput(String timestamp) =>
     'timestamp=$timestamp,key=lianyi2019';
 
@@ -791,9 +682,8 @@ Map<String, dynamic> parseLaundryOrder(Object? value) {
 DateTime? laundryCompletionDate(Object? value) {
   if (value == null || value == '') return null;
   if (value is! String ||
-      !RegExp(
-        r'^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$',
-      ).hasMatch(value))
+      !RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$')
+          .hasMatch(value))
     campusFail('invalid_response', '胖乖预计结束时间无效。');
   final date = noticeDate(value.substring(0, 10), exact: true);
   final parts = value.substring(11).split(':').map(int.parse).toList();
@@ -916,12 +806,14 @@ int compareLaundryWashers(Map<String, dynamic> a, Map<String, dynamic> b) {
 
   final left = key('${a['name']}'), right = key('${b['name']}');
   if (left.$1 != right.$1) return left.$1.compareTo(right.$1);
-  final l = RegExp(
-    r'[0-9]+|[^0-9]+',
-  ).allMatches(left.$2).map((m) => m[0]!).toList();
-  final r = RegExp(
-    r'[0-9]+|[^0-9]+',
-  ).allMatches(right.$2).map((m) => m[0]!).toList();
+  final l = RegExp(r'[0-9]+|[^0-9]+')
+      .allMatches(left.$2)
+      .map((m) => m[0]!)
+      .toList();
+  final r = RegExp(r'[0-9]+|[^0-9]+')
+      .allMatches(right.$2)
+      .map((m) => m[0]!)
+      .toList();
   for (var i = 0; i < math.min(l.length, r.length); i++) {
     final ln = int.tryParse(l[i]), rn = int.tryParse(r[i]);
     final diff = ln != null && rn != null

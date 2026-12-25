@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/foundation/auth.dart';
 import 'package:wust_wiki/foundation/client.dart';
 import 'package:wust_wiki/foundation/auth_response.dart';
 import 'package:wust_wiki/foundation/transport.dart';
+
 import 'auth_test.dart' show MemoryPlatform;
 import 'academic_fixtures.dart';
 
@@ -40,6 +42,19 @@ class _Store extends MemoryPlatform {
   }
   late Uint8List background, piece;
   int signatures = 0;
+  String? rejectSave;
+
+  @override
+  Future<void> save(String key, String value) async {
+    if (rejectSave != null && key.startsWith(rejectSave!)) {
+      throw const FoundationException(
+        'platform_failed',
+        'synthetic write failure',
+      );
+    }
+    await super.save(key, value);
+  }
+
   void enableKey() {
     values['school-key:synthetic-account'] = jsonEncode({
       'userId': 'synthetic-user',
@@ -176,8 +191,7 @@ class _Server {
           expect(form?['password'], 'synthetic-encrypted-only');
           expect(form?.containsKey('passwordText'), false);
           if (wrongPassword) {
-            body =
-                '<form id="pwdFromId"></form><span id="showErrorTip">用户名或密码错误</span>';
+            body = '<form id="pwdFromId"></form><span id="showErrorTip">用户名或密码错误</span>';
           } else {
             identityExpired = false;
             http.cookies.remember(uri, [
@@ -242,9 +256,7 @@ class _Server {
       if (uri.path == '/jsxsd/kscj/cjcx_query')
         body = academicGradeFormFixture();
       if (uri.path == '/jsxsd/kscj/cjcx_list') body = academicGradesFixture();
-      if (uri.path == '/jsxsd/grxx/xsxx')
-        body =
-            '<table id="xjkpTable"><tbody><tr><td></td></tr><tr><td></td></tr><tr><td>合成</td><td>合成</td><td></td><td></td><td>学号：synthetic-account</td></tr></tbody></table>';
+      if (uri.path == '/jsxsd/grxx/xsxx') body = '<table id="xjkpTable"><tbody><tr><td></td></tr><tr><td></td></tr><tr><td>合成</td><td>合成</td><td></td><td></td><td>学号：synthetic-account</td></tr></tbody></table>';
     }
     return SchoolResponse(
       status: status,
@@ -273,6 +285,131 @@ class _Http extends SchoolTransport {
 }
 
 void main() {
+  test('冷启动复用恢复时的学校验证，再检查时仍向学校取票', () async {
+    final store = _Store()..identity();
+    final server = _Server();
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    final client = DartFoundationClient(store, authentication: auth);
+    addTearDown(client.cancel);
+    for (var i = 1; i <= 2; i++) {
+      final result = await client.request({'action': 'inspect'});
+      expect(result['unifiedVerified'], true);
+      expect(result['academicVerified'], false);
+      expect(server.identityGets, i);
+      expect(server.services, List.filled(i, schoolServices['academic']));
+    }
+    expect(server.posts, 0);
+    expect(server.businessGets, 0);
+    expect(store.loads.where((k) => k.startsWith('password:')), isEmpty);
+  });
+
+  test('已通过通行密钥登录时可打开校园服务，不解除错误密码的自动提交限制', () async {
+    final store = _Store()
+      ..identity()
+      ..enableKey();
+    store.values['auth-blocked:synthetic-account'] = 'credentials_rejected';
+    store.values.remove('password:synthetic-account');
+    final server = _Server()
+      ..identityExpired = true
+      ..keySupported = true;
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    addTearDown(auth.cancel);
+    await auth.ensureIdentity();
+    expect(server.keyPosts, 1);
+    for (final key in ['shuttle', 'library', 'second-class']) {
+      final business = await auth.businessSession(key);
+      expect(business.closed, isFalse);
+      expect(business.cookies.export(), isEmpty);
+    }
+    expect(
+      store.values['auth-blocked:synthetic-account'],
+      'credentials_rejected',
+    );
+    expect(store.loads.where((k) => k.startsWith('password:')), isEmpty);
+    expect(server.posts, 0);
+  });
+
+  test('密码已被拒绝且没有可用密钥时，校园服务不重试', () async {
+    final store = _Store()..identity();
+    store.values['auth-blocked:synthetic-account'] = 'credentials_rejected';
+    final server = _Server();
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    addTearDown(auth.cancel);
+    await expectLater(
+      auth.businessSession('library'),
+      throwsA(
+        isA<FoundationException>().having(
+          (e) => e.code,
+          'code',
+          'credentials_rejected',
+        ),
+      ),
+    );
+    expect(server.calls, isEmpty);
+    expect(store.loads.where((k) => k.startsWith('password:')), isEmpty);
+  });
+
+  for (final mode in ['密码', '统一认证缓存', '通行密钥', '教务缓存', '新教务会话']) {
+    test('$mode 验证后写入失败会释放连接，不再提交密码或删除有效快照', () async {
+      final store = _Store()..identity();
+      final server = _Server();
+      if (mode == '教务缓存') store.seed();
+      if (mode == '通行密钥') {
+        store.enableKey();
+        server.keySupported = true;
+        store.values.remove('union-session:synthetic-account');
+      }
+      final transports = <_Http>[];
+      final auth = SchoolAuthentication(
+        store,
+        transportFactory: () {
+          final transport = _Http(server);
+          transports.add(transport);
+          return transport;
+        },
+      );
+      addTearDown(auth.cancel);
+      final academic = mode.contains('教务');
+      store.rejectSave = academic ? 'dart-session:' : 'union-session:';
+      final pending = mode == '密码'
+          ? auth.login('synthetic-account', 'synthetic-correct')
+          : academic
+          ? auth.ensureSession()
+          : auth.ensureIdentity();
+      await expectLater(
+        pending,
+        throwsA(
+          isA<FoundationException>().having(
+            (e) => e.code,
+            'code',
+            'session_save_failed',
+          ),
+        ),
+      );
+      expect(transports.first.closed, isTrue);
+      expect(server.posts, mode == '密码' ? 1 : 0);
+      expect(server.keyPosts, mode == '通行密钥' ? 1 : 0);
+      expect(store.loads.where((k) => k.startsWith('password:')), isEmpty);
+      if (mode == '统一认证缓存') {
+        expect(store.values['union-session:synthetic-account'], isNotNull);
+      }
+      if (mode == '教务缓存') {
+        expect(store.values['session:synthetic-account'], isNotNull);
+      }
+      expect(auth.academicVerified, false);
+      if (!academic) expect(auth.identityVerified, false);
+    });
+  }
+
   test('HTTP 200 脚本登录页只刷新教务会话，保留有效 SSO', () async {
     final store = _Store()..identity();
     final server = _Server();
@@ -553,33 +690,30 @@ void main() {
     );
     expect(server.otpSubmissions, 0);
   });
-  test(
-    'SSO supplies per-service tickets and restores academic without reading a password',
-    () async {
-      final store = _Store()..identity(), server = _Server();
-      final auth = SchoolAuthentication(
-        store,
-        transportFactory: () => _Http(server),
-      );
-      await auth.ensureIdentity();
-      expect(auth.identityVerified, true);
-      expect(auth.academicVerified, false);
-      expect(
-        server.businessGets,
-        0,
-        reason: 'Identity login does not depend on academic availability',
-      );
-      for (final value in schoolServices.values) {
-        expect(await auth.serviceTicket(value), 'ST-synthetic');
-      }
-      await auth.ensureSession();
-      expect(auth.academicVerified, true);
-      expect(server.posts, 0);
-      expect(store.loads.where((k) => k.startsWith('password:')), isEmpty);
-      expect(server.services.toSet(), containsAll(schoolServices.values));
-      auth.cancel();
-    },
-  );
+  test('SSO supplies per-service tickets and restores academic without reading a password', () async {
+    final store = _Store()..identity(), server = _Server();
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    await auth.ensureIdentity();
+    expect(auth.identityVerified, true);
+    expect(auth.academicVerified, false);
+    expect(
+      server.businessGets,
+      0,
+      reason: 'Identity login does not depend on academic availability',
+    );
+    for (final value in schoolServices.values) {
+      expect(await auth.serviceTicket(value), 'ST-synthetic');
+    }
+    await auth.ensureSession();
+    expect(auth.academicVerified, true);
+    expect(server.posts, 0);
+    expect(store.loads.where((k) => k.startsWith('password:')), isEmpty);
+    expect(server.services.toSet(), containsAll(schoolServices.values));
+    auth.cancel();
+  });
   test(
     'Business expiry refreshes only business while valid SSO is reused',
     () async {
@@ -604,45 +738,42 @@ void main() {
       auth.cancel();
     },
   );
-  test(
-    'Server password rejection stops after one POST and blocks future automatic attempts',
-    () async {
-      final store = _Store(), server = _Server()..wrongPassword = true;
-      final auth = SchoolAuthentication(
-        store,
-        transportFactory: () => _Http(server),
-      );
-      final rejected = throwsA(
-        isA<FoundationException>().having(
-          (e) => e.code,
-          'code',
-          'credentials_rejected',
-        ),
-      );
-      await expectLater(
-        auth.login('synthetic-account', 'synthetic-wrong'),
-        rejected,
-      );
-      expect(server.posts, 1);
-      expect(store.values['password:synthetic-account'], isNull);
-      await expectLater(auth.ensureIdentity(), rejected);
-      await expectLater(auth.ensureSession(), rejected);
-      auth.cancel();
-      final restarted = SchoolAuthentication(
-        store,
-        transportFactory: () => _Http(server),
-      );
-      await expectLater(restarted.ensureIdentity(), rejected);
-      expect(server.posts, 1);
-      server.wrongPassword = false;
-      await restarted.login('synthetic-account', 'synthetic-corrected');
-      expect(server.posts, 2);
-      expect(store.values['auth-blocked:synthetic-account'], isNull);
-      expect(restarted.identityVerified, true);
-      expect(restarted.academicVerified, false);
-      restarted.cancel();
-    },
-  );
+  test('Server password rejection stops after one POST and blocks future automatic attempts', () async {
+    final store = _Store(), server = _Server()..wrongPassword = true;
+    final auth = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    final rejected = throwsA(
+      isA<FoundationException>().having(
+        (e) => e.code,
+        'code',
+        'credentials_rejected',
+      ),
+    );
+    await expectLater(
+      auth.login('synthetic-account', 'synthetic-wrong'),
+      rejected,
+    );
+    expect(server.posts, 1);
+    expect(store.values['password:synthetic-account'], isNull);
+    await expectLater(auth.ensureIdentity(), rejected);
+    await expectLater(auth.ensureSession(), rejected);
+    auth.cancel();
+    final restarted = SchoolAuthentication(
+      store,
+      transportFactory: () => _Http(server),
+    );
+    await expectLater(restarted.ensureIdentity(), rejected);
+    expect(server.posts, 1);
+    server.wrongPassword = false;
+    await restarted.login('synthetic-account', 'synthetic-corrected');
+    expect(server.posts, 2);
+    expect(store.values['auth-blocked:synthetic-account'], isNull);
+    expect(restarted.identityVerified, true);
+    expect(restarted.academicVerified, false);
+    restarted.cancel();
+  });
   test('Concurrent identity restores share one password submission', () async {
     final store = _Store()..identity(),
         server = _Server()..identityExpired = true;
@@ -712,30 +843,27 @@ void main() {
       auth.cancel();
     },
   );
-  test(
-    'Only supported services and matching one-time ticket callbacks are accepted',
-    () {
-      expect(
-        () => checkedSchoolService('https://evil.example/'),
-        throwsA(isA<FoundationException>()),
-      );
-      final service = Uri.parse(schoolServices['academic']!);
-      expect(
-        () => checkedServiceTicket(
-          Uri.parse('https://evil.example/?ticket=ST-secret'),
-          service,
-        ),
-        throwsA(isA<FoundationException>()),
-      );
-      expect(
-        () => checkedServiceTicket(
-          service.replace(query: 'ticket=ST-one&ticket=ST-two'),
-          service,
-        ),
-        throwsA(isA<FoundationException>()),
-      );
-    },
-  );
+  test('Only supported services and matching one-time ticket callbacks are accepted', () {
+    expect(
+      () => checkedSchoolService('https://evil.example/'),
+      throwsA(isA<FoundationException>()),
+    );
+    final service = Uri.parse(schoolServices['academic']!);
+    expect(
+      () => checkedServiceTicket(
+        Uri.parse('https://evil.example/?ticket=ST-secret'),
+        service,
+      ),
+      throwsA(isA<FoundationException>()),
+    );
+    expect(
+      () => checkedServiceTicket(
+        service.replace(query: 'ticket=ST-one&ticket=ST-two'),
+        service,
+      ),
+      throwsA(isA<FoundationException>()),
+    );
+  });
   test('Password messages come only from explicit server error containers', () {
     expect(
       authenticationRejection(

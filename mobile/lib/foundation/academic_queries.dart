@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:isolate';
+
+import 'package:html/dom.dart' show Document;
 
 import 'package:html/parser.dart' as html;
 
@@ -66,6 +69,7 @@ class AcademicQueries {
     AcademicForm? sourceForm,
     Uri? uri,
     Uri? referer,
+    void Function(String, Document)? onDocument,
   }) async {
     final request = uri ?? _base.resolve(path);
     if (request.scheme != 'https' ||
@@ -93,7 +97,9 @@ class AcademicQueries {
     } on FormatException {
       throw FoundationException('invalid_encoding', '教务页面不是有效 UTF-8');
     }
-    final doc = html.parse(source);
+    final doc = onDocument != null && source.length >= _largeDocument
+        ? await _parseDocument(source)
+        : html.parse(source);
     if (response.status == 401 ||
         [
           'auth.wust.edu.cn',
@@ -130,6 +136,7 @@ class AcademicQueries {
         response.uri.userInfo.isNotEmpty) {
       throw FoundationException('unexpected_redirect', '教务请求转到了非预期页面');
     }
+    onDocument?.call(source, doc);
     return response;
   }
 
@@ -398,9 +405,29 @@ class AcademicQueries {
     };
   }
 
+  // Keep small pages synchronous. Only document text and optional local
+  // filters enter a worker, never a client, session or HTTP transport.
+  static const _largeDocument = 32 * 1024;
+  static Future<Document> _parseDocument(String source) =>
+      Isolate.run(() => html.parse(source), debugName: 'plan-html');
+  static Future<AcademicJson> _parseLargeGrid(
+    String source,
+    String name,
+    String term,
+  ) => Isolate.run(
+    () => parseAcademicTrainingPlan(source, courseName: name, termID: term),
+    debugName: 'plan-grid',
+  );
+
   Future<AcademicJson> _trainingPlan(AcademicJson options) async {
-    var response = await _page(_plan);
-    var document = html.parse(response.text);
+    late String source;
+    late Document document;
+    void receive(String value, Document doc) {
+      source = value;
+      document = doc;
+    }
+
+    var response = await _page(_plan, onDocument: receive);
     final directory = <AcademicJson>[];
     for (final link in document.querySelectorAll('a[href]')) {
       final target = response.uri.resolve(link.attributes['href']!);
@@ -420,8 +447,8 @@ class AcademicQueries {
         '',
         uri: Uri.parse(selected),
         referer: response.uri,
+        onDocument: receive,
       );
-      document = html.parse(response.text);
     }
     final forms = document
         .querySelectorAll('form')
@@ -438,7 +465,7 @@ class AcademicQueries {
       if (!_planUri(target) || target.hasQuery)
         academicFail('培养方案提交地址不符合预期', 'unsupported_form');
       final form = parseAcademicForm(
-        response.text,
+        source,
         response.uri,
         id: formElement.id,
         actionPath: target.path,
@@ -470,10 +497,10 @@ class AcademicQueries {
           form: fields,
           sourceForm: form,
           referer: original.uri,
+          onDocument: receive,
         );
-        document = html.parse(response.text);
         final returned = parseAcademicForm(
-          response.text,
+          source,
           response.uri,
           id: formElement.id,
           actionPath: target.path,
@@ -486,12 +513,12 @@ class AcademicQueries {
       }
     }
     if (document.querySelector('#dataList table#mxh') != null ||
-        isAcademicWordTrainingPlan(document, response.text)) {
-      final result = parseAcademicTrainingPlan(
-        response.text,
-        courseName: options['courseName']?.toString() ?? '',
-        termID: options['termID']?.toString() ?? '',
-      );
+        isAcademicWordTrainingPlan(document, source)) {
+      final name = options['courseName']?.toString() ?? '';
+      final term = options['termID']?.toString() ?? '';
+      final result = source.length >= _largeDocument
+          ? await _parseLargeGrid(source, name, term)
+          : parseAcademicTrainingPlan(source, courseName: name, termID: term);
       return {
         ...result,
         'controls': [...controls, ...result['controls'] as List],

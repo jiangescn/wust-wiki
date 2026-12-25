@@ -1,3 +1,4 @@
+import 'balanced_text.dart';
 import 'package:flutter/material.dart';
 
 import 'academic.dart';
@@ -35,6 +36,7 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
   bool _needsLogin = false, _childOpen = false, _saving = false;
   String? _ordersError;
   List<Json> _orders = [];
+  // All building filters at a shop use the same live device response.
   final _devices = <String, _Devices>{};
 
   @override
@@ -116,7 +118,7 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
   }
 
   Future<void> _loadDevices(LaundryFollow follow) async {
-    final state = _devices.putIfAbsent(follow.id, _Devices.new);
+    final state = _devices.putIfAbsent(follow.shopId, _Devices.new);
     if (state.busy || !mounted) return;
     setState(() {
       state.busy = true;
@@ -139,17 +141,17 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
             ? _records(result['allDevices'])
             : null,
       );
-      if (mounted && identical(_devices[follow.id], state))
+      if (mounted && identical(_devices[follow.shopId], state))
         setState(() => state.result = {...result, 'displayDevices': display});
     } catch (_) {
-      if (mounted && identical(_devices[follow.id], state)) {
+      if (mounted && identical(_devices[follow.shopId], state)) {
         setState(() {
           state.result = null;
           state.error = '设备加载失败';
         });
       }
     } finally {
-      if (mounted && identical(_devices[follow.id], state))
+      if (mounted && identical(_devices[follow.shopId], state))
         setState(() => state.busy = false);
     }
   }
@@ -189,6 +191,35 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _browse() async {
+    if (!_ready || _childOpen) return;
+    setState(() => _childOpen = true);
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (picker) => FoundationServicePage(
+            store: widget.store,
+            resource: 'laundry-shops',
+            options: const {'page': 1},
+            title: '选择洗衣点',
+            onLaundryShopSelected: (shop) => Navigator.of(picker).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FoundationServicePage(
+                  store: widget.store,
+                  resource: 'laundry-devices',
+                  title: '空闲洗衣机',
+                  options: shop,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _childOpen = false);
+    }
   }
 
   Future<void> _add() async {
@@ -258,7 +289,14 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
     setState(() => _saving = true);
     try {
       await widget.store.removeLaundryFollow(follow.id);
-      if (mounted) setState(() => _devices.remove(follow.id));
+      if (mounted)
+        setState(() {
+          if (!widget.store.laundryFollows.any(
+            (item) => item.shopId == follow.shopId,
+          )) {
+            _devices.remove(follow.shopId);
+          }
+        });
     } catch (_) {
       _notice('取消关注失败，请重试');
     } finally {
@@ -331,13 +369,18 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
           )
         else if (_needsLogin)
           BlogPanel(
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton(
-                onPressed: _childOpen ? null : () => _openAccount(login: true),
-                child: const Text('登录'),
-              ),
+            Row(
+              children: [
+                const Expanded(child: BalancedText('登录胖乖查看订单')),
+                TextButton(
+                  onPressed: _childOpen
+                      ? null
+                      : () => _openAccount(login: true),
+                  child: const Text('登录'),
+                ),
+              ],
             ),
+            quiet: true,
           )
         else if (_ordersError != null)
           BlogPanel(
@@ -379,7 +422,7 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
   }
 
   Widget _followCard(LaundryFollow follow) {
-    final state = _devices[follow.id];
+    final state = _devices[follow.shopId];
     final available = _records(state?.result?['availableDevices'])
         .where(
           (device) =>
@@ -397,16 +440,20 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
               matchesLaundryFilter(_text(device['name']), follow.filter),
         )
         .toList();
-    final total = follow.filter.isEmpty
-        ? follow.machineCount
-        : all is List
+    // A complete device list takes precedence over the counts saved at
+    // follow time. The displayed inventory also retains later removals.
+    final total = all is List
         ? _records(all)
               .where(
                 (device) =>
                     matchesLaundryFilter(_text(device['name']), follow.filter),
               )
               .length
-        : confirmedCount;
+        : follow.filter.isEmpty
+        ? follow.machineCount
+        : confirmedCount != null
+        ? display.length
+        : null;
     return Padding(
       key: ValueKey('laundry-follow-${follow.id}'),
       padding: const EdgeInsets.only(bottom: 16),
@@ -560,13 +607,29 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
             BlogPanel(
               TextButton(onPressed: _initialize, child: const Text('加载失败，重试')),
             )
-          else
-            _myLaundry(),
-          const SizedBox(height: 24),
+          else ...[
+            FilledButton.icon(
+              icon: const Icon(Icons.search),
+              label: const BalancedText(
+                '按楼栋查空闲洗衣机',
+                textAlign: TextAlign.center,
+              ),
+              onPressed: !_ready || _childOpen ? null : _browse,
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                '查空闲无需登录或关注',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_orders.isNotEmpty && !_needsLogin) _myLaundry(),
+          ],
           Text('关注的洗衣机', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
           if (_ready && widget.store.laundryFollows.isEmpty)
-            const BlogPanel(Center(child: Text('空')), quiet: true),
+            const BlogPanel(BalancedText('关注常用楼栋后，在这里查看空闲数。'), quiet: true),
           for (final follow in widget.store.laundryFollows) _followCard(follow),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -575,6 +638,10 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
             icon: const Icon(Icons.add_rounded),
             label: const Text('添加关注'),
           ),
+          if (!_startupError && (_orders.isEmpty || _needsLogin)) ...[
+            const SizedBox(height: 16),
+            _myLaundry(),
+          ],
         ],
       ),
     ),

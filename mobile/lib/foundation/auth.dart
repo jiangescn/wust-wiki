@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:html/parser.dart' as html;
+
 import 'platform.dart';
 import 'auth_response.dart';
 import 'auth_diagnostics.dart';
@@ -68,6 +70,10 @@ class SchoolAuthentication {
     final http = _factory();
     _transports.add(http);
     return http;
+  }
+
+  void _discard(SchoolTransport http) {
+    if (_transports.remove(http)) http.close();
   }
 
   Future<void> _pause(Duration duration, int version) async {
@@ -161,6 +167,22 @@ class SchoolAuthentication {
     return _identityOperation = task;
   }
 
+  bool get _hasLiveIdentity =>
+      _identityValid &&
+      _identity != null &&
+      !_identity!.closed &&
+      _identity!.cookies.header(_authURL).isNotEmpty;
+
+  // A cold restore already verifies a ticket with the school. Only a warm
+  // session needs another round trip for an explicit foreground check.
+  Future<void> inspectIdentity() async {
+    if (_hasLiveIdentity) {
+      await serviceTicket(schoolServices['academic']!);
+    } else {
+      await ensureIdentity();
+    }
+  }
+
   Future<SchoolTransport> ensureIdentity() {
     if (_loggingOut)
       return Future.error(
@@ -184,11 +206,7 @@ class SchoolAuthentication {
     if (blocked != null &&
         (await SchoolPasskey(platform, account).binding())?['enabled'] != true)
       throw _blocked(blocked);
-    if (_identityValid &&
-        _identity != null &&
-        !_identity!.closed &&
-        _identity!.cookies.header(_authURL).isNotEmpty)
-      return _identity!;
+    if (_hasLiveIdentity) return _identity!;
     if (_identity == null) {
       final encoded =
           await platform.load('union-session:$account') ??
@@ -223,15 +241,19 @@ class SchoolAuthentication {
             Uri.parse(schoolServices['academic']!),
             version,
           );
-          return _acceptIdentity(http, version);
+          return await _acceptIdentity(http, version);
         } on FormatException {
-          http.close();
+          // A malformed snapshot can be replaced by a fresh login.
         } on FoundationException catch (error) {
           if (identical(_pendingOtp?.http, http)) {
             throw _otpFailure(error, version);
           }
-          http.close();
           if (error.code != 'identity_expired') rethrow;
+        } finally {
+          if (!identical(_identity, http) &&
+              !identical(_pendingOtp?.http, http)) {
+            _discard(http);
+          }
         }
         await platform.clear('union-session:$account');
         _check(version);
@@ -291,7 +313,7 @@ class SchoolAuthentication {
       return await _acceptIdentity(http, version);
     } catch (error) {
       if (identical(_pendingOtp?.http, http)) throw _otpFailure(error, version);
-      http.close();
+      _discard(http);
       if (error is FoundationException && error.code == 'identity_expired') {
         throw const FoundationException('passkey_rejected', '学校未接受本机密钥');
       }
@@ -524,6 +546,32 @@ class SchoolAuthentication {
       '账号或密码错误，请检查并修改后重新登录。',
     ),
   };
+  // A storage failure after school verification must not trigger key
+  // fallback, another password attempt or deletion of a valid snapshot.
+  Future<void> _saveSession(
+    String key,
+    int format,
+    SchoolTransport http,
+    int version,
+  ) async {
+    _check(version);
+    final data = jsonEncode({
+      'version': format,
+      'cookies': http.cookies.export(),
+    });
+    try {
+      await platform.save(key, base64Encode(utf8.encode(data)));
+    } on FoundationException catch (error) {
+      _check(version);
+      if (error.code == 'cancelled') rethrow;
+      throw const FoundationException(
+        'session_save_failed',
+        '本机未能保存登录会话，请稍后重试。',
+      );
+    }
+    _check(version);
+  }
+
   Future<SchoolTransport> _acceptIdentity(
     SchoolTransport http,
     int version,
@@ -531,15 +579,7 @@ class SchoolAuthentication {
     _check(version);
     if (http.cookies.header(_authURL).isEmpty)
       throw const FoundationException('invalid_session', '学校没有建立统一认证会话。');
-    await platform.save(
-      'union-session:${_username!}',
-      base64Encode(
-        utf8.encode(
-          jsonEncode({'version': 1, 'cookies': http.cookies.export()}),
-        ),
-      ),
-    );
-    _check(version);
+    await _saveSession('union-session:${_username!}', 1, http, version);
     _identity = http;
     _identityValid = true;
     if (identical(_pendingOtp?.http, http) && _pendingOtp!.verified) {
@@ -566,12 +606,12 @@ class SchoolAuthentication {
       try {
         await _observe({'stage': 'login', 'attempt': attempt + 1});
         await _authenticate(candidate, _username!, password, version);
-        return _acceptIdentity(candidate, version);
+        return await _acceptIdentity(candidate, version);
       } catch (error) {
         if (identical(_pendingOtp?.http, candidate)) {
           throw _otpFailure(error, version);
         }
-        candidate.close();
+        _discard(candidate);
         _check(version);
         if (error is FoundationException) {
           if ({
@@ -594,6 +634,7 @@ class SchoolAuthentication {
               error.code,
               '登录累计 5 次仍失败，已停止重试。${error.message}',
               status: error.status,
+              details: const {'retryStopped': true},
             );
         } else {
           rethrow;
@@ -822,7 +863,7 @@ class SchoolAuthentication {
     if (identical(_identity, old)) {
       _identity = null;
       _identityValid = false;
-      old.close();
+      _discard(old);
       await platform.clear('union-session:${_username!}');
       _check(version);
     }
@@ -906,6 +947,18 @@ class SchoolAuthentication {
             .isNotEmpty)
       return _session!;
     final candidate = _make();
+    try {
+      return await _openAcademicSession(candidate, account, version);
+    } finally {
+      if (!identical(_session, candidate)) _discard(candidate);
+    }
+  }
+
+  Future<SchoolTransport> _openAcademicSession(
+    SchoolTransport candidate,
+    String account,
+    int version,
+  ) async {
     final encoded =
         await platform.load('dart-session:$account') ??
         await platform.load('session:$account');
@@ -934,7 +987,7 @@ class SchoolAuthentication {
           swiftDate: decoded is List,
         );
         await _validate(candidate, account, version);
-        return _accept(candidate, version);
+        return await _accept(candidate, version);
       } on FormatException {
         /* Discard only this malformed business snapshot. */
       } on FoundationException catch (error) {
@@ -942,10 +995,8 @@ class SchoolAuthentication {
           'invalid_session',
           'cookie_missing',
           'student_id_mismatch',
-        }.contains(error.code)) {
-          candidate.close();
+        }.contains(error.code))
           rethrow;
-        }
       }
     }
     if (encoded != null) {
@@ -987,9 +1038,8 @@ class SchoolAuthentication {
     final ticket = await serviceTicket(schoolServices['academic']!);
     _check(version);
     final response = await candidate.send(
-      Uri.parse(
-        schoolServices['academic']!,
-      ).replace(queryParameters: {'ticket': ticket}),
+      Uri.parse(schoolServices['academic']!)
+          .replace(queryParameters: {'ticket': ticket}),
     );
     _check(version);
     _status(response);
@@ -998,16 +1048,7 @@ class SchoolAuthentication {
   }
 
   Future<SchoolTransport> _accept(SchoolTransport session, int version) async {
-    _check(version);
-    await platform.save(
-      'dart-session:${_username!}',
-      base64Encode(
-        utf8.encode(
-          jsonEncode({'version': 2, 'cookies': session.cookies.export()}),
-        ),
-      ),
-    );
-    _check(version);
+    await _saveSession('dart-session:${_username!}', 2, session, version);
     _session = session;
     _valid = true;
     return session;
@@ -1030,12 +1071,18 @@ class SchoolAuthentication {
     _check(version);
     final blocked = await platform.load('auth-blocked:$account');
     _check(version);
-    if (blocked != null) throw _blocked(blocked);
+    if (blocked != null) {
+      // A rejected password remains blocked even after passkey login.
+      // Require a verified identity before using any business cookies.
+      if (blocked != 'credentials_rejected') throw _blocked(blocked);
+      await ensureIdentity();
+      _check(version);
+    }
     final existing = _business[key];
     if (existing != null && !existing.closed) return existing;
-    final candidate = _make();
     final encoded = await platform.load('business-session:$key:$account');
     _check(version);
+    final candidate = _make();
     if (encoded != null) {
       try {
         final decoded = jsonDecode(utf8.decode(base64Decode(encoded)));

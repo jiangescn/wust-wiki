@@ -1,6 +1,9 @@
+import 'package:wust_wiki/wiki_style.dart';
 import 'package:wust_wiki/blog_surface.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,11 +18,15 @@ import 'package:wust_wiki/wiki_sticker_flight.dart';
 import 'package:wust_wiki/countdown.dart';
 import 'package:wust_wiki/exam_schedule.dart';
 import 'package:wust_wiki/home_agenda.dart';
+import 'package:wust_wiki/daily_timeline.dart';
 
-Future<void> openMoreTools(WidgetTester tester) async {
-  final link = find.text('更多工具');
-  await tester.ensureVisible(link);
-  await tester.tap(link);
+Future<void> editHome(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('编辑首页'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> saveHome(WidgetTester tester) async {
+  await tester.tap(find.text('完成'));
   await tester.pumpAndSettle();
 }
 
@@ -36,10 +43,8 @@ class ConfirmedSchool extends AcademicStore {
         'state': 'waiting',
         'sessionToken': 'test',
         'expiresAt': until,
-        'schoolLoginUrl':
-            'https://auth.wust.edu.cn/authserver/qrCode/qrCodeLogin.do?uuid=demo',
-        'qr':
-            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+        'schoolLoginUrl': 'https://auth.wust.edu.cn/authserver/qrCode/qrCodeLogin.do?uuid=demo',
+        'qr': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
       },
       'poll' => {'state': 'authenticated', 'expiresAt': until},
       'query' => {
@@ -106,7 +111,7 @@ void main() {
         'day': 2,
         'sections': '1-2',
         'weeks': '1-18(单)',
-        'location': '教三楼207',
+        'location': '教三楼207（黄家湖）',
       },
       {
         'name': '大学物理',
@@ -164,6 +169,9 @@ void main() {
     expect(MediaQuery.disableAnimationsOf(setting), isTrue);
     expect(saved, {
       'theme': 'light',
+      'wikiDesign': const WikiDesign().encode(),
+      'classicStyle': false,
+      'liquidGlass': false,
       'lowPerformance': true,
       'openScheduleOnLaunch': false,
     });
@@ -202,7 +210,7 @@ void main() {
     final toggle = find.widgetWithText(SwitchListTile, '启动时打开课表');
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
-    expect(find.text('课表尚未同步'), findsOneWidget);
+    expect(find.text('登录并同步课表'), findsOneWidget);
     await openSettings();
     expect(t.widget<SwitchListTile>(toggle).value, isFalse);
     await t.tap(toggle);
@@ -221,7 +229,7 @@ void main() {
     pendingRestore = null;
     await t.pumpAndSettle();
     expect(find.byType(WeekPage), findsOneWidget);
-    expect(find.text('课表尚未同步'), findsNothing);
+    expect(find.text('登录查看'), findsNothing);
     expect(
       t.getCenter(find.byKey(const ValueKey('wiki-dock-indicator'))).dx,
       closeTo(t.getCenter(find.text('课表')).dx, 1),
@@ -235,7 +243,7 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
-    expect(find.text('课表尚未同步'), findsOneWidget);
+    expect(find.text('登录并同步课表'), findsOneWidget);
     expect(find.byType(WeekPage), findsNothing);
   });
 
@@ -252,6 +260,26 @@ void main() {
     await t.enterText(find.byType(TextField), '图书馆');
     await t.pumpAndSettle();
     expect(find.widgetWithText(ListTile, '图书馆'), findsOneWidget);
+    for (final (term, title) in [
+      ('查成绩', '查成绩'),
+      ('课程成绩统计', '平均分'),
+      ('平均分', '平均分'),
+      ('查课表', '查课表'),
+      ('寝室', '查宿舍'),
+      ('上课时间', '上课时间'),
+      ('洗衣机', '洗衣机'),
+      ('校车', '校车'),
+    ]) {
+      await t.enterText(find.byType(TextField), term);
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(ListTile).first,
+          matching: find.text(title),
+        ),
+        findsOneWidget,
+      );
+    }
     expect(t.takeException(), isNull);
   });
 
@@ -264,11 +292,11 @@ void main() {
       find.descendant(of: dock, matching: find.byType(Text)),
     );
     expect(labels.map((text) => text.data), ['首页', '课表', '校园', '个人']);
-    expect(find.text('课表尚未同步'), findsOneWidget);
+    expect(find.text('登录并同步课表'), findsOneWidget);
     await t.tap(find.text('课表'));
     await t.pumpAndSettle();
     expect(find.text('周日'), findsOneWidget);
-    expect(find.text('登录后可同步课表'), findsOneWidget);
+    expect(find.text('登录并同步课表'), findsOneWidget);
     await t.tap(find.text('校园').last);
     await t.pumpAndSettle();
     expect(find.text('校园指南'), findsOneWidget);
@@ -295,7 +323,6 @@ void main() {
     );
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
-    await openMoreTools(t);
     await t.ensureVisible(find.text('上课时间'));
     await t.pump();
     await t.tap(find.text('上课时间'));
@@ -305,8 +332,6 @@ void main() {
     await t.tap(find.text('青山校区').last);
     await t.pumpAndSettle();
     expect(find.text('08:00 — 08:45'), findsOneWidget);
-    await t.binding.handlePopRoute();
-    await t.pumpAndSettle();
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     await t.tap(find.text('课表').last);
@@ -332,9 +357,14 @@ void main() {
     );
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
-    await t.tap(find.text('今日课表'));
+    expect(find.text('更多工具'), findsNothing);
+    expect(find.text('完整课表'), findsOneWidget);
+    expect(find.text('考试安排'), findsNothing);
+    expect(find.byTooltip('编辑首页'), findsOneWidget);
+    expect(find.text('平均分'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('洗衣机'), 140);
     await t.pumpAndSettle();
-    expect(find.text('洗衣机'), findsOneWidget);
+    expect(find.text('洗衣机').hitTestable(), findsOneWidget);
     expect(find.text('床铺尺寸'), findsNothing);
     expect(find.text('图书馆'), findsOneWidget);
     expect(find.text('主修进度'), findsOneWidget);
@@ -346,7 +376,7 @@ void main() {
     expect(find.text('学生信息'), findsNothing);
     expect(find.text('课表采集'), findsNothing);
     expect(find.text('周边地图'), findsNothing);
-    await openMoreTools(t);
+    await editHome(t);
     expect(find.text('主修进度'), findsOneWidget);
     expect(find.text('培养方案'), findsOneWidget);
     expect(find.text('图书馆'), findsOneWidget);
@@ -372,8 +402,8 @@ void main() {
     expect(find.text('成绩查询'), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
-  testWidgets('上课时间默认隐藏，固定后重开恢复且可取消', (t) async {
-    final preferences = <String, dynamic>{};
+  testWidgets('旧版置顶顺序导入首页后可直接拖动并重启恢复', (t) async {
+    final preferences = <String, dynamic>{'pinnedHomeTools': '/tools/times'};
     messenger.setMockMethodCallHandler(platform, (call) async {
       if (call.method == 'restore') return preferences;
       if (call.method == 'save') preferences.addAll(Map.from(call.arguments));
@@ -389,21 +419,22 @@ void main() {
 
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
-    expect(find.text('上课时间'), findsNothing);
-    expect(find.text('课程成绩统计'), findsOneWidget);
-    await openMoreTools(t);
-    expect(find.text('上课时间'), findsOneWidget);
-    expect(find.text('课程成绩统计'), findsOneWidget);
-    final pin = find.byTooltip('固定上课时间到首页');
-    await t.ensureVisible(pin);
-    await t.tap(pin);
-    await t.pumpAndSettle();
-    expect(find.byTooltip('取消固定上课时间'), findsOneWidget);
-    expect(preferences['pinnedHomeTools'], '/tools/times');
-
-    await t.binding.handlePopRoute();
-    await t.pumpAndSettle();
     expect(timesBeforeGpa(), isTrue);
+    expect(find.text('平均分'), findsOneWidget);
+    await editHome(t);
+    expect(find.byIcon(Icons.push_pin_outlined), findsNothing);
+    final handle = find.byKey(const ValueKey('drag-/tools/times'));
+    await t.ensureVisible(handle);
+    await t.pumpAndSettle();
+    await t.dragFrom(
+      t.getCenter(handle),
+      t.getCenter(find.byKey(const ValueKey('tool-/tools/gpa'))) -
+          t.getCenter(handle),
+    );
+    await t.pumpAndSettle();
+    await saveHome(t);
+    expect(preferences['pinnedHomeTools'], '');
+    expect(timesBeforeGpa(), isFalse);
     await t.ensureVisible(find.text('上课时间'));
     await t.tap(find.text('上课时间'));
     await t.pumpAndSettle();
@@ -412,17 +443,125 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
-    expect(timesBeforeGpa(), isTrue);
-    await openMoreTools(t);
-    final unpin = find.byTooltip('取消固定上课时间');
-    await t.ensureVisible(unpin);
-    await t.tap(unpin);
-    await t.pumpAndSettle();
-    expect(preferences['pinnedHomeTools'], '');
-    await t.binding.handlePopRoute();
-    await t.pumpAndSettle();
-    expect(find.text('上课时间'), findsNothing);
+    expect(find.text('上课时间'), findsOneWidget);
+    expect(timesBeforeGpa(), isFalse);
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('首页课程显示完整教室号，省略黄家湖后缀', (t) async {
+    final lesson = Lesson((fixture['lessons'] as List).first as Json);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TodayPeriodRow(
+            lesson: lesson,
+            sections: '第 1 节',
+            start: '08:00',
+            end: '08:45',
+            now: 485,
+            accent: Colors.blue,
+            next: false,
+            inClass: true,
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('教三楼207'), findsOneWidget);
+    expect(find.textContaining('黄家湖'), findsNothing);
+  });
+
+  testWidgets('只有当前课高亮，空档内仅提前 30 分钟提示最近一节', (t) async {
+    const slots = [
+      (start: 620, end: 660, color: Colors.blue),
+      (start: 500, end: 600, color: Colors.teal),
+      (start: 625, end: 700, color: Colors.orange),
+    ];
+    for (final (now, highlighted) in [
+      (469, <int>[]),
+      (470, [500]),
+      (500, [500]),
+      (590, [500]),
+      (599, [500]),
+      (600, [620]),
+      (619, [620]),
+      (620, [620]),
+      (660, [625]),
+      (700, <int>[]),
+    ]) {
+      final state = dailyTiming(slots, now);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                for (final slot in slots)
+                  TodayPeriodRow(
+                    lesson: Lesson({'name': '课程 ${slot.start}'}),
+                    sections: '第 1 节',
+                    start: clockLabel(slot.start),
+                    end: clockLabel(slot.end),
+                    now: now,
+                    accent: slot.color,
+                    next: slot.start == state.nextStart,
+                    inClass: state.inClass,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final lit = <int>[];
+      for (final (index, slot) in slots.indexed) {
+        final item = find.byType(TodayPeriodRow).at(index);
+        final row = t.widget<Container>(
+          find.descendant(of: item, matching: find.byType(Container)).first,
+        );
+        if ((row.decoration as BoxDecoration).color != null)
+          lit.add(slot.start);
+      }
+      expect(lit, highlighted, reason: 'at minute $now');
+      if (now == 590)
+        expect(
+          find.textContaining('30 分钟后开始', findRichText: true),
+          findsOneWidget,
+        );
+      expect(t.takeException(), isNull);
+    }
+  });
+
+  testWidgets('长倒计时为课程名单独留一行，保留完整时间', (t) async {
+    for (final look in WikiLook.values) {
+      await t.pumpWidget(
+        MaterialApp(
+          home: WikiStyle(
+            look: look,
+            child: Scaffold(
+              body: SizedBox(
+                width: 288,
+                child: TodayPeriodRow(
+                  lesson: Lesson({'name': '高等数学'}),
+                  sections: '第 1–2 节',
+                  start: '08:20',
+                  end: '10:00',
+                  now: 36,
+                  accent: Colors.blue,
+                  next: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final course = find.text('高等数学');
+      final status = find.text('7 小时 44 分钟后开始');
+      expect(course, findsOneWidget);
+      expect(status, findsOneWidget);
+      expect(
+        t.getBottomLeft(course).dy,
+        lessThanOrEqualTo(t.getTopLeft(status).dy + .01),
+      );
+      expect(t.takeException(), isNull);
+    }
   });
 
   testWidgets('上课状态与课程同一行，考试时间对齐倒计时右缘', (t) async {
@@ -490,7 +629,6 @@ void main() {
   testWidgets('贴纸用纸面网格飞行，贴合时有水纹，路由完成后揭示标题', (t) async {
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
-    await openMoreTools(t);
     await t.scrollUntilVisible(find.text('上课时间'), 180);
     await t.pump();
     await t.tap(find.text('上课时间'));
@@ -666,7 +804,6 @@ void main() {
     expect(find.text('校园指南'), findsOneWidget);
     await t.tap(find.text('首页').last);
     await t.pump();
-    await openMoreTools(t);
     await t.scrollUntilVisible(find.text('上课时间'), 180);
     await t.pump();
     await t.tap(find.text('上课时间'));
@@ -721,6 +858,8 @@ void main() {
     await t.tap(find.text('校园').last);
     await t.pumpAndSettle();
     expect(find.text('住宿生活'), findsOneWidget);
+    expect(find.text('学业服务'), findsNothing);
+    expect(find.text('课程安排'), findsNothing);
     expect(find.text('原博客完整组件示例'), findsNothing);
     await t.tap(find.widgetWithText(ChoiceChip, '关于'));
     await t.pumpAndSettle();
@@ -730,9 +869,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('培养方案'), findsOneWidget);
     expect(find.text('课程安排'), findsOneWidget);
+    final original = t.getTopLeft(find.text('课程安排'));
     await t.tap(find.text('课程安排'));
     await t.pumpAndSettle();
     expect(find.byType(WeekPage), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(find.text('课程安排')), original);
+    expect(
+      t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '学习')).selected,
+      isTrue,
+    );
     await t.pumpWidget(const SizedBox());
   });
 
@@ -913,9 +1060,8 @@ void main() {
       MaterialApp(
         theme: const WikiApp().theme(Brightness.dark),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(1.6)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.6)),
           child: child!,
         ),
         home: Scaffold(body: WeekPage(store)),

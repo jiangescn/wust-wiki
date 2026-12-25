@@ -146,6 +146,7 @@ class WikiUpdater extends ChangeNotifier {
   UpdatePhase phase = UpdatePhase.idle;
   UpdateArtifact? release;
   String? installedName;
+  bool _preview = false;
   int received = 0;
 
   static File _partialFile(Directory directory, UpdateArtifact artifact) =>
@@ -160,12 +161,20 @@ class WikiUpdater extends ChangeNotifier {
         : 0;
   }
 
+  Future<Map<String, dynamic>?> _deviceInfo() async {
+    final request = _device ??= _loadDevice();
+    final device = await request;
+    if (device == null && identical(_device, request)) _device = null;
+    return device;
+  }
+
   Future<Map<String, dynamic>?> _loadDevice() async {
     try {
       final device = await _platform.invokeMapMethod<String, dynamic>(
         'wikiUpdateInfo',
       );
       installedName = device?['versionName'] as String?;
+      _preview = device?['packageName'] == 'com.wustacm.wiki.preview';
       if (!_disposed) notifyListeners();
       return device;
     } on MissingPluginException {
@@ -184,8 +193,9 @@ class WikiUpdater extends ChangeNotifier {
   Future<bool> checkAutomatically() async {
     if (_autoStarted) return false;
     _autoStarted = true;
-    final device = await (_device ??= _loadDevice());
+    final device = await _deviceInfo();
     if (_disposed ||
+        _preview ||
         device?['autoCheckDue'] != true ||
         phase != UpdatePhase.idle) {
       return false;
@@ -202,8 +212,8 @@ class WikiUpdater extends ChangeNotifier {
       return false;
     }
     _set(UpdatePhase.checking);
-    final device = await (_device ??= _loadDevice());
-    if (device == null || _disposed) {
+    final device = await _deviceInfo();
+    if (device == null || _disposed || _preview) {
       _set(quiet ? UpdatePhase.idle : UpdatePhase.checkFailed);
       return false;
     }
@@ -418,24 +428,30 @@ class AppUpdateTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: updater,
-    builder: (context, _) => WikiMenuTile(
-      leading: const BlogIcon(Icons.system_update_outlined),
-      label: '检查更新',
-      detail: switch ((updater.release, updater.installedName)) {
-        (final release?, _) => Text(
-          '新版 ${release.name}',
-          style: TextStyle(color: blogTint(context, 220)),
-        ),
-        (_, final name?) => Text(
-          name,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+    builder: (context, _) => updater._preview
+        ? ListTile(
+            leading: const BlogIcon(Icons.palette_outlined, hue: 266),
+            title: const Text('界面预览版'),
+            subtitle: Text(updater.installedName ?? ''),
+          )
+        : WikiMenuTile(
+            leading: const BlogIcon(Icons.system_update_outlined),
+            label: '检查更新',
+            detail: switch ((updater.release, updater.installedName)) {
+              (final release?, _) => Text(
+                '新版 ${release.name}',
+                style: TextStyle(color: blogTint(context, 220)),
+              ),
+              (_, final name?) => Text(
+                name,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              _ => null,
+            },
+            onTap: () => open(context, updater),
           ),
-        ),
-        _ => null,
-      },
-      onTap: () => open(context, updater),
-    ),
   );
 }
 

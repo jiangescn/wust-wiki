@@ -1,3 +1,4 @@
+import 'wiki_glass.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'academic.dart';
@@ -124,7 +125,10 @@ class _SchoolKeyPageState extends State<SchoolKeyPage> {
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        SchoolOperationStatus(widget.store.foundation),
+        SchoolOperationStatus(
+          widget.store.foundation,
+          resources: const {'passkey'},
+        ),
         BlogPanel(
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -155,7 +159,8 @@ class _SchoolKeyPageState extends State<SchoolKeyPage> {
               ],
               if (data['registered'] == true &&
                   data['state'] != 'verification') ...[
-                SwitchListTile(
+                wikiSwitchTile(
+                  context,
                   contentPadding: EdgeInsets.zero,
                   title: const Text('自动登录'),
                   value: data['enabled'] == true,

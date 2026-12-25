@@ -1,0 +1,114 @@
+// Test the HTML actually bundled in the app. Pass an extracted wiki-reader.zip
+// as WIKI_READER_DIR. Only local files and the explicit image retry fixture can respond.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { chromium } = require('playwright')
+const origin = 'https://appassets.androidplatform.net'
+assert.ok(process.env.WIKI_READER_DIR, 'Set WIKI_READER_DIR to the extracted reader')
+const root = fs.realpathSync(process.env.WIKI_READER_DIR)
+const mime = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json',
+  '.css': 'text/css', '.html': 'text/html' }
+
+// Runs in the browser. Sample the real animation, including a repeated native
+// release callback. A title already revealed must never turn invisible again.
+async function trace(reduced) {
+  const article = document.querySelector('article.md-tech')
+  const heading = article.querySelector('h2, h3')
+  const count = heading.getAnimations().filter(a => a.effect.getKeyframes().some(f => f.clipPath)).length
+  const offsets = new Set(), layouts = new Set()
+  let previous = 100, backwards = 0, hidden = 0, frames = 0
+  window.wikiReaderPlay(reduced)
+  const start = performance.now()
+  do {
+    await new Promise(resolve => requestAnimationFrame(resolve))
+    const clip = getComputedStyle(heading).clipPath.match(/inset\(0(?:px|%)? ([\d.]+)%/)
+    const inset = clip ? Number(clip[1]) : 0
+    if (inset > previous + 0.5) backwards++
+    previous = inset
+    if (getComputedStyle(document.body).opacity === '0' || !heading.offsetHeight) hidden++
+    offsets.add(Math.round(heading.getBoundingClientRect().top))
+    layouts.add([...article.children].slice(0, 6).map(el => [el.offsetLeft, el.offsetTop, el.offsetWidth].join()).join('|'))
+    if (++frames === 5) window.wikiReaderPlay(reduced)
+  } while (performance.now() - start < 855)
+  return { count, frames, hidden, backwards, top: offsets.size, layouts: layouts.size,
+    clipped: previous, overflow: document.documentElement.scrollWidth > innerWidth }
+}
+
+async function main() {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 728 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })
+    page.setDefaultTimeout(8000)
+    const errors = []
+    const map = '/images/campus/huangjiahu-campus-map.jpg'
+    let requests = 0
+    for (const image of [map, '/images/campus/teach1.png']) {
+      assert.ok(!fs.existsSync(path.join(root, image)), image + ' should not be bundled')
+    }
+    page.on('pageerror', e => errors.push(e.message))
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname === map) {
+        requests++
+        if (!url.searchParams.has('retry')) {
+          return route.fulfill({ status: 503, headers: { 'Cache-Control': 'no-store' }, body: '' })
+        }
+        return route.fulfill({ contentType: 'image/jpeg', path: path.join(__dirname, '../../public', map) })
+      }
+      let file = path.join(root, decodeURIComponent(url.pathname))
+      if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html')
+      if (!fs.existsSync(file) || !fs.realpathSync(file).startsWith(root + path.sep)) {
+        errors.push(url.pathname)
+        return route.abort()
+      }
+      return route.fulfill({ path: file, contentType: mime[path.extname(file)] })
+    })
+    const opacity = () => page.evaluate(() => getComputedStyle(document.body).opacity)
+    for (const mode of ['light', 'dark', 'reduced']) {
+      const reduced = mode === 'reduced'
+      const colorScheme = mode === 'light' ? 'light' : 'dark'
+      await page.emulateMedia({ colorScheme, reducedMotion: reduced ? 'reduce' : 'no-preference' })
+      for (let pass = 1; pass <= 2; pass++) {
+        for (const article of ['/campus/anti-fraud', '/campus/accommodation', '/campus/apps']) {
+          await page.goto(origin + article, { waitUntil: 'domcontentloaded' })
+          assert.equal(await opacity(), '0')
+          await page.waitForFunction(r => window.wikiReaderPrepare?.(r, false), reduced)
+          assert.equal(await opacity(), '0')
+          const { frames, ...checks } = await page.evaluate(trace, reduced)
+          assert.ok(frames >= 6)
+          assert.deepEqual(checks, { count: reduced ? 0 : 1, hidden: 0, backwards: 0, top: 1, layouts: 1, clipped: 0, overflow: false })
+          assert.ok(await page.evaluate(mode => document.documentElement.classList.contains(mode), colorScheme))
+          if (article.endsWith('accommodation')) {
+            const dorm = page.locator('a[href="/tools/dorm"]')
+            assert.ok(await dorm.isVisible())
+            assert.equal(await page.locator('.dormitory-lookup-frame').count(), 0)
+          }
+          assert.deepEqual(errors, [])
+          console.log('PASS', mode, pass, article, frames, 'frames')
+        }
+      }
+    }
+    assert.equal(requests, 0, 'Unrelated articles must not prefetch the map')
+    await page.goto(origin + '/campus/major', { waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => window.wikiReaderPrepare?.(true, false))
+    await page.evaluate(() => window.wikiReaderPlay(true))
+    const image = page.locator('img[src*="' + map + '"]')
+    assert.equal(await image.getAttribute('loading'), 'lazy')
+    assert.ok(await page.locator('article.md-tech').isVisible())
+    assert.equal(requests, 0, 'The article can open before the map is in view')
+    await image.scrollIntoViewIfNeeded()
+    const retry = page.getByRole('button', { name: '图片加载失败，点此重试' })
+    await retry.click()
+    await page.waitForFunction(path => document.querySelector('img[src*="' + path + '"]')?.naturalWidth > 0, map)
+    assert.equal(await retry.count(), 0)
+    assert.equal(requests, 2, 'One failed request and one explicit retry')
+    assert.ok(await page.locator('a[href="' + map + '"]').isVisible())
+    assert.deepEqual(errors, [])
+    console.log('PASS offline article, lazy map, failed download, retry and original link')
+  } finally {
+    await browser.close()
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1 })

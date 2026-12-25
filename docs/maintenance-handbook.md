@@ -24,7 +24,7 @@ Web 静态生成不包含独立教务服务。美食页面的 `/api/food` 也需
 | Nuxt UI / Vue | `4.11.1` / `3.5.42` | `package.json` |
 | Web 包版本字段 | `0.1.0` | 与 Android 发版号独立 |
 | Android 源码版本 | `0.6.16+41` | `mobile/pubspec.yaml` |
-| Android 构建工具 | Flutter `3.41.5`、JDK `17`、SDK `36`、NDK `28.2.13676358` | Android release 工作流 |
+| Android 构建工具 | Flutter `3.50.4`、JDK `17`、SDK `36`、NDK `28.2.13676358` | Android release 工作流 |
 | Wiki Markdown 文件 | 31 份，含首页及被排除的开篇 | `content/` 实际文件 |
 | Coder 俱乐部 / 博客 | 21 / 7 条 | `app/data/coder/labs.json`、`blog.json` |
 | 培养方案学院目录 | 333 个专业与项目条目 | `app/data/curricula.json` 的 `records` |
@@ -76,7 +76,7 @@ console.log({ records: data.records.length, collections: data.collections.length
 | `deploy/schedule/` | 后端镜像、Compose、OpenResty 与证书续期模板 | 与实际部署环境一起核对 |
 | `mobile/lib/` | Flutter 界面、状态、缓存、更新器 | 按 Dart 源码修改 |
 | `mobile/lib/foundation/` | 认证、HTTP、Cookie、教务和校园业务 | 当前业务修复入口 |
-| `mobile/android/` | Keystore、图像、OCR、文件、PDF、WebView | 仅平台能力及 Android 构建配置 |
+| `mobile/android/` | Keystore、图像、二维码、文件、PDF、WebView | 仅平台能力及 Android 构建配置 |
 | `mobile/migration/` | 接口合同、迁移版本、决策记录 | 变更接口时同步总册和分册 |
 | `mobile/verification/` | 按版本保存的验证记录 | 保存环境、样本量、错误码和脱敏结果 |
 | `public/files/` | 对外分发的原件 | 只放明确允许公开的附件 |
@@ -414,11 +414,11 @@ Web 宿舍入口使用 `dormitoryEmbedUrl` 的桥接页。Android 的 `dorm.dart
 
 ### 9.2 随包文章与平台能力
 
-文章正文复用 Vue 渲染器及原组件，Android WebView 从 APK 中的 `wiki-reader.zip` 加载 JS、CSS、路由和文章数据。Flutter 负责列表、工具、导航和课表。正文首帧准备并提交后再撤去占位，减少动态效果时直接显示。
+文章正文复用 Vue 渲染器及原组件，构建时从 `wiki-reader.zip` 提取离线内容，Android WebView 从 APK 中的 `assets/wiki-reader/` 按需加载 JS、CSS、路由和文章数据。Flutter 负责列表、工具、导航和课表。正文首帧准备并提交后再撤去占位，减少动态效果时直接显示。黄家湖校区示意图与教一楼外观图首次显示时下载，文章和原图查看器共用应用私有缓存。
 
 地图瓦片、远程图片、外链视频、学校附件仍按实际网络加载。修改网站文章后，需要重新生成站点、native data、tools 和 reader，已有 APK 不会因网页源码改动而自动更新。
 
-Android Java 提供 Keystore、AES、RSA、摘要、图像、ML Kit OCR、文字解码、文件保存、PDF 与 WebView。0.6.0 起业务已迁入 Dart，当前 Flutter 构建无需 Swift 工具链。
+Android Java 提供 Keystore、AES、RSA、摘要、图像、二维码、文字解码、文件保存、PDF 与 WebView。0.6.0 起业务已迁入 Dart，当前 Flutter 构建无需 Swift 工具链。
 
 ### 9.3 Foundation 接口
 

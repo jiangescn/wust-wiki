@@ -1,4 +1,8 @@
+import 'training_plan_cache.dart';
+import 'training_plan_view.dart';
+import 'training_plan.dart';
 import 'school_operation_status.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,11 +13,13 @@ import 'package:html/parser.dart' as html;
 import 'academic.dart';
 import 'archive_motion.dart';
 import 'blog_surface.dart';
+import 'balanced_text.dart';
 import 'campus_service_views.dart';
 import 'countdown.dart';
 import 'delayed_loading.dart';
 import 'exam_schedule.dart';
-import 'foundation/campus_parsers.dart' show isNoticeArticle, isUniversityURL;
+import 'foundation/campus_parsers.dart'
+    show isNoticeArticle, isUniversityURL, shuttleDirection;
 import 'foundation/client.dart';
 import 'foundation/progress.dart';
 import 'major_progress.dart';
@@ -46,6 +52,7 @@ class FoundationServicePage extends StatefulWidget {
     required this.resource,
     required this.title,
     this.options = const {},
+    this.allPlans,
     this.mark,
     this.onLaundryShopSelected,
     this.returnAfterLaundryLogin = false,
@@ -54,6 +61,7 @@ class FoundationServicePage extends StatefulWidget {
 
   final AcademicStore store;
   final String resource, title;
+  final WidgetBuilder? allPlans;
   final WikiPageMark? mark;
   final ValueChanged<Json>? onLaundryShopSelected;
   final bool returnAfterLaundryLogin;
@@ -67,10 +75,11 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
   late String _resource = widget.resource, _title = widget.title;
   late Json _options = _withoutSecrets(widget.options);
   Json? _result;
+  TrainingPlan? _plan;
   final _inputs = <String, TextEditingController>{};
   final _secretKeys = <String>{};
   String? _error, _fileError;
-  bool _requiresSchoolLogin = false;
+  bool _requiresSchoolLogin = false, _promptedForLogin = false;
   _SchoolService? _schoolLink;
   Uri? _noticeLogin;
   (String, Json)? _retry;
@@ -79,7 +88,64 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
   String? _fileBusy;
   int _run = 0, _revision = 0;
 
+  bool get _personalPlan =>
+      widget.resource == 'training-plan' &&
+      widget.allPlans != null &&
+      widget.options.isEmpty;
+  TrainingPlanCache? _boundCache;
+  bool _restoringPlan = false;
+
+  void _accountChanged() {
+    final current = widget.store.trainingPlanCache;
+    if (identical(_boundCache, current)) return;
+    final hadAccount = _boundCache != null;
+    _boundCache = current;
+    if (!hadAccount) return;
+    // A different owner must not inherit the old page, even for one frame.
+    ++_run;
+    setState(() {
+      _restoringPlan = false;
+      _busy = false;
+      _waiting = null;
+      _result = null;
+      _plan = null;
+      _retry = null;
+      _options = {};
+      _error = current == null ? '请登录学校统一认证' : null;
+      _requiresSchoolLogin = false;
+    });
+    if (current != null) _openPlan();
+  }
+
+  Future<void> _openPlan() async {
+    final attempt = _run;
+    _restoringPlan = true;
+    if (!widget.store.initialized) await widget.store.init();
+    if (!mounted || _run != attempt) return;
+    final cache = _boundCache = widget.store.trainingPlanCache;
+    if (cache != null && _plan == null) {
+      final saved = await cache.restore();
+      if (!mounted ||
+          _run != attempt ||
+          cache != widget.store.trainingPlanCache)
+        return;
+      if (saved != null) setState(() => _plan = saved);
+    }
+    _restoringPlan = false;
+    await _query('training-plan', {});
+  }
+
+  Future<void> _refreshPlan() async {
+    if (_locked) return;
+    if (_requiresSchoolLogin &&
+        (!await requestAcademicLogin(context, widget.store, localOnly: true) ||
+            !mounted))
+      return;
+    await _query('training-plan', {});
+  }
+
   bool get _locked =>
+      _restoringPlan ||
       _busy ||
       _confirming ||
       _childOpen ||
@@ -95,7 +161,17 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
   @override
   void initState() {
     super.initState();
+    if (_personalPlan) {
+      _boundCache = widget.store.trainingPlanCache;
+      _plan = _boundCache?.current;
+      widget.store.addListener(_accountChanged);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (_personalPlan) {
+        await _openPlan();
+        return;
+      }
       if (_laundryHome &&
           widget.options.isEmpty &&
           widget.onLaundryShopSelected == null) {
@@ -390,6 +466,11 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       if (confirmed != true) return;
     }
     final run = ++_run;
+    final defaultPlan =
+        _personalPlan && resource == 'training-plan' && options.isEmpty;
+    final cache = defaultPlan ? widget.store.trainingPlanCache : null;
+    final cacheRequest = cache?.begin();
+    final quiet = defaultPlan && _plan?.isEmpty == false;
     final remembered = _rememberable(resource, options);
     final secrets = <String>[
       for (final entry in options.entries)
@@ -399,7 +480,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     ];
     (String, Json)? laundryNext;
     _clearSecrets();
-    setState(() {
+    void start() {
       _busy = true;
       _waiting = FoundationProgress(
         message: switch (resource) {
@@ -412,22 +493,60 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
         startedAt: DateTime.now(),
         activeCount: 1,
       );
-      _error = null;
+      if (!quiet) _error = null;
       _requiresSchoolLogin = false;
       _schoolLink = null;
       _noticeLogin = null;
       _fileError = null;
       _retry = (resource, remembered);
-    });
+    }
+
+    if (quiet) {
+      start();
+    } else {
+      setState(start);
+    }
     try {
-      final result = await widget.store.queryService(
-        resource,
-        options: options,
-      );
+      final cached = run == 1 && resource == 'exams' && options.isEmpty
+          ? widget.store.currentExamResult
+          : null;
+      final result =
+          cached ?? await widget.store.queryService(resource, options: options);
       if (!mounted || run != _run) return;
       _validate(result);
       final safe = _map(_redact(result, secrets, _secretKeys));
       _validate(safe);
+      TrainingPlan? nextPlan;
+      if (resource == 'training-plan') {
+        final parsed = TrainingPlan.fromResult(safe);
+        if (!parsed.isEmpty &&
+            (parsed.courses.isNotEmpty || safe['blocks'] is List)) {
+          nextPlan = parsed;
+        }
+        if (defaultPlan) {
+          final activeCache = widget.store.trainingPlanCache;
+          if (cache != null &&
+              (cache != activeCache || !cache.latest(cacheRequest!)))
+            return;
+          if (TrainingPlanCache.canSave(nextPlan) && activeCache != null) {
+            nextPlan = activeCache.accept(
+              cacheRequest ?? activeCache.begin(),
+              nextPlan!,
+            );
+          } else if (quiet && TrainingPlanCache.canSave(_plan)) {
+            // Empty and directory-only replies cannot replace a full document.
+            throw const FormatException('未收到完整的课程设置总表');
+          }
+          if (quiet &&
+              _error == null &&
+              identical(nextPlan, _plan) &&
+              !_planHasExtras(safe) &&
+              !_planHasExtras(_result)) {
+            _retry = null;
+            return;
+          }
+        }
+      }
       for (final input in _inputs.values) {
         input.dispose();
       }
@@ -453,8 +572,24 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       setState(() {
         _resource = resource;
         _options = _withoutSecrets(remembered, _secretKeys);
-        _result = safe;
+        // The reader already owns the normalized grids and paragraphs.
+        // Don't keep a second copy of long Word documents alive in the route.
+        _result = nextPlan == null
+            ? safe
+            : <String, dynamic>{
+                for (final key in const [
+                  'controls',
+                  'actions',
+                  'message',
+                  'files',
+                ])
+                  if (safe.containsKey(key)) key: safe[key],
+              };
+        _plan = nextPlan;
+        _error = null;
         _title = switch (resource) {
+          'training-plan' when widget.allPlans != null => '我的培养方案',
+          'shuttle' => '校车',
           'laundry-devices' when safe['availableDevices'] is List => '空闲洗衣机',
           'laundry-shops' when safe['shops'] is List =>
             widget.onLaundryShopSelected == null ? '洗衣机' : widget.title,
@@ -508,13 +643,9 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           : null;
       setState(() {
         _requiresSchoolLogin =
-            error is AcademicApiException &&
-            const {
-              'credentials_rejected',
-              'login_required',
-              'password_expired',
-              'account_locked',
-            }.contains(error.code);
+            DartFoundationClient.requiresSchoolLogin(resource) &&
+            (AcademicStore.loginIssues.contains(code) ||
+                widget.store.loginIssue != null);
         _error = switch (code) {
           _ when laundryNext != null => null,
           'invalid_phone_number' when resource.startsWith('laundry') =>
@@ -531,19 +662,55 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           _ when resource.startsWith('laundry') => '洗衣服务暂时无法加载',
           'credentials_rejected' => '账号或密码错误，请修改后重新登录',
           'password_expired' => '统一认证密码已过期，请修改后重新登录',
+          'invalid_schedule' when resource == 'shuttle' =>
+            '班次格式有变化，请到学校信息门户查看。',
+          'shuttle_empty' => '信息门户暂未提供校车信息。',
+          'shuttle_image' => '学校发布的是图片，请到信息门户查看。',
+          'invalid_response' when resource == 'shuttle' => '暂时无法读取校车信息，请稍后重试。',
           _ when notice != null => '此通知需登录后查看',
           _ => link == null ? _text(_redact(message, secrets)) : '此服务需要学校授权',
         };
-        _schoolLink = link;
+        _schoolLink =
+            resource == 'shuttle' &&
+                const {
+                  'invalid_schedule',
+                  'shuttle_empty',
+                  'shuttle_image',
+                  'invalid_response',
+                }.contains(code)
+            ? _SchoolService.shuttle
+            : link;
         _noticeLogin = notice;
       });
     } finally {
       secrets.clear();
-      if (mounted && run == _run)
-        setState(() {
+      if (mounted && run == _run) {
+        void finish() {
           _busy = false;
           _waiting = null;
-        });
+        }
+
+        if (quiet) {
+          finish();
+        } else {
+          setState(finish);
+        }
+      }
+    }
+    if (mounted &&
+        run == _run &&
+        !quiet &&
+        _requiresSchoolLogin &&
+        widget.store.localAvailable &&
+        !widget.store.hasLocalAccess &&
+        !_promptedForLogin) {
+      _promptedForLogin = true;
+      if (await requestAcademicLogin(context, widget.store, localOnly: true) &&
+          mounted &&
+          run == _run) {
+        await _query(resource, remembered);
+      }
+      return;
     }
     final next = laundryNext;
     if (mounted && run == _run && next != null) {
@@ -575,7 +742,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
   void _cancel() {
     if (!_busy) return;
     _run++;
-    widget.store.cancelLocal();
+    widget.store.cancelServiceQuery();
     _clearSecrets();
     setState(() {
       _busy = false;
@@ -636,13 +803,15 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           file['base64'] is! String) {
         throw const FormatException('文件数据不完整。');
       }
-      final response = await platform
-          .invokeMapMethod<String, dynamic>('foundationCapability', {
-            'operation': operation,
-            'name': name,
-            'mime': file['mime'],
-            'base64': file['base64'],
-          });
+      final response = await platform.invokeMapMethod<String, dynamic>(
+        'foundationCapability',
+        {
+          'operation': operation,
+          'name': name,
+          'mime': file['mime'],
+          'base64': file['base64'],
+        },
+      );
       if (!mounted) return;
       if (response?['cancelled'] == true) {
         setState(() => _fileError = '操作已取消，未确认文件已保存或打开。');
@@ -672,8 +841,9 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
 
   @override
   void dispose() {
+    if (_personalPlan) widget.store.removeListener(_accountChanged);
     _run++;
-    if (_busy) widget.store.cancelLocal();
+    if (_busy) widget.store.cancelServiceQuery();
     for (final input in _inputs.values) {
       input.clear();
       input.dispose();
@@ -754,9 +924,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       opened = false;
     }
     if (mounted && opened != true) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('无法打开学校服务')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('无法打开学校服务')));
     }
   }
 
@@ -818,9 +987,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           padding: const EdgeInsets.only(top: 8),
           child: SelectableText(
             '${_text(field['name'])}：${_text(field['value'])}',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(height: 1.4),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(height: 1.4),
           ),
         ),
     if (_body(row).isNotEmpty)
@@ -857,7 +1025,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     final theme = Theme.of(context);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(title, style: theme.textTheme.titleMedium),
       subtitle: date.isEmpty ? null : Text(date),
       trailing: const Icon(Icons.chevron_right_rounded),
@@ -923,8 +1091,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(
-                              '${entry.key.$1} → ${entry.key.$2}',
+                            child: BalancedText(
+                              shuttleDirection(entry.key.$1, entry.key.$2),
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -940,12 +1108,19 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  _text(departure['departureTime']),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: colors.onPrimaryContainer,
-                                    fontWeight: FontWeight.w700,
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    _text(departure['departureTime']),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          color: colors.onPrimaryContainer,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                   ),
                                 ),
                               ),
@@ -955,9 +1130,11 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(_text(departure['operatingDays'])),
+                                    if (_text(departure['operatingDays'])
+                                        .isNotEmpty)
+                                      Text(_text(departure['operatingDays'])),
                                     if (_text(departure['route']).isNotEmpty)
-                                      Text(
+                                      BalancedText(
                                         _text(departure['route']),
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
@@ -1076,7 +1253,9 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       return [
         LaundryMachines(
           _records(result['availableDevices']),
+          shopId: _text(_options['shopId']),
           shopName: _text(result['title']),
+          inventory: _records(result['allDevices']),
           filter: saved?.filter ?? '',
           onFilterChanged: saved != null
               ? (filter) => widget.store.rememberLaundryShop(
@@ -1327,10 +1506,17 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     return null;
   }
 
+  static bool _planHasExtras(Json? result) =>
+      _records(result?['controls'])
+          .any((c) => !const {'courseName', 'termID'}.contains(c['key'])) ||
+      _records(result?['actions']).isNotEmpty ||
+      _records(result?['files']).isNotEmpty ||
+      _text(result?['message']).isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     final result = _result;
-    final rows = result == null ? <Json>[] : _rows(result);
+    final rows = result == null || _plan != null ? <Json>[] : _rows(result);
     final controls = _records(result?['controls']);
     final actions = _records(result?['actions']);
     final campusSections = _campusSections(result, rows, actions);
@@ -1363,22 +1549,59 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
             (action) =>
                 _resource != 'laundry' || action['resource'] != 'laundry-shops',
           );
-    final departures = _resource == 'shuttle'
-        ? _records(_map(result?['schedule'])['departures'])
-        : const <Json>[];
+    final shuttle = _resource == 'shuttle'
+        ? _map(result?['schedule'])
+        : const <String, dynamic>{};
+    final departures = _records(shuttle['departures']);
+    final shuttleText = _text(shuttle['sourceText']);
+    final shuttleTitle = _text(shuttle['title']);
     final files = _records(result?['files']);
-    final body = result == null ? '' : _body(result);
+    final personalReader = _personalPlan && _options.isEmpty && _plan != null;
+    final plan =
+        _resource == 'training-plan' && (personalReader || _error == null)
+        ? _plan
+        : null;
+    final body = result == null || plan != null ? '' : _body(result);
     final bodyInRows =
         body.isNotEmpty &&
         rows.any(
-          (row) => _records(
-            row['fields'],
-          ).any((field) => _text(field['value']) == body),
+          (row) =>
+              _records(row['fields'])
+                  .any((field) => _text(field['value']) == body),
         );
     return Scaffold(
       appBar: AppBar(
-        title: WikiPageTitle(_title, mark: widget.mark),
+        titleSpacing: widget.allPlans != null ? 0 : null,
+        title: widget.allPlans != null
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: WikiPageTitle(
+                    _title,
+                    mark: MediaQuery.sizeOf(context).width < 390
+                        ? null
+                        : widget.mark,
+                  ),
+                ),
+              )
+            : WikiPageTitle(_title, mark: widget.mark),
         actions: [
+          if (widget.allPlans case final builder?)
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.15,
+              child: TextButton(
+                key: const ValueKey('all-training-plans'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                onPressed: () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: builder)),
+                child: const Text('所有培养方案', maxLines: 1),
+              ),
+            ),
           if (_resource == 'exams')
             IconButton(
               tooltip: '考试倒计时',
@@ -1433,238 +1656,347 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                   ),
               ],
             ),
-          IconButton(
-            tooltip: '刷新',
-            onPressed: _locked || _requiresSchoolLogin ? null : _refresh,
-            icon: const Icon(Icons.refresh),
-          ),
+          if (personalReader)
+            IconButton(
+              tooltip: _error == null
+                  ? '刷新'
+                  : _requiresSchoolLogin
+                  ? '本机保存的方案，点按登录更新'
+                  : '本机保存的方案，点按重试',
+              onPressed: _refreshPlan,
+              icon: Icon(
+                _error == null ? Icons.refresh : Icons.cloud_off_outlined,
+              ),
+            )
+          else
+            IconButton(
+              tooltip: '刷新',
+              onPressed: _locked || _requiresSchoolLogin ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+            ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        notificationPredicate: (notice) =>
-            !_requiresSchoolLogin && notice.depth == 0,
-        child: ListView(
-          key: notices
-              ? ValueKey((_options['source'], _options['url']))
-              : _laundryHome
-              ? ValueKey(_resource)
-              : null,
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.paddingOf(context).bottom,
-          ),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            SchoolOperationStatus(
-              widget.store.foundation,
-              fallback: _waiting,
-              cancelLabel: '取消查询',
-              onCancel: _busy ? _cancel : null,
-            ),
-            if (_error != null)
-              _panel([
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-                if (_requiresSchoolLogin ||
-                    (DartFoundationClient.academicResources.contains(
-                          _resource,
-                        ) &&
-                        widget.store.token != 'local'))
-                  TextButton(
-                    onPressed: _locked
-                        ? null
-                        : () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    AcademicQuery(widget.store, 'login'),
-                              ),
-                            );
-                            if (mounted && widget.store.unifiedVerified)
-                              await _refresh();
-                          },
-                    child: const Text('学校统一认证'),
-                  ),
-                if (noticeLogin != null)
-                  FilledButton.icon(
-                    onPressed: _locked
-                        ? null
-                        : () => _openSchoolPortal({
-                            'notice': noticeLogin.toString(),
-                          }, noticeLogin.toString()),
-                    icon: const Icon(Icons.login_rounded),
-                    label: const Text('登录查看原文'),
-                  )
-                else if (schoolLink != null)
-                  FilledButton.icon(
-                    onPressed: _locked
-                        ? null
-                        : () =>
-                              _openSchoolPortal(schoolLink.key, schoolLink.url),
-                    icon: const Icon(Icons.login_rounded),
-                    label: Text(schoolLink.button),
-                  )
-                else if (!_requiresSchoolLogin && !_showLaundryLogin)
-                  TextButton(
-                    onPressed: _locked
-                        ? null
-                        : () {
-                            final retry = _retry;
-                            if (retry != null) {
-                              _query(retry.$1, retry.$2);
-                            } else {
-                              _refresh();
-                            }
-                          },
-                    child: const Text('重试查询'),
-                  ),
-              ]),
-            if (sourceAction != null)
-              _control(controls.single, onSelect: () => _act(sourceAction))
-            else if (campusSections == null &&
-                studentSections == null &&
-                (controls.isNotEmpty || formActions.isNotEmpty))
-              _panel([
-                for (final control in controls) _control(control),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (controls.isNotEmpty && actions.isEmpty)
-                      FilledButton(
-                        onPressed: _locked ? null : _refresh,
-                        child: const Text('查询'),
-                      ),
-                    for (final action in formActions)
-                      OutlinedButton(
-                        onPressed: _locked ? null : () => _act(action),
-                        child: Text(_text(action['label'])),
-                      ),
-                  ],
-                ),
-              ]),
-            if (!_busy &&
-                (_error == null || _showLaundryLogin) &&
-                campusSections != null)
-              ...campusSections
-            else if (!_busy && _error == null && studentSections != null)
-              ContentReveal.sequence(
-                Column(
-                  children: [
-                    for (final (index, section) in studentSections.indexed)
-                      ArchivePart.staggered(index, child: section),
-                  ],
-                ),
-                revision: _revision,
-              )
-            else if (!_busy && _error == null && result != null) ...[
-              if (!notices && _text(result['message']).isNotEmpty)
-                _panel([SelectableText(_text(result['message']))]),
-              if (body.isNotEmpty && !bodyInRows)
-                _panel([SelectableText(body)]),
-              if (notices) ...[
-                if (rows.isEmpty) const ListTile(title: Text('暂无通知')),
-                ContentReveal.sequence(
-                  Column(
-                    children: [
-                      for (final (index, row) in rows.indexed) ...[
-                        if (index > 0) const Divider(height: 1),
-                        ArchivePart.staggered(index, child: _noticeRow(row)),
-                      ],
-                    ],
-                  ),
-                  revision: _revision,
-                ),
-                if (pageActions.isNotEmpty ||
-                    (currentPage is int && totalPages is int))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 16,
-                      children: [
-                        if (currentPage is int && totalPages is int)
-                          Text('第 $currentPage / $totalPages 页'),
-                        for (final action in pageActions)
-                          TextButton(
+      body: plan != null
+          ? SafeArea(
+              top: false,
+              child: ContentReveal.sequence(
+                revision: plan,
+                TrainingPlanReader(
+                  plan,
+                  key: personalReader
+                      ? ObjectKey(_boundCache)
+                      : ValueKey(_revision),
+                  extras: [
+                    if (controls.any(
+                          (c) => !const {
+                            'courseName',
+                            'termID',
+                          }.contains(c['key']),
+                        ) ||
+                        actions.isNotEmpty)
+                      _panel([
+                        for (final control in controls) _control(control),
+                        if (controls.isNotEmpty)
+                          FilledButton(
+                            onPressed: _locked ? null : _refresh,
+                            child: const Text('查询'),
+                          ),
+                        for (final action in actions)
+                          OutlinedButton(
                             onPressed: _locked ? null : () => _act(action),
                             child: Text(_text(action['label'])),
                           ),
-                      ],
-                    ),
-                  ),
-              ] else if (departures.isNotEmpty)
-                _shuttleSchedule(departures)
-              else if (_resource == 'exams') ...[
-                if (rows.isEmpty) const ListTile(title: Text('暂无考试安排')),
-                for (final row in rows) _examRow(row),
-              ] else
-                ContentReveal.sequence(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (index, row) in rows.indexed)
-                        ArchivePart.staggered(index, child: _row(row)),
-                    ],
-                  ),
-                  revision: _revision,
-                ),
-              if (rows.isEmpty &&
-                  !notices &&
-                  _resource != 'exams' &&
-                  departures.isEmpty &&
-                  body.isEmpty &&
-                  controls.isEmpty &&
-                  actions.isEmpty &&
-                  files.isEmpty &&
-                  _text(result['message']).isEmpty)
-                _panel([const Text('当前没有相关记录。')]),
-              for (final file in files)
-                _panel([
-                  Text(
-                    _text(file['name']),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _locked
-                            ? null
-                            : () => _file(file, 'exportFile'),
-                        icon: const Icon(Icons.download_outlined),
-                        label: const Text('导出文件'),
+                      ]),
+                    if (result != null && _text(result['message']).isNotEmpty)
+                      _panel([SelectableText(_text(result['message']))]),
+                    for (final file in files)
+                      ListTile(
+                        title: Text(_text(file['name'])),
+                        trailing: const Icon(Icons.file_download_outlined),
+                        onTap: _locked ? null : () => _file(file, 'exportFile'),
                       ),
-                      if (_text(
-                            file['mime'],
-                          ).split(';').first.trim().toLowerCase() ==
-                          'application/pdf')
+                    if (_fileError != null) _panel([Text(_fileError!)]),
+                  ],
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _refresh,
+              notificationPredicate: (notice) =>
+                  !_requiresSchoolLogin && notice.depth == 0,
+              child: ListView(
+                key: notices
+                    ? ValueKey((_options['source'], _options['url']))
+                    : _laundryHome
+                    ? ValueKey(_resource)
+                    : null,
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  16 + MediaQuery.paddingOf(context).bottom,
+                ),
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SchoolOperationStatus(
+                    widget.store.foundation,
+                    fallback: _waiting,
+                    resources: _waiting == null ? const {} : null,
+                    cancelLabel: '取消查询',
+                    onCancel: _busy ? _cancel : null,
+                  ),
+                  if (_error != null)
+                    _panel([
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      if (_requiresSchoolLogin ||
+                          (DartFoundationClient.academicResources.contains(
+                                _resource,
+                              ) &&
+                              widget.store.token != 'local'))
+                        TextButton(
+                          onPressed: _locked
+                              ? null
+                              : () async {
+                                  if (await requestAcademicLogin(
+                                        context,
+                                        widget.store,
+                                        localOnly: true,
+                                      ) &&
+                                      mounted) {
+                                    final retry = _retry;
+                                    if (retry != null) {
+                                      await _query(retry.$1, retry.$2);
+                                    } else {
+                                      await _refresh();
+                                    }
+                                  }
+                                },
+                          child: const Text('学校统一认证'),
+                        ),
+                      if (noticeLogin != null)
                         FilledButton.icon(
                           onPressed: _locked
                               ? null
-                              : () => _file(file, 'openPdf'),
-                          icon: const Icon(Icons.picture_as_pdf_outlined),
-                          label: const Text('打开 PDF'),
+                              : () => _openSchoolPortal({
+                                  'notice': noticeLogin.toString(),
+                                }, noticeLogin.toString()),
+                          icon: const Icon(Icons.login_rounded),
+                          label: const Text('登录查看原文'),
+                        )
+                      else if (schoolLink != null)
+                        FilledButton.icon(
+                          onPressed: _locked
+                              ? null
+                              : () => _openSchoolPortal(
+                                  schoolLink.key,
+                                  schoolLink.url,
+                                ),
+                          icon: const Icon(Icons.login_rounded),
+                          label: Text(schoolLink.button),
+                        )
+                      else if (!_requiresSchoolLogin && !_showLaundryLogin)
+                        TextButton(
+                          onPressed: _locked
+                              ? null
+                              : () {
+                                  final retry = _retry;
+                                  if (retry != null) {
+                                    _query(retry.$1, retry.$2);
+                                  } else {
+                                    _refresh();
+                                  }
+                                },
+                          child: const Text('重试查询'),
                         ),
-                    ],
-                  ),
-                ]),
-            ],
-            if (_fileBusy != null)
-              const DelayedLoading(child: LinearProgressIndicator()),
-            if (_fileError != null) _panel([Text(_fileError!)]),
-          ],
-        ),
-      ),
+                    ]),
+                  if (sourceAction != null)
+                    _control(
+                      controls.single,
+                      onSelect: () => _act(sourceAction),
+                    )
+                  else if (campusSections == null &&
+                      studentSections == null &&
+                      (controls.isNotEmpty || formActions.isNotEmpty))
+                    _panel([
+                      for (final control in controls) _control(control),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (controls.isNotEmpty && actions.isEmpty)
+                            FilledButton(
+                              onPressed: _locked ? null : _refresh,
+                              child: const Text('查询'),
+                            ),
+                          for (final action in formActions)
+                            OutlinedButton(
+                              onPressed: _locked ? null : () => _act(action),
+                              child: Text(_text(action['label'])),
+                            ),
+                        ],
+                      ),
+                    ]),
+                  // Leave the current, disabled results in place during
+                  // refresh. The progress widget already debounces fast calls.
+                  if ((_error == null || _showLaundryLogin) &&
+                      campusSections != null)
+                    ...campusSections
+                  else if (_error == null && studentSections != null)
+                    ContentReveal.sequence(
+                      Column(
+                        children: [
+                          for (final (index, section)
+                              in studentSections.indexed)
+                            ArchivePart.staggered(index, child: section),
+                        ],
+                      ),
+                      revision: _revision,
+                    )
+                  else if (_error == null && result != null) ...[
+                    if (departures.isNotEmpty &&
+                        shuttleTitle.isNotEmpty &&
+                        shuttleTitle != '校车时刻表')
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: BalancedText(
+                          shuttleTitle,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    if (!notices && _text(result['message']).isNotEmpty)
+                      _panel([SelectableText(_text(result['message']))]),
+                    if (body.isNotEmpty && !bodyInRows)
+                      _panel([SelectableText(body)]),
+                    if (notices) ...[
+                      if (rows.isEmpty) const ListTile(title: Text('暂无通知')),
+                      ContentReveal.sequence(
+                        Column(
+                          children: [
+                            for (final (index, row) in rows.indexed) ...[
+                              if (index > 0) const Divider(height: 1),
+                              ArchivePart.staggered(
+                                index,
+                                child: _noticeRow(row),
+                              ),
+                            ],
+                          ],
+                        ),
+                        revision: _revision,
+                      ),
+                      if (pageActions.isNotEmpty ||
+                          (currentPage is int && totalPages is int))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 16,
+                            children: [
+                              if (currentPage is int && totalPages is int)
+                                Text('第 $currentPage / $totalPages 页'),
+                              for (final action in pageActions)
+                                TextButton(
+                                  onPressed: _locked
+                                      ? null
+                                      : () => _act(action),
+                                  child: Text(_text(action['label'])),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ] else if (shuttleText.isNotEmpty)
+                      _panel([
+                        Text(
+                          '学校原文',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        SelectableText(shuttleText),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: _locked
+                              ? null
+                              : () => _openSchoolPortal(
+                                  _SchoolService.shuttle.key,
+                                  _SchoolService.shuttle.url,
+                                ),
+                          icon: const Icon(Icons.open_in_new_rounded),
+                          label: Text(_SchoolService.shuttle.button),
+                        ),
+                      ])
+                    else if (departures.isNotEmpty)
+                      _shuttleSchedule(departures)
+                    else if (_resource == 'exams') ...[
+                      if (rows.isEmpty) const ListTile(title: Text('暂无考试安排')),
+                      for (final row in rows) _examRow(row),
+                    ] else
+                      ContentReveal.sequence(
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (index, row) in rows.indexed)
+                              ArchivePart.staggered(index, child: _row(row)),
+                          ],
+                        ),
+                        revision: _revision,
+                      ),
+                    if (rows.isEmpty &&
+                        !notices &&
+                        _resource != 'exams' &&
+                        departures.isEmpty &&
+                        shuttleText.isEmpty &&
+                        body.isEmpty &&
+                        controls.isEmpty &&
+                        actions.isEmpty &&
+                        files.isEmpty &&
+                        _text(result['message']).isEmpty)
+                      _panel([const Text('当前没有相关记录。')]),
+                    for (final file in files)
+                      _panel([
+                        Text(
+                          _text(file['name']),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _locked
+                                  ? null
+                                  : () => _file(file, 'exportFile'),
+                              icon: const Icon(Icons.download_outlined),
+                              label: const Text('导出文件'),
+                            ),
+                            if (_text(file['mime'])
+                                    .split(';')
+                                    .first
+                                    .trim()
+                                    .toLowerCase() ==
+                                'application/pdf')
+                              FilledButton.icon(
+                                onPressed: _locked
+                                    ? null
+                                    : () => _file(file, 'openPdf'),
+                                icon: const Icon(Icons.picture_as_pdf_outlined),
+                                label: const Text('打开 PDF'),
+                              ),
+                          ],
+                        ),
+                      ]),
+                  ],
+                  if (_fileBusy != null)
+                    const DelayedLoading(child: LinearProgressIndicator()),
+                  if (_fileError != null) _panel([Text(_fileError!)]),
+                ],
+              ),
+            ),
     );
   }
 }

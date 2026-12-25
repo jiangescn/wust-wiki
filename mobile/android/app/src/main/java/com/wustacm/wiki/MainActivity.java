@@ -20,6 +20,13 @@ public final class MainActivity extends FlutterActivity {
     private WikiUpdateInstaller updater;
     private HighRefreshRateController refreshRate;
     @Override protected void onCreate(Bundle savedInstanceState) {
+        String theme = getSharedPreferences("native-wiki", MODE_PRIVATE)
+                .getString("appearanceTheme", "dark");
+        int night = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        boolean dark = "dark".equals(theme) || ("system".equals(theme)
+                && night == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                dark ? 0xff1b1b1f : 0xfffafafa));
         super.onCreate(savedInstanceState);
         refreshRate = new HighRefreshRateController(this);
     }
@@ -74,6 +81,13 @@ public final class MainActivity extends FlutterActivity {
                 case "loadAppearance": {
                     Map<String,Object> appearance = new java.util.HashMap<>();
                     appearance.put("theme", prefs.getString("appearanceTheme", "dark"));
+                    appearance.put("wikiDesign", prefs.getString("wikiDesign", null));
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        appearance.put("systemSeed", getColor(android.R.color.system_accent1_500));
+                        appearance.put("systemColor", prefs.getBoolean("systemColor", false));
+                    }
+                    appearance.put("classicStyle", prefs.getBoolean("classicStyle", false));
+                    appearance.put("liquidGlass", prefs.getBoolean("liquidGlass", true));
                     appearance.put("lowPerformance", prefs.getBoolean("lowPerformance", false));
                     appearance.put("openScheduleOnLaunch", prefs.getBoolean("openScheduleOnLaunch", false));
                     result.success(appearance);
@@ -84,6 +98,10 @@ public final class MainActivity extends FlutterActivity {
                     if (!"light".equals(theme) && !"dark".equals(theme)) theme = "system";
                     prefs.edit()
                         .putString("appearanceTheme", theme)
+                        .putString("wikiDesign", call.argument("wikiDesign"))
+                        .putBoolean("systemColor", Boolean.TRUE.equals(call.argument("systemColor")))
+                        .putBoolean("classicStyle", Boolean.TRUE.equals(call.argument("classicStyle")))
+                        .putBoolean("liquidGlass", !Boolean.FALSE.equals(call.argument("liquidGlass")))
                         .putBoolean("lowPerformance", Boolean.TRUE.equals(call.argument("lowPerformance")))
                         .putBoolean("openScheduleOnLaunch", Boolean.TRUE.equals(call.argument("openScheduleOnLaunch")))
                         .apply();
@@ -122,11 +140,15 @@ public final class MainActivity extends FlutterActivity {
                 case "save":
                     SharedPreferences.Editor edit=prefs.edit();
                     for(String key:new String[]{
-                        "token","snapshot","campus","pinnedHomeTools",
+                        "token","snapshot","campus","pinnedHomeTools","homeLayout","wikiDesign",
                         "laundryShopId","laundryShopName","laundryShopFilter","laundryFollows","laundryInventory"
                     }){
                         String value=call.argument(key);
                         if(value!=null)edit.putString(key,value);
+                    }
+                    for(String key:new String[]{"pauseSchoolLogin","scheduleCleared"}){
+                        Boolean value=call.argument(key);
+                        if(value!=null)edit.putBoolean(key,value);
                     }
                     Number expiry=call.argument("expires");if(expiry!=null)edit.putLong("expires",expiry.longValue());
                     edit.apply();result.success(null);break;
@@ -140,7 +162,15 @@ public final class MainActivity extends FlutterActivity {
                 default:result.notImplemented();
             }
         });
-        ArticleReader.resources(this);
+        if (!prefs.getBoolean("retiredReaderCopies", false)) {
+            Context app = getApplicationContext();
+            SharedPreferences settings = prefs;
+            new Thread(() -> {
+                if (ArticleAssets.retireLegacyCopies(app.getCacheDir())) {
+                    settings.edit().putBoolean("retiredReaderCopies", true).apply();
+                }
+            }, "wiki-reader-cleanup").start();
+        }
         engine.getPlatformViewsController().getRegistry().registerViewFactory("wiki/article",new PlatformViewFactory(StandardMessageCodec.INSTANCE){
             @Override public PlatformView create(Context context,int id,Object args){
                 Map<?,?> values=(Map<?,?>)args;
@@ -199,7 +229,11 @@ public final class MainActivity extends FlutterActivity {
         Map<String,Object> values = new java.util.HashMap<>(prefs.getAll());
         values.put("localAvailable", true);
         try { values.put("localSaved", capabilities != null && capabilities.hasSavedAccount()); }
-        catch (Exception error) { values.put("localSaved", false); }
+        catch (Exception error) {
+            // A temporarily unavailable keystore is distinct from no account.
+            values.put("localSaved", false);
+            values.put("localReadFailed", true);
+        }
         result.success(values);
     }
     private static Object jsonValue(Object value) throws JSONException {

@@ -15,6 +15,12 @@ export interface NavigationCategory {
   links: NavigationLink[]
 }
 
+export const androidDownloadUrl = 'https://download.wust.club/wiki'
+
+interface SearchShortcut extends NavigationLink {
+  native?: Pick<NavigationLink, 'title' | 'description' | 'url'>
+}
+
 // Official link sources and access-check boundaries: docs/navigation-sources.md.
 // Keep credentials and session-specific URLs out of this public directory.
 export const navigationCategories: NavigationCategory[] = [
@@ -193,3 +199,50 @@ export const navigationCategories: NavigationCategory[] = [
     ],
   },
 ]
+
+// Promote common tasks only for a matching search. The native data builder
+// substitutes direct app routes without changing the directory or its counts.
+function schoolLink(title: string) {
+  const link = navigationCategories.flatMap(group => group.links).find(link => link.title === title)
+  if (!link) throw new Error('缺少校方入口 ' + title)
+  return link
+}
+export const searchShortcuts: SearchShortcut[] = [
+  {
+    title: '查课表', icon: 'lucide:calendar-range', description: '课表查询与每周课程',
+    url: '/study/curriculum#课表查询', keywords: ['课程表', '课表查询', '课程安排'],
+  },
+  {
+    title: '查成绩', icon: 'lucide:chart-no-axes-combined', description: '成绩查询与绩点计算',
+    url: '/study/grades', keywords: ['成绩查询', '查分', '绩点', 'GPA', '考试成绩'],
+  },
+  {
+    title: '查宿舍 · 沁湖一舍', icon: 'lucide:bed-double', description: '寝室查询',
+    url: '/campus/accommodation#沁湖一舍寝室查询', keywords: ['查寝室', '寝室查询', '宿舍查询'],
+    native: { url: '/tools/dorm', title: '查宿舍', description: '沁湖一舍寝室查询' },
+  },
+  {
+    title: '洗衣机 · 安卓 App', icon: 'lucide:washing-machine', description: '下载后按楼栋查空闲设备',
+    url: androidDownloadUrl, keywords: ['查洗衣机', '洗衣房', '空闲洗衣机'],
+    native: { url: '/services/laundry', title: '洗衣机', description: '按楼栋查空闲设备' },
+  },
+  {
+    title: '校车 · 安卓 App', icon: 'lucide:bus', description: '下载后从「生活」进入',
+    url: androidDownloadUrl, keywords: ['班车', '查校车', '校车时刻表'],
+    native: { url: '/services/shuttle', title: '校车', description: '学校校车服务入口' },
+  },
+  {
+    ...schoolLink('教学校历'), title: '教学校历与上课时间',
+    keywords: ['校历', '日历', '上课时间', '作息', '查校历'],
+  },
+  schoolLink('图书馆'),
+  { ...schoolLink('本科生院'), title: '本科生院（教务处）' },
+  schoolLink('本科教务系统'),
+]
+
+export function matchingShortcuts(search: string) {
+  const term = search.trim().toLowerCase()
+  if (term.length < 2) return []
+  return searchShortcuts.filter(item => [item.title, ...(item.keywords || [])]
+    .some(alias => alias.toLowerCase().includes(term)))
+}

@@ -1,6 +1,19 @@
 package com.wustacm.wiki;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import android.os.*;
 import android.graphics.*;
 import android.graphics.pdf.PdfRenderer;
@@ -14,20 +27,119 @@ public class PdfActivity extends Activity {
     private TextView page;
     private Bitmap bitmap;
     private Button previous, next;
+    private ScrollView scroll;
+    private boolean classicStyle;
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private RippleDrawable actionBackground(int fill, int ink) {
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(fill);
+        pill.setCornerRadius(dp(classicStyle ? 12 : 36));
+        return new RippleDrawable(ColorStateList.valueOf((ink & 0x00ffffff) | 0x26000000), pill, null);
+    }
+
+    private Button action(String label, int fill, int ink, View.OnClickListener click) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setMinWidth(0);
+        button.setMinHeight(dp(48));
+        button.setTextSize(14);
+        button.setPadding(dp(8), dp(8), dp(8), dp(8));
+        button.setBackground(actionBackground(fill, ink));
+        button.setStateListAnimator(null);
+        button.setTextColor(new ColorStateList(
+            new int[][] { {-android.R.attr.state_enabled}, {} },
+            new int[] { (ink & 0x00ffffff) | 0x68000000, ink }));
+        button.setOnClickListener(click);
+        return button;
+    }
+
+    private void buildReader(String name) {
+        SharedPreferences prefs = getSharedPreferences("native-wiki", MODE_PRIVATE);
+        String theme = prefs.getString("appearanceTheme", "dark");
+        boolean dark = "system".equals(theme)
+            ? (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            : "dark".equals(theme);
+        int background = dark ? 0xff10131c : 0xfff3f5fc;
+        int text = dark ? 0xffeff1fa : 0xff181d2c;
+        int fill = dark ? 0xff233f79 : 0xffdbe6ff;
+        int ink = dark ? 0xffe1eaff : 0xff0c317f;
+        classicStyle = prefs.getBoolean("classicStyle", false);
+        if (classicStyle) {
+            background = dark ? 0xff1b1b1f : 0xfffafafa;
+            text = dark ? 0xffe4e4e7 : 0xff27272a;
+            fill = dark ? 0xff232329 : 0xffffffff;
+            ink = dark ? 0xff51a2ff : 0xff245ac0;
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && prefs.getBoolean("systemColor", false)) {
+            fill = getColor(dark ? android.R.color.system_accent1_700 : android.R.color.system_accent1_100);
+            ink = getColor(dark ? android.R.color.system_accent1_100 : android.R.color.system_accent1_900);
+        }
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setBackgroundColor(background);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), layout);
+        bars.setAppearanceLightStatusBars(!dark);
+        bars.setAppearanceLightNavigationBars(!dark);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 26) getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        ViewCompat.setOnApplyWindowInsetsListener(layout, (view, insets) -> {
+            Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            view.setPadding(safe.left + dp(12), safe.top, safe.right + dp(12), safe.bottom + dp(8));
+            return insets;
+        });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(0, dp(6), 0, dp(6));
+        ImageButton close = new ImageButton(this);
+        close.setContentDescription("关闭 PDF 预览");
+        close.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);
+        close.setColorFilter(ink);
+        close.setBackground(actionBackground(fill, ink));
+        close.setOnClickListener(view -> finish());
+        header.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView title = new TextView(this);
+        title.setText(name);
+        title.setTextColor(text);
+        title.setTextSize(20);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setSingleLine();
+        title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        title.setPadding(dp(12), 0, 0, 0);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        layout.addView(header);
+
+        scroll = new ScrollView(this);
+        image = new ImageView(this);
+        image.setAdjustViewBounds(true);
+        scroll.addView(image, new ScrollView.LayoutParams(-1, -2));
+        layout.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        controls.setPadding(0, dp(10), 0, 0);
+        previous = action("上一页", fill, ink, view -> show(index - 1));
+        next = action("下一页", fill, ink, view -> show(index + 1));
+        page = new TextView(this);
+        page.setTextColor(text);
+        page.setTextSize(15);
+        page.setGravity(Gravity.CENTER);
+        page.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        controls.addView(previous, new LinearLayout.LayoutParams(0, -2, 1));
+        controls.addView(page, new LinearLayout.LayoutParams(0, -2, 1.2f));
+        controls.addView(next, new LinearLayout.LayoutParams(0, -2, 1));
+        layout.addView(controls);
+        setContentView(layout);
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         String name=getIntent().getStringExtra("name");
-        setTitle(name==null?"PDF 预览":name);
-        LinearLayout layout = new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(12, 60, 12, 60);
-        LinearLayout controls = new LinearLayout(this);
-        previous = new Button(this); previous.setText("上一页"); previous.setOnClickListener(view -> show(index - 1));
-        page = new TextView(this);
-        next = new Button(this); next.setText("下一页"); next.setOnClickListener(view -> show(index + 1));
-        controls.addView(previous); controls.addView(page); controls.addView(next); layout.addView(controls);
-        ScrollView scroll = new ScrollView(this); image = new ImageView(this); image.setAdjustViewBounds(true);
-        scroll.addView(image); layout.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(layout);
+        setTitle(name == null ? "PDF 预览" : name);
+        buildReader(getTitle().toString());
         ParcelFileDescriptor descriptor=null;
         try {
             descriptor=ParcelFileDescriptor.open(new File(getCacheDir(), "notice.pdf"), ParcelFileDescriptor.MODE_READ_ONLY);
@@ -50,6 +162,8 @@ public class PdfActivity extends Activity {
             rendered.eraseColor(Color.WHITE); current.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
             image.setImageBitmap(rendered); if (bitmap != null) bitmap.recycle(); bitmap = rendered; rendered=null;
             index=selected;
+            scroll.scrollTo(0, 0);
+            image.setContentDescription("PDF 第 " + (index + 1) + " 页");
             page.setText((index + 1) + " / " + renderer.getPageCount());
             previous.setEnabled(index>0); next.setEnabled(index+1<renderer.getPageCount());
         } catch(Exception | OutOfMemoryError error) { page.setText("此页无法预览"); }

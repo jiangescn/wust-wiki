@@ -1,16 +1,21 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'academic.dart';
 import 'blog_surface.dart';
 import 'personal_schedule.dart';
 import 'wiki_motion.dart';
+import 'wiki_style.dart';
 import 'wiki_page.dart';
+
+typedef CourseSlot = ({int day, int first, int last});
 
 Future<void> openCourseEditor(
   BuildContext context,
   AcademicStore store,
   int week, {
   Lesson? source,
+  CourseSlot? slot,
   bool edit = false,
 }) async {
   final data = await nativeData;
@@ -24,6 +29,7 @@ Future<void> openCourseEditor(
         week: week,
         bellTimes: times,
         source: source,
+        slot: slot,
         edit: edit,
       ),
       WikiMotion.reduced(context),
@@ -83,6 +89,7 @@ class _CourseEditor extends StatefulWidget {
     required this.week,
     required this.bellTimes,
     this.source,
+    this.slot,
     required this.edit,
   });
 
@@ -90,6 +97,7 @@ class _CourseEditor extends StatefulWidget {
   final int week;
   final List bellTimes;
   final Lesson? source;
+  final CourseSlot? slot;
   final bool edit;
 
   @override
@@ -118,18 +126,17 @@ class _CourseEditorState extends State<_CourseEditor> {
   _TimeDraft _initialTime() {
     final source = widget.source;
     final old = widget.edit ? _personal?.time : null;
-    final min = (old?.first ?? source?.sections?.firstOrNull ?? 1).clamp(
-      1,
-      widget.bellTimes.length,
-    );
-    final max = (old?.last ?? source?.sections?.lastOrNull ?? min).clamp(
-      min,
-      widget.bellTimes.length,
-    );
+    final min =
+        (old?.first ?? source?.sections?.firstOrNull ?? widget.slot?.first ?? 1)
+            .clamp(1, widget.bellTimes.length);
+    final max =
+        (old?.last ?? source?.sections?.lastOrNull ?? widget.slot?.last ?? min)
+            .clamp(min, widget.bellTimes.length);
     return _TimeDraft(
       week: widget.week.clamp(1, maxPersonalWeeks),
       day:
           old?.day ??
+          widget.slot?.day ??
           ((source?.day ?? 0) >= 1 ? source!.day : chinaDay().weekday),
       first: min,
       last: max,
@@ -145,6 +152,63 @@ class _CourseEditorState extends State<_CourseEditor> {
     _owner = _existing?.owner ?? widget.store.courseOwner;
     _monday = widget.store.courseTermMonday;
     _drafts = [_initialTime()];
+    _original = _values;
+  }
+
+  late final List<Object?> _original;
+  bool _confirming = false;
+
+  List<Object?> get _values => [
+    _name.text,
+    _note.text,
+    _monday,
+    for (final draft in _drafts)
+      (
+        draft.id,
+        draft.repeat,
+        draft.day,
+        draft.first,
+        draft.last,
+        draft.place.text,
+        draft.teacher.text,
+        draft.weeks.join(','),
+        draft.date,
+      ),
+  ];
+  bool get _dirty => !listEquals(_original, _values);
+
+  void _textChanged(String _) => setState(() {});
+
+  Future<void> _back(bool didPop, Object? _) async {
+    if (didPop || _confirming || _saving) return;
+    _confirming = true;
+    final discard = await showWikiDialog<bool>(
+      context,
+      (dialog) => AlertDialog(
+        title: const Text('放弃未保存的更改？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('放弃更改'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('继续编辑'),
+          ),
+        ],
+      ),
+    );
+    _confirming = false;
+    if (mounted && discard == true) Navigator.pop(context);
+  }
+
+  String _summary(_TimeDraft draft) {
+    if (draft.repeat == _Repeat.once) {
+      final date = draft.occurrence(_monday);
+      return date == null ? '仅此一次' : '仅 ${date.month} 月 ${date.day} 日';
+    }
+    if (draft.weeks.length == 1) return '仅第 ${draft.weeks.single} 周';
+    return '已选 ${draft.weeks.length} 周';
   }
 
   @override
@@ -189,9 +253,18 @@ class _CourseEditorState extends State<_CourseEditor> {
   }
 
   Future<void> _chooseWeeks(_TimeDraft draft) async {
+    // A timetable may end before the semester. Offer the actual range by
+    // number, and only when another week is present in the imported data.
+    var lastScheduled = 0;
+    for (final lesson in widget.store.lessons) {
+      final end = lesson.weeks?.lastOrNull;
+      if (end != null && end <= maxPersonalWeeks && end > lastScheduled) {
+        lastScheduled = end;
+      }
+    }
     final weeks = await showWikiDialog<List<int>>(
       context,
-      (_) => _ChooseWeeks(draft.weeks),
+      (_) => _ChooseWeeks(draft.weeks, lastScheduled),
     );
     if (weeks != null && mounted) setState(() => draft.weeks = weeks);
   }
@@ -224,9 +297,8 @@ class _CourseEditorState extends State<_CourseEditor> {
   Future<void> _save() async {
     if (_saving || !_form.currentState!.validate()) return;
     if (_name.text.trim().isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('请输入课程名称')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('请输入课程名称')));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -332,83 +404,132 @@ class _CourseEditorState extends State<_CourseEditor> {
   Widget build(BuildContext context) {
     final semester = _term.substring(_term.length - 1);
     final year = _term.substring(0, _term.length - 2);
+    final splitTerm =
+        MediaQuery.textScalerOf(context).scale(12) * 11 >
+        MediaQuery.sizeOf(context).width - 64;
     final title = widget.edit
         ? '编辑上课时间'
         : _newCourse
         ? '添加课程'
         : '添加上课时间';
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: SafeArea(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-            children: [
-              BlogPanel(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      '$year · 第 $semester 学期',
-                      style: Theme.of(context).textTheme.labelMedium,
+    return PopScope(
+      canPop: !_saving && !_dirty,
+      onPopInvokedWithResult: _back,
+      child: Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: SafeArea(
+          child: Form(
+            key: _form,
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        BlogPanel(
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                splitTerm
+                                    ? '$year\n第 $semester 学期'
+                                    : '$year · 第 $semester 学期',
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                              const SizedBox(height: 10),
+                              if (_newCourse || (widget.edit && !_supplement))
+                                TextFormField(
+                                  controller: _name,
+                                  onChanged: _textChanged,
+                                  textInputAction: TextInputAction.next,
+                                  decoration: const InputDecoration(
+                                    labelText: '课程名称',
+                                  ),
+                                  validator: (value) =>
+                                      value == null || value.trim().isEmpty
+                                      ? '请输入课程名称'
+                                      : null,
+                                )
+                              else
+                                Text(
+                                  _name.text,
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              if (_newCourse ||
+                                  (widget.edit && !_supplement)) ...[
+                                const SizedBox(height: 12),
+                                TextFormField(
+                                  controller: _note,
+                                  onChanged: _textChanged,
+                                  decoration: const InputDecoration(
+                                    labelText: '备注',
+                                  ),
+                                ),
+                              ],
+                              if (_monday == null)
+                                TextButton.icon(
+                                  onPressed: _chooseMonday,
+                                  icon: const Icon(
+                                    Icons.calendar_month_outlined,
+                                  ),
+                                  label: const Text('设置第 1 教学周'),
+                                ),
+                            ],
+                          ),
+                        ),
+                        for (final (index, draft) in _drafts.indexed) ...[
+                          const SizedBox(height: 12),
+                          _timePanel(draft, index),
+                        ],
+                        if (_newCourse)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: OutlinedButton.icon(
+                              onPressed: _addTime,
+                              icon: const Icon(Icons.add),
+                              label: const Text('再加一个上课时间'),
+                            ),
+                          ),
+                        if (widget.edit && _monday != null)
+                          TextButton(
+                            onPressed: _saving ? null : _delete,
+                            child: const Text('删除这个时段'),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 10),
-                    if (_newCourse || (widget.edit && !_supplement))
-                      TextFormField(
-                        controller: _name,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(labelText: '课程名称'),
-                        validator: (value) =>
-                            value == null || value.trim().isEmpty
-                            ? '请输入课程名称'
-                            : null,
-                      )
-                    else
-                      Text(
-                        _name.text,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    if (_newCourse || (widget.edit && !_supplement)) ...[
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _note,
-                        decoration: const InputDecoration(labelText: '备注'),
-                      ),
-                    ],
-                    if (_monday == null)
-                      TextButton.icon(
-                        onPressed: _chooseMonday,
-                        icon: const Icon(Icons.calendar_month_outlined),
-                        label: const Text('设置第 1 教学周'),
-                      ),
-                  ],
-                ),
-              ),
-              for (final (index, draft) in _drafts.indexed) ...[
-                const SizedBox(height: 12),
-                _timePanel(draft, index),
-              ],
-              if (_newCourse)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: OutlinedButton.icon(
-                    onPressed: _addTime,
-                    icon: const Icon(Icons.add),
-                    label: const Text('再加一个上课时间'),
                   ),
                 ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: const Text('保存'),
-              ),
-              if (widget.edit && _monday != null)
-                TextButton(
-                  onPressed: _saving ? null : _delete,
-                  child: const Text('删除这个时段'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _drafts.length == 1
+                              ? _summary(_drafts.single)
+                              : '共 ${_drafts.length} 个时段',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                          ),
+                          onPressed: _saving ? null : _save,
+                          child: const Text('保存'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -440,14 +561,33 @@ class _CourseEditorState extends State<_CourseEditor> {
                 ),
               ],
             ),
-          SegmentedButton<_Repeat>(
-            segments: const [
-              ButtonSegment(value: _Repeat.once, label: Text('仅此一次')),
-              ButtonSegment(value: _Repeat.weekly, label: Text('按周重复')),
-            ],
-            selected: {draft.repeat},
-            onSelectionChanged: (value) =>
-                setState(() => draft.repeat = value.single),
+          LayoutBuilder(
+            builder: (context, bounds) {
+              // Leave room for the checkmark without splitting a four-character
+              // label across two lines when the system font is enlarged.
+              final vertical =
+                  MediaQuery.textScalerOf(context).scale(14) * 4 + 44 >
+                  bounds.maxWidth / 2;
+              final buttons = SegmentedButton<_Repeat>(
+                direction: vertical ? Axis.vertical : Axis.horizontal,
+                style: vertical
+                    ? SegmentedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 6,
+                        ),
+                      )
+                    : null,
+                segments: const [
+                  ButtonSegment(value: _Repeat.once, label: Text('仅此一次')),
+                  ButtonSegment(value: _Repeat.weekly, label: Text('按周选择')),
+                ],
+                selected: {draft.repeat},
+                onSelectionChanged: (value) =>
+                    setState(() => draft.repeat = value.single),
+              );
+              return vertical ? Center(child: buttons) : buttons;
+            },
           ),
           const SizedBox(height: 8),
           if (draft.repeat == _Repeat.once && date != null)
@@ -472,36 +612,48 @@ class _CourseEditorState extends State<_CourseEditor> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('上课周次'),
-              subtitle: Text('第 ${formatNumberRanges(draft.weeks)} 周'),
+              subtitle: Text(
+                draft.weeks.length == 1
+                    ? '第 ${draft.weeks.single} 周 · 点此选择多周'
+                    : '第 ${formatNumberRanges(draft.weeks)} 周',
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _chooseWeeks(draft),
             ),
           ],
-          Row(
-            children: [
-              Expanded(
-                child: _numberField(
-                  '开始节次',
-                  draft.first,
-                  1,
-                  times.length,
-                  (value) => setState(() {
-                    draft.first = value;
-                    if (draft.last < value) draft.last = value;
-                  }),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _numberField(
-                  '结束节次',
-                  draft.last,
-                  draft.first,
-                  times.length,
-                  (value) => setState(() => draft.last = value),
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, box) {
+              final startField = _numberField(
+                '开始节次',
+                draft.first,
+                1,
+                times.length,
+                (value) => setState(() {
+                  draft.first = value;
+                  if (draft.last < value) draft.last = value;
+                }),
+              );
+              final endField = _numberField(
+                '结束节次',
+                draft.last,
+                draft.first,
+                times.length,
+                (value) => setState(() => draft.last = value),
+              );
+              if (box.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(16) * 8 + 36) {
+                return Column(
+                  children: [startField, const SizedBox(height: 12), endField],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: startField),
+                  const SizedBox(width: 12),
+                  Expanded(child: endField),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 6),
           Text(
@@ -511,12 +663,14 @@ class _CourseEditorState extends State<_CourseEditor> {
           const SizedBox(height: 12),
           TextFormField(
             controller: draft.place,
+            onChanged: _textChanged,
             textInputAction: TextInputAction.next,
             decoration: const InputDecoration(labelText: '教室'),
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: draft.teacher,
+            onChanged: _textChanged,
             decoration: const InputDecoration(labelText: '教师'),
           ),
         ],
@@ -554,8 +708,9 @@ Widget _numberField(
 );
 
 class _ChooseWeeks extends StatefulWidget {
-  const _ChooseWeeks(this.weeks);
+  const _ChooseWeeks(this.weeks, this.lastScheduled);
   final List<int> weeks;
+  final int lastScheduled;
   @override
   State<_ChooseWeeks> createState() => _ChooseWeeksState();
 }
@@ -654,10 +809,23 @@ class _ChooseWeeksState extends State<_ChooseWeeks> {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? colors.primaryContainer : colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(9),
+        color: selected
+            ? (WikiStyle.classic(context)
+                  ? colors.primaryContainer
+                  : colors.primary)
+            : colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(
+          WikiStyle.classic(context)
+              ? 9
+              : selected
+              ? 24
+              : 10,
+        ),
+        animationDuration: WikiMotion.reduced(context)
+            ? Duration.zero
+            : WikiMotion.contact,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(9),
           onTap: () => setState(() {
             if (!_selected.remove(week)) _selected.add(week);
           }),
@@ -667,7 +835,9 @@ class _ChooseWeeksState extends State<_ChooseWeeks> {
                 '$week',
                 style: TextStyle(
                   color: selected
-                      ? colors.onPrimaryContainer
+                      ? (WikiStyle.classic(context)
+                            ? colors.onPrimaryContainer
+                            : colors.onPrimary)
                       : colors.onSurface,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
@@ -683,6 +853,8 @@ class _ChooseWeeksState extends State<_ChooseWeeks> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final weeks = List.generate(maxPersonalWeeks, (index) => index + 1);
+    final first = widget.weeks.first;
+    final last = widget.lastScheduled;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
       constraints: const BoxConstraints(maxWidth: 480),
@@ -692,37 +864,58 @@ class _ChooseWeeksState extends State<_ChooseWeeks> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('选择上课周次', style: theme.textTheme.titleMedium),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
               children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => _select(weeks),
-                    child: const Text('全选'),
-                  ),
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => _select(weeks.where((week) => week.isOdd)),
-                    child: const Text('单周'),
-                  ),
-                ),
-                Expanded(
-                  child: TextButton(
+                Text('选择上课周次', style: theme.textTheme.titleMedium),
+                if (widget.weeks.length == 1 && first < last)
+                  TextButton(
                     onPressed: () =>
-                        _select(weeks.where((week) => week.isEven)),
-                    child: const Text('双周'),
+                        _select(weeks.where((w) => w >= first && w <= last)),
+                    child: Text('连选第 $first–$last 周'),
                   ),
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: _selected.isEmpty
-                        ? null
-                        : () => _select(const []),
-                    child: const Text('清空'),
-                  ),
-                ),
               ],
+            ),
+            TextButtonTheme(
+              data: TextButtonThemeData(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => _select(weeks),
+                      child: const Text('全选'),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () =>
+                          _select(weeks.where((week) => week.isOdd)),
+                      child: const Text('单周'),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () =>
+                          _select(weeks.where((week) => week.isEven)),
+                      child: const Text('双周'),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: _selected.isEmpty
+                          ? null
+                          : () => _select(const []),
+                      child: const Text('清空'),
+                    ),
+                  ),
+                ],
+              ),
             ),
             Flexible(
               child: SingleChildScrollView(child: _grid(theme.colorScheme)),

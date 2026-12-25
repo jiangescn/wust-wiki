@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wiki_surface">#10131C</color>
+    <color name="wiki_accent">#AFC7FF</color>
+    <bool name="wiki_light_bars">false</bool>
+</resources>

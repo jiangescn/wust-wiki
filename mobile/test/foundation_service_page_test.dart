@@ -712,11 +712,62 @@ void main() {
     },
   );
 
+  testWidgets('校车只给出发校区时不补目的地，学校原文和图片都有门户入口', (tester) async {
+    final store = _Store();
+    for (final kind in [
+      'campus',
+      'source',
+      'shuttle_image',
+      'shuttle_empty',
+      'invalid_schedule',
+    ]) {
+      store.respond = (_, _) async {
+        if (kind == 'campus')
+          return {
+            'rows': <Json>[],
+            'schedule': {
+              'departures': [
+                {
+                  'origin': '甲校区',
+                  'destination': '',
+                  'departureTime': '06:40',
+                  'operatingDays': '周六',
+                },
+              ],
+            },
+          };
+        if (kind == 'source')
+          return {
+            'rows': <Json>[],
+            'schedule': {'departures': [], 'sourceText': '通勤车临时调整'},
+          };
+        throw AcademicApiException('错误', 502, code: kind);
+      };
+      await _mount(tester, store, resource: 'shuttle');
+      if (kind == 'campus') {
+        expect(find.text('甲校区 发车'), findsOneWidget);
+        expect(find.textContaining('→'), findsNothing);
+      } else {
+        expect(find.text('打开学校信息门户'), findsOneWidget);
+        expect(find.text('此服务需要学校授权'), findsNothing);
+        expect(find.text('当前没有相关记录。'), findsNothing);
+        if (kind == 'source') {
+          expect(find.text('学校原文'), findsOneWidget);
+          expect(find.text('通勤车临时调整'), findsOneWidget);
+        }
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('校车按真实方向归组并保留班次日期和线路', (tester) async {
     final store = _Store()
       ..respond = (_, _) async => {
+        'title': '关于本学期通勤车运行时间与线路的安排',
         'rows': <Json>[],
         'schedule': {
+          'title': '关于本学期通勤车运行时间与线路的安排',
           'departures': [
             {
               'origin': '青山校区',
@@ -741,6 +792,8 @@ void main() {
         },
       };
     await _mount(tester, store, resource: 'shuttle');
+    expect(find.text('校车'), findsOneWidget);
+    expect(find.text('关于本学期通勤车运行时间与线路的安排'), findsOneWidget);
     expect(find.text('青山校区 → 黄家湖校区'), findsOneWidget);
     expect(find.text('黄家湖校区 → 青山校区'), findsOneWidget);
     expect(find.text('07:30'), findsOneWidget);

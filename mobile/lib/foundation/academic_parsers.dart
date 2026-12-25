@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 
+import 'plan_table.dart';
+import 'schedule_ranges.dart';
+
 typedef AcademicJson = Map<String, dynamic>;
 
 /// Pure parsing failures are translated to FoundationException at the HTTP edge.
@@ -246,9 +249,8 @@ AcademicForm parseAcademicForm(
 
 List<int> parseAcademicNumberList(String source, {required int upperBound}) {
   if (upperBound < 1 ||
-      !RegExp(
-        r'^\s*\d+\s*(?:-\s*\d+\s*)?(?:,\s*\d+\s*(?:-\s*\d+\s*)?)*$',
-      ).hasMatch(source)) {
+      !RegExp(r'^\s*\d+\s*(?:-\s*\d+\s*)?(?:,\s*\d+\s*(?:-\s*\d+\s*)?)*$')
+          .hasMatch(source)) {
     academicFail('周次或节次格式无效', 'invalid_number_list');
   }
   final result = <int>{};
@@ -287,31 +289,45 @@ AcademicJson parseAcademicSchedule(
   final seen = <String>{};
   int gridRows = 0;
   for (final row in rows.skip(1)) {
-    final contents = row.querySelectorAll('.kbcontent:not(.sykb2)');
-    if (contents.isEmpty) continue;
-    if (contents.length != 7) academicFail('课表缺少星期单元格');
+    final cells = _cells(row);
+    if (cells.isEmpty || academicText(cells.first).startsWith('备注')) continue;
+    if (cells.length != 8 ||
+        cells
+            .skip(1)
+            .any(
+              (cell) =>
+                  cell.querySelectorAll('.kbcontent:not(.sykb2)').length != 1,
+            )) {
+      academicFail('课表缺少星期单元格');
+    }
+    final contents = cells
+        .skip(1)
+        .map((cell) => cell.querySelector('.kbcontent:not(.sykb2)')!)
+        .toList();
     gridRows++;
     for (var day = 0; day < 7; day++) {
-      for (final raw in contents[day].innerHtml.split(
-        '---------------------',
-      )) {
+      for (final raw in contents[day].innerHtml.split(RegExp(r'-{5,}'))) {
         final block = html.parseFragment(raw);
         if (academicText(block).isEmpty) continue;
-        final name = block.nodes
-            .whereType<Text>()
-            .map((n) => n.data)
-            .join(' ')
-            .trim();
+        final parts = block.nodes.whereType<Text>().map((n) => n.data.trim());
+        final groupLabel = RegExp(r'^[(（]分组');
+        final name = parts
+            .where((text) => !groupLabel.hasMatch(text) && text.isNotEmpty)
+            .join(' ');
         if (name.isEmpty) academicFail('课程缺少名称');
         final time = block.querySelectorAll('font[title="周次(节次)"]');
         if (time.length != 1) academicFail('课程缺少或重复时间');
         final match = RegExp(
-          r'^\s*([\d,\s-]+)\(周\)\[([\d,\s-]+)节\]\s*$',
+          r'^\s*(.+?)\s*[(（]([单双]?)周[)）]\s*\[([\d,，、\s–—-]+)节\]\s*$',
         ).firstMatch(academicText(time.single));
         if (match == null) academicFail('课程时间格式不受支持', 'invalid_time_format');
-        final weeks = parseAcademicNumberList(match[1]!, upperBound: maxWeek);
+        final weeks = scheduleWeeks('${match[1]}${match[2]}', limit: maxWeek);
+        if (weeks == null || weeks.isEmpty)
+          academicFail('无效的上课周次', 'invalid_time_format');
         final sections = parseAcademicNumberList(
-          match[2]!,
+          match[3]!
+              .replaceAll(RegExp('[，、]'), ',')
+              .replaceAll(RegExp('[–—]'), '-'),
           upperBound: maxSection,
         );
         String field(String title) => block
@@ -320,7 +336,10 @@ AcademicJson parseAcademicSchedule(
             .join(' ');
         final lesson = <String, dynamic>{
           'name': name,
-          'code': '',
+          'code': field('课程编号'),
+          'group': field('分组名').isNotEmpty
+              ? field('分组名')
+              : parts.where(groupLabel.hasMatch).join(' '),
           'teacher': field('老师'),
           'teachingClass': field('课堂名称'),
           'location': field('教室'),
@@ -336,9 +355,8 @@ AcademicJson parseAcademicSchedule(
   lessons.sort((a, b) {
     var order = (a['day'] as int).compareTo(b['day'] as int);
     if (order != 0) return order;
-    order = int.parse(
-      (a['sections'] as String).split(',').first,
-    ).compareTo(int.parse((b['sections'] as String).split(',').first));
+    order = int.parse((a['sections'] as String).split(',').first)
+        .compareTo(int.parse((b['sections'] as String).split(',').first));
     return order != 0 ? order : jsonEncode(a).compareTo(jsonEncode(b));
   });
   final term = RegExp(r'^(\d{4}-\d{4})-([12])$').firstMatch(termID);
@@ -352,13 +370,24 @@ AcademicJson parseAcademicSchedule(
 }
 
 void _rejectPagination(Document document) {
-  if (document
-          .querySelectorAll('a')
-          .any((a) => ['下一页', '尾页', '末页'].contains(academicText(a))) ||
-      RegExp(r'共\s*(\d+)\s*页')
+  bool isPageControl(Element node) {
+    final attrs = node.attributes;
+    if (attrs.containsKey('disabled') || attrs['aria-disabled'] == 'true') {
+      return false;
+    }
+    final text = academicText(node);
+    final label = text.isNotEmpty
+        ? text
+        : attrs['value'] ?? attrs['aria-label'] ?? attrs['title'] ?? '';
+    return attrs['rel'] == 'next' ||
+        ['下页', '下一页', '尾页', '末页'].contains(label.trim());
+  }
+
+  if (document.querySelectorAll('a,button,input').any(isPageControl) ||
+      RegExp(r'(?:共|第\s*\d+\s*\/)\s*(\d+)\s*页')
           .allMatches(academicText(document))
           .any((m) => (int.tryParse(m[1]!) ?? 2) > 1)) {
-    academicFail('不支持分页结果，未返回不完整数据', 'unsupported_pagination');
+    academicFail('学校返回了分页结果，请到教务系统核对', 'unsupported_pagination');
   }
 }
 
@@ -418,6 +447,11 @@ AcademicJson parseAcademicGrades(String source, {String termID = ''}) {
     '课程名称',
     '成绩',
   ]);
+  final counts = RegExp(r'共\s*(\d+)\s*条(?:记录)?')
+      .allMatches(academicText(document));
+  if (counts.any((m) => int.tryParse(m[1]!) != records.length)) {
+    academicFail('成绩记录数量不完整，请到教务系统核对', 'unsupported_pagination');
+  }
   final courses = <AcademicJson>[];
   const mapping = {
     'name': '课程名称',
@@ -427,6 +461,7 @@ AcademicJson parseAcademicGrades(String source, {String termID = ''}) {
     'credit': '学分',
     'point': '绩点',
     'makeupTerm': '补重学期',
+    'group': '分组名',
     'attempt': '考试性质',
     'nature': '课程性质',
     'assessment': '考核方式',
@@ -455,9 +490,8 @@ AcademicJson parseAcademicExams(String source, {required String termID}) {
   final result = <AcademicJson>[];
   for (final table in tables) {
     if (_rows(table).isEmpty) academicFail('考试表格没有表头');
-    final centralized = _cells(
-      _rows(table).first,
-    ).any((c) => academicText(c) == '考试场次');
+    final centralized = _cells(_rows(table).first)
+        .any((c) => academicText(c) == '考试场次');
     if (!sources.add(centralized)) academicFail('考试安排来源重复');
     final records = _records(table, [
       '学年学期',
@@ -768,15 +802,27 @@ AcademicJson parseAcademicTrainingPlan(
   String courseName = '',
   String termID = '',
 }) {
-  // The school's Word exporter emits <pstyle=...> paired with </p>.
-  // Normalize that one broken opening tag before HTML5 tree construction.
+  // The Word export sometimes removes the space before the first
+  // attribute. Recover actual table boundaries before HTML5 parsing moves
+  // their child paragraphs out of the table. Never infer missing checkmarks.
+  var recoveredTable = false;
   final document = html.parse(
-    source.replaceAll(
-      RegExp(r'<pstyle\s*=', caseSensitive: false),
-      '<p style=',
+    source.replaceAllMapped(
+      RegExp(
+        r'<(p|span|table|thead|tbody|tfoot|tr|td|th)(?=(?:style|class|width|height|border|rowspan|colspan|cellspacing|cellpadding|valign|align|lang)\s*=)',
+        caseSensitive: false,
+      ),
+      (match) {
+        if (match[1]!.toLowerCase() == 'table') recoveredTable = true;
+        return '<${match[1]} ';
+      },
     ),
   );
-  if (document.querySelector('#dataList table#mxh') == null &&
+  // Repairing a Word table can expose an id="mxh" that the original
+  // markup hid. It is still a document with paragraphs and other tables.
+  final hasCourseGrid = document.querySelector('#dataList table#mxh') != null;
+  if ((!hasCourseGrid ||
+          (recoveredTable && courseName.isEmpty && termID.isEmpty)) &&
       isAcademicWordTrainingPlan(document, source)) {
     return _wordTrainingPlan(
       document,
@@ -795,33 +841,35 @@ AcademicJson parseAcademicTrainingPlan(
       parent = parent.parent;
     }
     if (depth > 16) academicFail('培养方案嵌套过深', 'content_too_large');
-    academicTableGrid(table);
+    if (!identical(table, courses)) academicTableGrid(table);
   }
   final captions = root.children
       .where((e) => e.localName == 'caption')
       .toList();
   if (captions.length != 1 || academicText(captions.single).isEmpty)
     academicFail('培养方案缺少标题');
-  final grid = academicTableGrid(courses);
-  final hi = grid.indexWhere(
-    (r) => ['课程编号', '课程名称', '学分', '开设学期'].every(r.contains),
-  );
-  if (hi < 0) academicFail('培养方案缺少课程列');
-  final columns = grid[hi];
-  if (columns.toSet().length != columns.length || columns.any((c) => c.isEmpty))
-    academicFail('培养方案列名重复或空白');
+  // Both exports use the same merged hour columns. Read the complete
+  // header before constructing any maps so repeated headings cannot
+  // overwrite an adjacent value.
+  final table = PlanTable.parse(academicTableGrid(courses));
+  if (!table.isCourses) academicFail('培养方案缺少课程列');
   final result = <AcademicJson>[];
-  for (final row in grid.skip(hi + 1)) {
-    final values = Map<String, String>.fromIterables(columns, row);
-    if (row.every((v) => v.isEmpty)) continue;
-    if (values['课程编号']!.isEmpty || values['课程名称']!.isEmpty)
+  for (final row in table.rows) {
+    final values = Map<String, String>.fromIterables(table.columns, row);
+    if (table.summary(row)) {
+      if (courseName.isEmpty && termID.isEmpty) {
+        result.add(academicRow(values['课程名称']!, values));
+      }
+      continue;
+    }
+    if (values['课程编号']!.isEmpty || values['课程名称']!.isEmpty) {
       academicFail('培养方案课程缺少编号或名称');
+    }
     _decimal(values['学分']);
-    if (!values['课程名称']!.toLowerCase().contains(courseName.toLowerCase()))
+    if (!values['课程名称']!.toLowerCase().contains(courseName.toLowerCase())) {
       continue;
-    if (termID.isNotEmpty &&
-        !values['开设学期']!.split(RegExp(r'[,，、\s]+')).contains(termID))
-      continue;
+    }
+    if (termID.isNotEmpty && !table.termsOf(row).contains(termID)) continue;
     result.add(academicRow(values['课程名称']!, values));
   }
   // Keep non-course prose/tables available as ordinary rows for the generic UI.
@@ -860,7 +908,10 @@ bool isAcademicWordTrainingPlan(Document document, String source) {
   if (!marker.contains('<pstyle=') && !marker.contains('msonormal'))
     return false;
   final text = academicText(document).replaceAll(RegExp(r'\s'), '');
-  return document.querySelector('table') != null &&
+  return (document.querySelector('table') != null ||
+          RegExp(
+            r'<table(?:style|class|width|border|cellspacing|cellpadding)\s*=',
+          ).hasMatch(marker)) &&
       ['培养方案', '课程编号', '课程名称', '学分', '开设学期'].every(text.contains);
 }
 
@@ -892,6 +943,14 @@ AcademicJson _wordTrainingPlan(
   var visited = 0;
   // Word's broken span tags may form deep inline trees. Walk iteratively;
   // bound total nodes and nested tables instead of rejecting harmless spans.
+  // dataList is sometimes a layout table wrapping the whole Word file.
+  // Traverse its cells rather than flattening the document into one row.
+  final containers = <Element>{};
+  for (final course in document.querySelectorAll('#dataList table#mxh')) {
+    for (var p = course.parent; p != null; p = p.parent) {
+      if (p.localName == 'table') containers.add(p);
+    }
+  }
   final stack = <(Node, bool)>[(document.body!, false)];
   while (stack.isNotEmpty) {
     final (node, exit) = stack.removeLast();
@@ -919,7 +978,7 @@ AcademicJson _wordTrainingPlan(
       'embed',
     ].contains(tag))
       continue;
-    if (tag == 'table') {
+    if (tag == 'table' && !containers.contains(node)) {
       flush();
       final grid = academicTableGrid(node);
       blocks.add({
@@ -932,6 +991,9 @@ AcademicJson _wordTrainingPlan(
     final boundary =
         tag.startsWith('pstyle=') ||
         [
+          'caption',
+          'th',
+          'td',
           'p',
           'div',
           'section',

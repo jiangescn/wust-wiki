@@ -96,6 +96,7 @@ void main() {
     await tester.pumpAndSettle();
     final tomorrow = DateTime.now().toUtc().add(const Duration(hours: 32));
     source.arrival.complete({
+      'state': 'complete',
       'result': {
         'rows': [
           _row(

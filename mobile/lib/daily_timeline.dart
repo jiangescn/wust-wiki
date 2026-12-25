@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'wiki_style.dart';
+
 import 'package:flutter/material.dart';
 
 int? clockMinutes(String? value) {
@@ -16,6 +18,26 @@ String clockLabel(int minutes) =>
 
 typedef DailySegment = ({int start, int end, Color color});
 
+bool periodInProgress(int? start, int? end, int now) =>
+    start != null && end != null && start <= now && now < end;
+
+// Decide once for the whole day, before the collapsed list hides any rows.
+({int? nextStart, bool inClass}) dailyTiming(
+  List<DailySegment> segments,
+  int now,
+) {
+  int? nextStart;
+  var inClass = false;
+  for (final slot in segments) {
+    if (slot.start >= slot.end) continue;
+    if (periodInProgress(slot.start, slot.end, now)) inClass = true;
+    if (slot.start > now && (nextStart == null || slot.start < nextStart)) {
+      nextStart = slot.start;
+    }
+  }
+  return (nextStart: nextStart, inClass: inClass);
+}
+
 class DailyTimeline extends StatelessWidget {
   const DailyTimeline({required this.segments, required this.now, super.key});
 
@@ -31,17 +53,22 @@ class DailyTimeline extends StatelessWidget {
     final last = segments.map((segment) => segment.end).reduce(math.max);
     final start = (first - 15).clamp(0, 1440) ~/ 60 * 60;
     final end = ((last + 15 + 59) ~/ 60 * 60).clamp(start + 60, 1440);
-    final track = colors.outlineVariant;
+    final classic = WikiStyle.classic(context);
+    final track = classic
+        ? colors.outlineVariant
+        : colors.surfaceContainerHighest;
     final current = now >= start && now <= end;
     final text = theme.textTheme.labelSmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, top: 4),
+      padding: classic
+          ? const EdgeInsets.only(bottom: 12, top: 4)
+          : const EdgeInsets.fromLTRB(10, 0, 10, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (current)
+          if (classic && current)
             Text(
               '现在 ${clockLabel(now)}',
               style: text?.copyWith(color: colors.onPrimaryContainer),
@@ -61,7 +88,7 @@ class DailyTimeline extends StatelessWidget {
                         left: 0,
                         right: 0,
                         top: 13,
-                        height: 3,
+                        height: classic ? 3 : 5,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: track,
@@ -74,13 +101,15 @@ class DailyTimeline extends StatelessWidget {
                           left: x(segment.start),
                           width: x(segment.end) - x(segment.start),
                           top: 10,
-                          height: 9,
+                          height: classic ? 9 : 11,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: segment.end <= now
                                   ? segment.color.withValues(alpha: .54)
                                   : segment.color,
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(
+                                classic ? 4 : 8,
+                              ),
                             ),
                           ),
                         ),
@@ -104,9 +133,17 @@ class DailyTimeline extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(clockLabel(start), style: text),
-              if (MediaQuery.textScalerOf(context).scale(12) <= 19 &&
-                  end - start >= 180)
-                Text(clockLabel((start + end) ~/ 2), style: text),
+              if (MediaQuery.textScalerOf(context).scale(12) <= 19)
+                if (current && !classic)
+                  Text(
+                    '现在 ${clockLabel(now)}',
+                    style: text?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  )
+                else if (end - start >= 180)
+                  Text(clockLabel((start + end) ~/ 2), style: text),
               Text(clockLabel(end), style: text),
             ],
           ),

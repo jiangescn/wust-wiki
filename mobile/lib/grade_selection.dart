@@ -1,4 +1,7 @@
+import 'balanced_text.dart';
+import 'wiki_style.dart';
 import 'blog_surface.dart';
+import 'expressive.dart';
 import 'archive_motion.dart';
 import 'grade_course_summary.dart';
 import 'dart:convert';
@@ -87,10 +90,14 @@ class _GradeState extends State<GradeSelection> {
     }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final entries = groups.entries.toList();
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
+    final summary = context.design.resolve(
+      ColorZone.gpa,
+      scheme,
+      fill: scheme.panel,
+      fallbackAccent: blogTint(context, 266),
     );
+    final classic = WikiStyle.classic(context);
+    final entries = groups.entries.toList();
     return Scaffold(
       appBar: AppBar(title: WikiPageTitle('绩点计算', mark: widget.mark)),
       bottomNavigationBar: widget.onManual == null
@@ -103,7 +110,13 @@ class _GradeState extends State<GradeSelection> {
             child: ContentReveal.grouped(
               BlogPanel(
                 ListTile(
-                  leading: const BlogIcon(Icons.calculate_outlined, hue: 266),
+                  leading: classic
+                      ? const BlogIcon(Icons.calculate_outlined, hue: 266)
+                      : const ExpressiveBadge(
+                          Icons.calculate_rounded,
+                          hue: 266,
+                          size: 54,
+                        ),
                   title: ArchivePart(
                     travel: const Offset(-8, 0),
                     child: Column(
@@ -112,7 +125,7 @@ class _GradeState extends State<GradeSelection> {
                         Text(
                           '加权平均绩点',
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                            color: summary.muted,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -120,11 +133,17 @@ class _GradeState extends State<GradeSelection> {
                           credits == 0
                               ? '—'
                               : (sum / credits).toStringAsFixed(2),
-                          style: theme.textTheme.headlineLarge?.copyWith(
-                            color: blogTint(context, 266),
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+                          style:
+                              (classic
+                                      ? theme.textTheme.headlineLarge
+                                      : theme.textTheme.displaySmall)
+                                  ?.copyWith(
+                                    color: summary.emphasis,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                         ),
                       ],
                     ),
@@ -134,17 +153,18 @@ class _GradeState extends State<GradeSelection> {
                     end: 1,
                     axis: ArchiveRevealAxis.vertical,
                     travel: const Offset(0, 5),
-                    child: Text(
+                    child: BalancedText(
                       (credits == 0
                               ? '请选择可计入的课程'
                               : '选中 ${chosen.length} 门 · ${credits.toString().replaceFirst(RegExp(r'\.0$'), '')} 学分') +
                           (skipped > 0 ? ' · $skipped 条缺少有效学分或绩点' : ''),
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                        color: summary.muted,
                       ),
                     ),
                   ),
                 ),
+                zone: ColorZone.gpa,
                 hue: 266,
                 padding: EdgeInsets.zero,
               ),
@@ -156,15 +176,20 @@ class _GradeState extends State<GradeSelection> {
               ListView.separated(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
                 itemCount: entries.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => SizedBox(height: classic ? 8 : 3),
                 itemBuilder: (_, index) {
                   final e = entries[index];
                   return ArchivePart.staggered(
                     index,
                     child: Material(
-                      color: scheme.surface,
-                      shape: shape.copyWith(
-                        side: BorderSide(color: scheme.outlineVariant),
+                      color: classic ? scheme.surface : scheme.panel,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: classic
+                            ? BorderRadius.circular(16)
+                            : segmentCorners(index, entries.length),
+                        side: classic
+                            ? BorderSide(color: scheme.outlineVariant)
+                            : BorderSide.none,
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Column(
@@ -175,7 +200,13 @@ class _GradeState extends State<GradeSelection> {
                             MergeSemantics(
                               child: Ink(
                                 color: chosen[e.key] == i
-                                    ? scheme.primary.withValues(alpha: .035)
+                                    ? classic
+                                          ? scheme.primary.withValues(
+                                              alpha: .035,
+                                            )
+                                          : scheme
+                                                .accent(266)
+                                                .withValues(alpha: .09)
                                     : null,
                                 child: InkWell(
                                   onTap: () =>
@@ -187,7 +218,10 @@ class _GradeState extends State<GradeSelection> {
                                     ),
                                     child: GradeCourseSummary(
                                       r,
-                                      color: blogTint(context, 266),
+                                      color: readableAccent(
+                                        scheme.panel,
+                                        summary.accent,
+                                      ),
                                       primary: GradeMetric.point,
                                       showAttempt: true,
                                       trailing: Checkbox(
@@ -195,8 +229,12 @@ class _GradeState extends State<GradeSelection> {
                                         materialTapTargetSize:
                                             MaterialTapTargetSize.shrinkWrap,
                                         value: chosen[e.key] == i,
-                                        activeColor: scheme.primary,
-                                        checkColor: scheme.onPrimary,
+                                        activeColor: summary.accentChanged
+                                            ? summary.accent
+                                            : scheme.primary,
+                                        checkColor: summary.accentChanged
+                                            ? summary.onAccent
+                                            : scheme.onPrimary,
                                         onChanged: (yes) =>
                                             choose(e.key, i, yes == true),
                                       ),

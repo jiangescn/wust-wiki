@@ -33,6 +33,6 @@ export function buildNavigationIcons(navigation) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const data = JSON.parse(readFileSync(nativeData, 'utf8'))
-  data.navigationIcons = buildNavigationIcons(data.navigation)
+  data.navigationIcons = buildNavigationIcons([...data.navigation, { icon: 'search', links: data.shortcuts ?? [] }])
   writeFileSync(nativeData, JSON.stringify(data))
 }

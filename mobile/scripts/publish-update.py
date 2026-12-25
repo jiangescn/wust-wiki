@@ -8,6 +8,9 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from zipfile import ZipFile
+
+from reader_images import INDEX, reader_images
 
 ABIS = ("arm64-v8a", "x86_64")
 PACKAGE_NAME = "com.wustacm.wiki"
@@ -42,8 +45,16 @@ def stage(args):
         "notes": notes,
         "artifacts": {},
     }
+    images = reader_images()
     for abi in ABIS:
         apk = args.apk_dir / f"app-{abi}-release.apk"
+        with ZipFile(apk) as package:
+            if package.read("assets/reader-images.properties") != INDEX.read_bytes():
+                raise ValueError(f"Incorrect reader image versions in {apk.name}")
+            for path in images:
+                asset = "assets/wiki-reader/r" + path.replace("/", "/r") + ".bin"
+                if asset in package.namelist() or "assets/wiki-reader.zip" in package.namelist():
+                    raise ValueError(f"Unexpected bundled reader image or ZIP in {apk.name}")
         badging = checked(args.aapt, "dump", "badging", str(apk))
         identity = re.search(
             r"^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'",
@@ -89,9 +100,9 @@ def download_public(url, destination):
         raise ValueError(result.stderr.strip() or f"Could not download {url}.")
 
 
-def verify_apk(artifact):
+def verify_file(artifact):
     with tempfile.TemporaryDirectory() as tmp:
-        local = Path(tmp) / "release.apk"
+        local = Path(tmp) / "download"
         url = artifact["url"]
         download_public(url, local)
         if local.stat().st_size != artifact["size"]:
@@ -111,11 +122,19 @@ def verify_manifest(manifest):
             raise ValueError("Public update feed does not match this release.")
 
 
+def image_artifacts():
+    for file, size, digest in reader_images().values():
+        name = f"media/{digest}/{file.name}"
+        yield file, name, {"url": f"{PUBLIC_BASE}/{name}", "size": size, "sha256": digest}
+
+
 def verify(args):
     manifest = json.loads((args.release / "latest.json").read_text(encoding="utf-8"))
     verify_manifest(manifest)
+    for _, _, image in image_artifacts():
+        verify_file(image)
     for abi in ABIS:
-        verify_apk(manifest["artifacts"][abi])
+        verify_file(manifest["artifacts"][abi])
     print(f"Verified Android {manifest['versionName']} on R2.")
 
 
@@ -144,17 +163,25 @@ def publish(args):
         else:
             raise ValueError(current.stderr.strip() or "Could not read the current update feed.")
 
-    for abi in ABIS:
-        artifact = manifest["artifacts"][abi]
-        name = f"WUST-Wiki-{version}-{abi}.apk"
+    def publish_file(file, key, mime, artifact):
         upload = run(
-            *s3, "put-object", "--bucket", args.bucket, "--key", f"wiki/{version}/{name}",
-            "--body", str(args.release / name), "--content-type", "application/vnd.android.package-archive",
+            *s3, "put-object", "--bucket", args.bucket, "--key", f"wiki/{key}",
+            "--body", str(file), "--content-type", mime,
             "--cache-control", "public, max-age=31536000, immutable", "--if-none-match", "*",
         )
         if upload.returncode and "(PreconditionFailed)" not in upload.stderr and "(412)" not in upload.stderr:
-            raise ValueError(upload.stderr.strip() or f"Could not upload {name}.")
-        verify_apk(artifact)
+            raise ValueError(upload.stderr.strip() or f"Could not upload {key}.")
+        verify_file(artifact)
+
+    # Keep each released image reachable even after a website update. Only switch
+    # the update feed when the images and both APKs have passed public readback.
+    for file, key, image in image_artifacts():
+        mime = "image/jpeg" if file.suffix == ".jpg" else "image/png"
+        publish_file(file, key, mime, image)
+    for abi in ABIS:
+        name = f"WUST-Wiki-{version}-{abi}.apk"
+        publish_file(args.release / name, f"{version}/{name}", "application/vnd.android.package-archive",
+                     manifest["artifacts"][abi])
 
     checked(
         *s3, "put-object", "--bucket", args.bucket, "--key", LATEST_KEY, "--body", str(manifest_path),

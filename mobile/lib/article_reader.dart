@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'delayed_loading.dart';
 import 'wiki_motion.dart';
 
 class ArticleReader extends StatefulWidget {
@@ -13,37 +12,24 @@ class ArticleReader extends StatefulWidget {
 }
 
 class _ReaderState extends State<ArticleReader> {
-  Animation<double>? route;
   MethodChannel? channel;
   bool? dark;
-  bool ready = false, failed = false, entered = false;
+  bool presenting = false, ready = false, failed = false;
+  bool get entered => ModalRoute.of(context)?.animation?.isCompleted ?? true;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final nextDark = Theme.of(context).brightness == Brightness.dark;
     if (ready && WikiMotion.reduced(context)) {
-      channel?.invokeMethod('playText', true);
+      channel?.invokeMethod('reduceMotion');
     }
     if (dark != null && dark != nextDark)
       channel?.invokeMethod('theme', nextDark);
     dark = nextDark;
-    final next = ModalRoute.of(context)?.animation;
-    if (route != next) {
-      route?.removeStatusListener(status);
-      route = next;
-      next?.addStatusListener(status);
-    }
-    if (next == null || next.isCompleted) entered = true;
-  }
-
-  void status(AnimationStatus s) {
-    if (mounted && !entered && s == AnimationStatus.completed)
-      setState(() => entered = true);
   }
 
   @override
   void dispose() {
-    route?.removeStatusListener(status);
     channel?.setMethodCallHandler(null);
     super.dispose();
   }
@@ -59,16 +45,20 @@ class _ReaderState extends State<ArticleReader> {
     ch.setMethodCallHandler((call) async {
       if (!mounted) return;
       if (call.method == 'open') {
-        widget.open(call.arguments as String);
-      } else if (call.method == 'ready' && !failed && !ready) {
+        if (entered &&
+            ready &&
+            !failed &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          widget.open(call.arguments as String);
+        }
+      } else if (call.method == 'prepared' && !failed && !presenting) {
+        presenting = true;
+        await ch.invokeMethod('playText', WikiMotion.reduced(context));
+      } else if (call.method == 'ready' && presenting && !failed && !ready) {
         setState(() => ready = true);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && ready) {
-            ch.invokeMethod('playText', WikiMotion.reduced(context));
-          }
-        });
       } else if (call.method == 'error') {
         setState(() {
+          presenting = false;
           failed = true;
           ready = false;
         });
@@ -81,19 +71,22 @@ class _ReaderState extends State<ArticleReader> {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      if (entered)
-        IgnorePointer(
-          ignoring: !ready,
-          child: ExcludeSemantics(
-            excluding: !ready,
-            child: AndroidView(
-              viewType: 'wiki/article',
-              creationParamsCodec: const StandardMessageCodec(),
-              creationParams: {'path': widget.path, 'dark': dark},
-              onPlatformViewCreated: connect,
-            ),
-          ),
+      // Prepare the first WebView frame while the existing page slides in.
+      // Keep gestures and accessibility focus on the route until it settles.
+      AnimatedBuilder(
+        animation:
+            ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation,
+        builder: (context, child) => IgnorePointer(
+          ignoring: !ready || !entered,
+          child: ExcludeSemantics(excluding: !ready || !entered, child: child),
         ),
+        child: AndroidView(
+          viewType: 'wiki/article',
+          creationParamsCodec: const StandardMessageCodec(),
+          creationParams: {'path': widget.path, 'dark': dark},
+          onPlatformViewCreated: connect,
+        ),
+      ),
       if (failed)
         ColoredBox(
           color: Theme.of(context).scaffoldBackgroundColor,
@@ -108,7 +101,9 @@ class _ReaderState extends State<ArticleReader> {
           ),
         )
       else if (!ready)
-        const DelayedLoading(child: WikiSkeleton(article: true)),
+        // Keep one opaque surface throughout the slide and layout. A timer
+        // would flash a skeleton on pages that finish just after its cutoff.
+        const WikiSkeleton(article: true),
     ],
   );
 }

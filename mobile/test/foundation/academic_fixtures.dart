@@ -176,6 +176,22 @@ String academicStudentFixture() =>
       return '<td>${fields['$r,$c'] ?? ''}</td>';
     }).join()}</tr>').join()}</table>';
 
+// Malformed Word openings and an outer dataList layout table. All data is synthetic.
+const academicMixedPlanFixture = '''
+      <table id="dataList"><caption>示例培养方案</caption><tr><td>
+      <pstyle="font-family:Calibri">培养目标与毕业要求</p>
+      <tableclass="MsoNormalTable"><tr><td>培养目标</td><td>毕业要求</td></tr>
+      <tr><td></td><td>√</td></tr></table>
+      <p>课程设置总表</p>
+      <tableclass="MsoNormalTable" id="mxh">
+      <tr><tdrowspan="2">课程编号</td><tdrowspan="2">课程名称</td>
+      <tdrowspan="2">学分</td><tdcolspan="2">学时分类</td><tdrowspan="2">开设学期</td></tr>
+      <tr><td>讲课学时</td><td>实验学时</td></tr>
+      <tr><td>TEST01</td><td>示例课程</td><td>3</td><td>32</td><td>16</td><td>1</td></tr>
+      <tr><tdcolspan="2">小计</td><td>3</td><td>32</td><td>16</td><td></td></tr>
+      </table><p>总表后还有专业说明</p></td></tr></table>
+    ''';
+
 String academicTrainingFixture({String span = '2'}) =>
     '''<table id="dataList"><caption>合成培养方案</caption><tr><td><p>合成说明</p>
 <table id="mxh"><tr><th>课程编号</th><th>课程名称</th><th>学分</th><th>开设学期</th><th>类别</th></tr>

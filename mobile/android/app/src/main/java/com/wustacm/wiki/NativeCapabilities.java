@@ -12,10 +12,6 @@ import com.google.zxing.BinaryBitmap;
 import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
-import com.google.android.gms.tasks.Tasks;
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.text.*;
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import org.json.*;
 import javax.crypto.*;
 import javax.crypto.spec.*;
@@ -280,14 +276,6 @@ final class NativeCapabilities implements AutoCloseable {
             }
             case "otpQr": return otpQr(args);
             case "raster": return raster(args);
-            case "ocr": {
-                byte[] data=bytes(args,"data"); Bitmap bitmap=BitmapFactory.decodeByteArray(data,0,data.length);
-                if(bitmap==null) throw new IOException();
-                try(TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)) {
-                    Text text=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)),30,TimeUnit.SECONDS);
-                    return new JSONObject().put("text",text.getText().replace("\n",""));
-                } finally { bitmap.recycle(); }
-            }
             case "decodeText": {
                 String charset=args.getString("charset").toUpperCase(Locale.ROOT);
                 if(!Arrays.asList("GB18030","GBK","GB2312").contains(charset)) throw new IllegalArgumentException();

@@ -5,13 +5,12 @@ import '../../lib/foundation/academic_queries.dart';
 import '../../lib/foundation/transport.dart';
 import 'academic_fixtures.dart';
 
-typedef RequestCheck =
-    void Function(
-      Uri uri,
-      String method,
-      Map<String, String>? form,
-      Map<String, String> headers,
-    );
+typedef RequestCheck = void Function(
+  Uri uri,
+  String method,
+  Map<String, String>? form,
+  Map<String, String> headers,
+);
 
 class AcademicReply {
   AcademicReply(
@@ -148,9 +147,8 @@ Future<void> main() async {
         },
       ),
     ]);
-    final result = await AcademicQueries(
-      fake,
-    ).query('grades', options: {'courseName': '合成+课程'});
+    final result = await AcademicQueries(fake)
+        .query('grades', options: {'courseName': '合成+课程'});
     expect(result['courses'].length == 2, 'Retakes retained');
     fake.close();
   });
@@ -159,9 +157,9 @@ Future<void> main() async {
       AcademicReply(academicGradeFormFixture()),
     ]);
     await rejects(
-      () => AcademicQueries(
-        fake,
-      ).query('grades', options: {'termID': 'not-offered'}),
+      () =>
+          AcademicQueries(fake)
+              .query('grades', options: {'termID': 'not-offered'}),
       'invalid_query',
     );
     expect(fake.sent == 1, 'No invalid POST');
@@ -316,9 +314,8 @@ Future<void> main() async {
           },
         ),
       ]);
-      final result = await AcademicQueries(
-        fake,
-      ).query('raw-schedule', options: {'week': '2'});
+      final result = await AcademicQueries(fake)
+          .query('raw-schedule', options: {'week': '2'});
       expect(result['files'].length == 3, 'Three captures');
       expect(
         utf8.decode(base64Decode(result['files'][0]['base64'])) == entry,
@@ -331,6 +328,61 @@ Future<void> main() async {
       fake.close();
     },
   );
+  await test('the personal plan endpoint retains nested Word grids', () async {
+    final fake = AcademicFakeTransport([
+      AcademicReply(academicMixedPlanFixture),
+    ]);
+    try {
+      final result = await AcademicQueries(fake).query('training-plan');
+      final tables = (result['blocks'] as List)
+          .where((block) => block['type'] == 'table')
+          .map((block) => block['grid'] as List)
+          .toList();
+      expect(
+        fake.sent == 1 && tables.length == 2,
+        'One request and two distinct tables',
+      );
+      expect(tables.first.last[1] == '√', 'Ancillary marks keep their column');
+      expect(
+        tables.last[2][0] == 'TEST01',
+        'The nested course grid reaches the reader',
+      );
+      expect(
+        tables.last[2][3] == '32' && tables.last[2][4] == '16',
+        'Both teaching-hour columns are still present',
+      );
+    } finally {
+      fake.close();
+    }
+  });
+  await test('large plans keep directories and folded Word cells off-thread', () async {
+    final article = '<p>合成的中英文说明，包含换行与附录。</p>' * 1600;
+    final fake = AcademicFakeTransport([
+      AcademicReply(
+        '<html><body><a href="/jsxsd/pyfa/detail?id=fixture">目录</a>$academicMixedPlanFixture$article</body></html>',
+      ),
+    ]);
+    try {
+      final result = await AcademicQueries(fake).query('training-plan');
+      final tables = (result['blocks'] as List)
+          .where((part) => part['type'] == 'table')
+          .toList();
+      expect(
+        fake.sent == 1 && result['actions'].length == 1,
+        'Only one request and the original directory',
+      );
+      expect(
+        tables.length == 2 && tables.last['grid'][2][0] == 'TEST01',
+        'Large course table',
+      );
+      expect(
+        (result['blocks'] as List).last['text'].contains('附录'),
+        'Last paragraph',
+      );
+    } finally {
+      fake.close();
+    }
+  });
   await test('training plan local filter and directory validation', () async {
     final fake = AcademicFakeTransport([
       AcademicReply(academicTrainingFixture()),
@@ -375,84 +427,79 @@ Future<void> main() async {
     );
     bad.close();
   });
-  await test(
-    'training form keeps hidden fields and validates reflected filters',
-    () async {
-      String form(String value) =>
-          '<form id="planQuery" method="post" action="/jsxsd/pyfa/topyfamx"><input type="hidden" name="csrf" value="A+B&amp;中"><select name="major"><option value="a" ${value == 'a' ? 'selected' : ''}>合成专业甲</option><option value="b" ${value == 'b' ? 'selected' : ''}>合成专业乙</option></select></form>';
-      final initial = AcademicFakeTransport([AcademicReply(form('a'))]);
-      final initialResult = await AcademicQueries(
-        initial,
-      ).query('training-plan');
-      expect(
-        initial.sent == 1 &&
-            initialResult['controls'].length == 1 &&
-            initialResult['rows'].isEmpty,
-        'Initial form does not submit',
-      );
-      initial.close();
-      final hidden = AcademicFakeTransport([AcademicReply(form('a'))]);
-      await rejects(
-        () => AcademicQueries(hidden).query(
-          'training-plan',
-          options: {
-            'fields': {'csrf': 'override'},
-          },
-        ),
-        'invalid_query',
-      );
-      hidden.close();
-      final topLevel = AcademicFakeTransport([
-        AcademicReply(form('a')),
-        AcademicReply(form('b') + academicTrainingFixture()),
-      ]);
-      expect(
-        (await AcademicQueries(
-              topLevel,
-            ).query('training-plan', options: {'major': 'b'}))['rows'].length ==
-            3,
-        'Top-level UI control option',
-      );
-      topLevel.close();
-      final fake = AcademicFakeTransport([
-        AcademicReply(form('a')),
-        AcademicReply(
-          form('b') + academicTrainingFixture(),
-          check: (uri, method, fields, headers) {
-            expect(
-              fields!['csrf'] == 'A+B&中' && fields['major'] == 'b',
-              'Training POST',
-            );
-          },
-        ),
-      ]);
-      expect(
-        (await AcademicQueries(fake).query(
-              'training-plan',
-              options: {
-                'fields': {'major': 'b'},
-              },
-            ))['rows'].length ==
-            3,
-        'Training query',
-      );
-      fake.close();
-      final stale = AcademicFakeTransport([
-        AcademicReply(form('a')),
-        AcademicReply(form('a') + academicTrainingFixture()),
-      ]);
-      await rejects(
-        () => AcademicQueries(stale).query(
-          'training-plan',
-          options: {
-            'fields': {'major': 'b'},
-          },
-        ),
-        'selection_not_reflected',
-      );
-      stale.close();
-    },
-  );
+  await test('training form keeps hidden fields and validates reflected filters', () async {
+    String form(String value) =>
+        '<form id="planQuery" method="post" action="/jsxsd/pyfa/topyfamx"><input type="hidden" name="csrf" value="A+B&amp;中"><select name="major"><option value="a" ${value == 'a' ? 'selected' : ''}>合成专业甲</option><option value="b" ${value == 'b' ? 'selected' : ''}>合成专业乙</option></select></form>';
+    final initial = AcademicFakeTransport([AcademicReply(form('a'))]);
+    final initialResult = await AcademicQueries(initial).query('training-plan');
+    expect(
+      initial.sent == 1 &&
+          initialResult['controls'].length == 1 &&
+          initialResult['rows'].isEmpty,
+      'Initial form does not submit',
+    );
+    initial.close();
+    final hidden = AcademicFakeTransport([AcademicReply(form('a'))]);
+    await rejects(
+      () => AcademicQueries(hidden).query(
+        'training-plan',
+        options: {
+          'fields': {'csrf': 'override'},
+        },
+      ),
+      'invalid_query',
+    );
+    hidden.close();
+    final topLevel = AcademicFakeTransport([
+      AcademicReply(form('a')),
+      AcademicReply(form('b') + academicTrainingFixture()),
+    ]);
+    expect(
+      (await AcademicQueries(
+            topLevel,
+          ).query('training-plan', options: {'major': 'b'}))['rows'].length ==
+          3,
+      'Top-level UI control option',
+    );
+    topLevel.close();
+    final fake = AcademicFakeTransport([
+      AcademicReply(form('a')),
+      AcademicReply(
+        form('b') + academicTrainingFixture(),
+        check: (uri, method, fields, headers) {
+          expect(
+            fields!['csrf'] == 'A+B&中' && fields['major'] == 'b',
+            'Training POST',
+          );
+        },
+      ),
+    ]);
+    expect(
+      (await AcademicQueries(fake).query(
+            'training-plan',
+            options: {
+              'fields': {'major': 'b'},
+            },
+          ))['rows'].length ==
+          3,
+      'Training query',
+    );
+    fake.close();
+    final stale = AcademicFakeTransport([
+      AcademicReply(form('a')),
+      AcademicReply(form('a') + academicTrainingFixture()),
+    ]);
+    await rejects(
+      () => AcademicQueries(stale).query(
+        'training-plan',
+        options: {
+          'fields': {'major': 'b'},
+        },
+      ),
+      'selection_not_reflected',
+    );
+    stale.close();
+  });
   print(
     'academic queries: $passed groups passed (fake transport; zero network calls)',
   );

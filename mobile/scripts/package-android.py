@@ -7,18 +7,74 @@ import shutil
 import subprocess
 import zipfile
 
-root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--preview', action='store_true', help='Package the separate home customization preview with the offline gallery and demo')
+root = Path(__file__).resolve().parents[2]
 parser.add_argument('--verification', type=Path, default=root / 'mobile/foundation-integration.md',
                     help='Verification record corresponding to the packaged APKs')
+parser.add_argument('--reader-ref', help='Include the source delta for a separately generated offline site in a preview source archive')
 args = parser.parse_args()
+if args.reader_ref and not args.preview:
+    parser.error('--reader-ref applies to the preview source archive only.')
 version = re.search(r'^version: ([^+]+)', (root / 'mobile/pubspec.yaml').read_text(encoding='utf-8'), re.M).group(1)
 output = root / 'dist/android'
 output.mkdir(parents=True, exist_ok=True)
+if args.preview:
+    version += '-m3e-dock.5'
 name = 'WUST-Wiki-' + version
 built = root / 'mobile/build/app/outputs/flutter-apk'
+reader_delta = b''
+reader_path = 'mobile/android/app/src/main/assets/wiki-reader.zip'
+if args.reader_ref:
+    # Keep changes confined to the source delivery. A separate site build can
+    # provide matching reader assets without overwriting the active web tree.
+    git = ['git', '-C', str(root), '-c', 'core.safecrlf=false']
+    rev = subprocess.check_output([*git, 'rev-parse', '--verify', '--end-of-options',
+                                   args.reader_ref + '^{commit}'], text=True).strip()
+    reader_delta = subprocess.check_output([
+        *git, 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--binary',
+        '-R', rev, '--', 'app', 'content', 'public', 'nuxt.config.ts', 'package.json',
+        'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'patches', 'server', 'scripts',
+        'tsconfig.json', 'content.config.ts', 'blog.config.ts', 'vendor',
+    ])
+    if reader_delta:
+        subprocess.run([*git, 'apply', '--check', '-'], input=reader_delta, check=True)
 artifacts = []
-for suffix, filename in [('', 'app-release.apk'), ('-arm64-v8a', 'app-arm64-v8a-release.apk'), ('-x86_64', 'app-x86_64-release.apk')]:
+apks = [('', 'app-release.apk'), ('-arm64-v8a', 'app-arm64-v8a-release.apk'), ('-x86_64', 'app-x86_64-release.apk')]
+report = root / 'mobile/migration/dock-compact.md' if args.preview else args.verification
+gallery = root / 'mobile/verification/dock/index.html'
+motion = gallery.with_name('motion.mp4')
+menu_motion = gallery.with_name('menu.mp4')
+if args.preview and not all(f.is_file() for f in (gallery, motion, menu_motion, report)):
+    parser.error('Render all three looks and run build-expressive-preview.py --dock first.')
+
+
+def contains(manifest, value):
+    return any(value.encode(encoding) in manifest for encoding in ('utf-16-le', 'utf-8'))
+
+
+# Both build modes share Gradle's output directory. Check all three before copying
+# any APK so stale splits cannot be delivered as the other application.
+for _, filename in apks:
+    with zipfile.ZipFile(built / filename) as apk:
+        manifest = apk.read('AndroidManifest.xml')
+        if args.reader_ref:
+            with zipfile.ZipFile(root / reader_path) as reader:
+                assets = {
+                    'assets/wiki-reader/r' + item.filename.replace('/', '/r') + '.bin': item
+                    for item in reader.infolist() if not item.is_dir()
+                }
+                packed = {key for key in apk.namelist() if key.startswith('assets/wiki-reader/')}
+                if not assets or packed != assets.keys() or 'assets/wiki-reader.zip' in apk.namelist():
+                    parser.error(f'Offline reader entry mismatch in {filename}.')
+                for key, item in assets.items():
+                    if apk.read(key) != reader.read(item):
+                        parser.error(f'Offline reader changed in {filename}: {item.filename}')
+    if contains(manifest, 'com.wustacm.wiki.preview') != args.preview or not contains(manifest, 'com.wustacm.wiki'):
+        parser.error(f'{filename} has the wrong application ID for this package.')
+    if args.preview and not contains(manifest, version):
+        parser.error(f'Rebuild {filename} for preview version {version}.')
+for suffix, filename in apks:
     target = output / (name + suffix + '.apk')
     shutil.copyfile(built / filename, target)
     artifacts.append(target)
@@ -60,9 +116,24 @@ with zipfile.ZipFile(source, 'w', zipfile.ZIP_DEFLATED) as archive:
         if path.name == 'slider-location-isolation.png':
             continue  # Live public CAPTCHA image is a diagnosis artifact, not app source.
         archive.write(path, Path('wust-wiki') / relative)
+    if args.reader_ref:
+        if ('wust-wiki/' + reader_path) not in archive.namelist():
+            archive.write(root / reader_path, 'wust-wiki/' + reader_path)
+        if reader_delta:
+            archive.writestr('wust-wiki/reader-site.patch', reader_delta)
 artifacts.append(source)
 verification = output / (name + '-verification.md')
-shutil.copyfile(args.verification, verification)
+shutil.copyfile(report, verification)
+if args.preview:
+    preview = output / (name + '-preview.html')
+    shutil.copyfile(gallery, preview)
+    artifacts.append(preview)
+    demo = output / (name + '-motion.mp4')
+    shutil.copyfile(motion, demo)
+    artifacts.append(demo)
+    menu_demo = output / (name + '-menu.mp4')
+    shutil.copyfile(menu_motion, menu_demo)
+    artifacts.append(menu_demo)
 artifacts.append(verification)
 checksums = []
 for path in artifacts:

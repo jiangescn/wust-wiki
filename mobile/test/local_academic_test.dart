@@ -7,6 +7,10 @@ import 'package:wust_wiki/local_academic.dart';
 import 'package:wust_wiki/school_key_reminder.dart';
 import 'package:wust_wiki/foundation/client.dart';
 import 'package:wust_wiki/foundation/transport.dart';
+import 'package:wust_wiki/foundation/academic_parsers.dart';
+import 'package:wust_wiki/grade_results.dart';
+import 'package:wust_wiki/week.dart';
+import 'foundation/academic_fixtures.dart';
 
 class FakeFoundation implements FoundationApi {
   FakeFoundation(this.handler, {this.savedKey = true, this.savedOtp = true});
@@ -354,6 +358,101 @@ void main() {
     });
   }
 
+  for (final resource in ['schedule', 'grades', 'credits']) {
+    testWidgets('$resource 认证可取消，失败后重试成功回到原任务', (tester) async {
+      await tester.runAsync(() async => await nativeData);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      messenger.setMockMethodCallHandler(
+        platform,
+        (call) async =>
+            call.method == 'restore' ? {'localAvailable': true} : null,
+      );
+      var logins = 0;
+      final queries = <String>[];
+      final store = AcademicStore(
+        foundation: FakeFoundation((input) async {
+          if (input['action'] == 'login') {
+            if (++logins == 1)
+              throw const FoundationException('query_failed', '模拟请求失败');
+            return {
+              'state': 'authenticated',
+              'unifiedVerified': true,
+              'academicVerified': true,
+            };
+          }
+          final query = input['resource'] as String;
+          if (query == 'credits' && logins == 0) {
+            throw const FoundationException('login_required', '登录后查看主修进度');
+          }
+          queries.add(query);
+          return {
+            'state': 'complete',
+            'result': switch (query) {
+              'credits' => parseAcademicCredits(academicCreditsFixture()),
+              'schedule' => {'lessons': <Json>[]},
+              'grades' => {
+                'courses': <Json>[
+                  {'name': '合成课程', 'score': 93, 'term': academicTerm},
+                ],
+              },
+              _ => throw StateError(query),
+            },
+          };
+        }),
+      );
+      addTearDown(store.dispose);
+      await store.init();
+      final page = switch (resource) {
+        'schedule' => Scaffold(
+          body: ListenableBuilder(
+            listenable: store,
+            builder: (_, _) => WeekPage(store),
+          ),
+        ),
+        'grades' => AcademicQuery(store, 'grades'),
+        _ => FoundationResourcePage(store, 'credits', '主修进度'),
+      };
+      await tester.pumpWidget(MaterialApp(home: page));
+      await tester.pumpAndSettle();
+      Future<void> login() async {
+        await tester.tap(
+          find.text(resource == 'schedule' ? '登录并同步课表' : '学校统一认证'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(LocalAcademicLogin), findsOneWidget);
+        expect(find.textContaining('密码在本机加密保存'), findsOneWidget);
+      }
+
+      await login();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(LocalAcademicLogin), findsNothing);
+      expect(logins, 0);
+      await login();
+      await tester.enterText(find.byType(TextField).first, 'synthetic-account');
+      await tester.enterText(find.byType(TextField).last, 'synthetic-password');
+      await tester.ensureVisible(find.text('登录并保存'));
+      await tester.tap(find.text('登录并保存'));
+      await tester.pumpAndSettle();
+      expect(find.text('模拟请求失败'), findsOneWidget);
+      expect(logins, 1);
+      await tester.ensureVisible(find.text('登录并保存'));
+      await tester.tap(find.text('登录并保存'));
+      await tester.pumpAndSettle();
+      expect(logins, 2);
+      expect(find.byType(LocalAcademicLogin), findsNothing);
+      expect(queries.where((value) => value == resource), hasLength(1));
+      if (resource == 'schedule') expect(find.text('本学期暂无排课'), findsOneWidget);
+      if (resource == 'grades')
+        expect(find.byType(GradeResults), findsOneWidget);
+      if (resource == 'credits') expect(find.text('完成概览'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('首次登录说明耗时，慢请求期间保留当前步骤与取消入口', (tester) async {
     final pending = Completer<Json>();
     final store = AcademicStore(
@@ -364,7 +463,7 @@ void main() {
         home: LocalAcademicLogin(store, onLegacy: () {}, onClose: () {}),
       ),
     );
-    expect(find.text('首次登录需要连接学校并验证身份，耗时较长。'), findsOneWidget);
+    expect(find.textContaining('首次登录可能较慢'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'synthetic-account');
     await tester.enterText(find.byType(TextField).last, 'synthetic-password');
     await tester.tap(find.text('登录并保存'));

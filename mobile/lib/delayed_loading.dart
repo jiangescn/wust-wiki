@@ -3,10 +3,15 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 class DelayedLoading extends StatefulWidget {
-  const DelayedLoading({required this.child, this.startedAt, super.key});
+  const DelayedLoading({
+    required this.child,
+    this.startedAt,
+    this.placeholder = const SizedBox.shrink(),
+    super.key,
+  });
 
   final DateTime? startedAt;
-  final Widget child;
+  final Widget child, placeholder;
 
   @override
   State<DelayedLoading> createState() => _DelayedLoadingState();
@@ -37,5 +42,5 @@ class _DelayedLoadingState extends State<DelayedLoading> {
 
   @override
   Widget build(BuildContext context) =>
-      _visible ? widget.child : const SizedBox.shrink();
+      _visible ? widget.child : widget.placeholder;
 }

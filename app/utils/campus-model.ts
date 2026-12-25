@@ -28,7 +28,16 @@ export function parseCampusManifest(value: unknown, manifestUrl: string) {
 
 export async function fetchCampusResource(url: string, signal: AbortSignal, timeoutMs = 90000) {
   const timeout = AbortSignal.timeout(timeoutMs)
-  const response = await fetch(url, { signal: AbortSignal.any([signal, timeout]) })
+  // The Android reader has no public website origin. Its native asset handler
+  // can stream only the published model manifest and its versioned GLB parts.
+  const resource = new URL(url)
+  if (location.origin === 'https://appassets.androidplatform.net') {
+    if (resource.origin !== 'https://models.wust.club' || resource.username || resource.password
+      || resource.search || resource.hash || !resource.pathname.startsWith('/campus/'))
+      throw new Error('模型资源地址无效')
+    url = '/reader-model' + resource.pathname
+  }
+  const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.any([signal, timeout]) })
   if (!response.ok) throw new Error(`模型请求失败 HTTP ${response.status}`)
   return response.arrayBuffer()
 }

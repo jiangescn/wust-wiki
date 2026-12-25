@@ -76,6 +76,52 @@ ${List.generate(200, (_) => '<spanstyle="font-family:Calibri">合成行内</span
       'Term mapping',
     );
   });
+  check('odd weeks, mixed parity, late sections and group names', () {
+    for (final entry in {
+      '1-15单(周)[11-12节]': '1,3,5,7,9,11,13,15',
+      '1-5单，6-10双(周)[11-12节]': '1,3,5,6,8,10',
+      '1-5（双周）[11-12节]': '2,4',
+    }.entries) {
+      final data = parseAcademicSchedule(
+        academicScheduleFixture(
+          course:
+              '${academicCourse(time: entry.key)}'
+              '<font title="课程编号">DEMO</font><font title="分组名">B 组</font>',
+        ),
+        termID: academicTerm,
+      );
+      final lesson = data['lessons'].single;
+      expect(
+        lesson['weeks'] == entry.value && lesson['sections'] == '11,12',
+        'No week or section loss for ${entry.key}',
+      );
+      expect(
+        lesson['code'] == 'DEMO' && lesson['group'] == 'B 组',
+        'Class identity',
+      );
+    }
+    final grades = parseAcademicGrades(
+      academicTableFixture(
+        'dataList',
+        ['开课学期', '课程编号', '课程名称', '成绩', '分组名'],
+        [
+          [academicTerm, 'DEMO', '合成课', '62', 'B 组'],
+        ],
+      ),
+    );
+    expect(grades['courses'].single['group'] == 'B 组', 'Grade group');
+  });
+  check('unknown cell layout must not replace a cached schedule', () {
+    rejects(
+      () => parseAcademicSchedule(
+        academicScheduleFixture().replaceFirst(
+          'class="kbcontent"',
+          'class="new-format"',
+        ),
+        termID: academicTerm,
+      ),
+    );
+  });
   check('schedule exact dedupe retains different locations', () {
     final first = academicCourse(location: 'A'),
         second = academicCourse(location: 'B');
@@ -163,7 +209,7 @@ ${List.generate(200, (_) => '<spanstyle="font-family:Calibri">合成行内</span
     rejects(
       () => parseAcademicSchedule(
         academicScheduleFixture(
-          course: academicCourse(time: '1-9(单周)[01-02节]'),
+          course: academicCourse(time: '1-9(未知周)[01-02节]'),
         ),
         termID: academicTerm,
       ),
@@ -302,9 +348,21 @@ ${List.generate(200, (_) => '<spanstyle="font-family:Calibri">合成行内</span
         '<table id="dataList"><tr><th>课程名称</th></tr></table>',
       ),
     );
-    rejects(
-      () => parseAcademicGrades(academicGradesFixture() + '<p>共2页</p>'),
-      'unsupported_pagination',
+    for (final pager in [
+      '<p>共2页</p>',
+      '共 3 条记录',
+      '第 1 / 2 页',
+      '<button>下一页</button>',
+      '<a rel="next">›</a>',
+      '<input type="button" value="下一页">',
+    ]) {
+      rejects(
+        () => parseAcademicGrades(academicGradesFixture() + pager),
+        'unsupported_pagination',
+      );
+    }
+    parseAcademicGrades(
+      academicGradesFixture() + '共 2 条记录<button disabled>下一页</button>',
     );
     rejects(
       () => parseAcademicGrades(academicGradesFixture(), termID: '2025-2026-2'),

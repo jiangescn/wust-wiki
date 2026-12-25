@@ -60,6 +60,16 @@ void main() {
     expect(find.text('线性代数'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'cs01');
     await tester.pumpAndSettle();
+    expect(find.text('当前学期筛选下没有匹配课程'), findsOneWidget);
+    await tester.tap(find.text('在全部学期查看（1 门）'));
+    await tester.pumpAndSettle();
+    expect(find.text('数据结构与算法实验'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'cs01',
+    );
+    await tester.enterText(find.byType(TextField), 'NO-SUCH-COURSE');
+    await tester.pumpAndSettle();
     expect(find.text('没有符合条件的成绩'), findsOneWidget);
     await tester.tap(find.byTooltip('清空搜索'));
     await tester.pumpAndSettle();
