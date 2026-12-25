@@ -43,20 +43,26 @@ async function main() {
     const errors = []
     const map = '/images/campus/huangjiahu-campus-map.jpg'
     let requests = 0
-    for (const image of [map, '/images/campus/teach1.png']) {
+    const photo = '/images/campus/teach1.png'
+    const photoRequests = []
+    for (const image of [map, photo]) {
       assert.ok(!fs.existsSync(path.join(root, image)), image + ' should not be bundled')
     }
     page.on('pageerror', e => errors.push(e.message))
     await page.route('**/*', async route => {
       const url = new URL(route.request().url())
       if (url.origin !== origin) return route.abort()
-      if (url.pathname === map) {
-        requests++
+      if (url.pathname === photo || url.pathname === map) {
+        if (url.pathname === map) requests++
+        else photoRequests.push(url)
         if (!url.searchParams.has('retry')) {
           return route.fulfill({ status: 503, headers: { 'Cache-Control': 'no-store' }, body: '' })
         }
-        return route.fulfill({ contentType: 'image/jpeg', path: path.join(__dirname, '../../public', map) })
+        return route.fulfill({ contentType: url.pathname === map ? 'image/jpeg' : 'image/png',
+          path: path.join(__dirname, '../../public', url.pathname) })
       }
+      // Local-only builds display a photo while the model is unavailable.
+      if (url.pathname === '/models/campus/teach1.glb') return route.fulfill({ status: 503, body: '' })
       let file = path.join(root, decodeURIComponent(url.pathname))
       if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html')
       if (!fs.existsSync(file) || !fs.realpathSync(file).startsWith(root + path.sep)) {
@@ -107,6 +113,27 @@ async function main() {
     assert.ok(await page.locator('a[href="' + map + '"]').isVisible())
     assert.deepEqual(errors, [])
     console.log('PASS offline article, lazy map, failed download, retry and original link')
+
+    assert.equal(photoRequests.length, 0, 'Unrelated articles must not prefetch the photo')
+    await page.goto(origin + '/campus/map', { waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => window.wikiReaderPrepare?.(true, false))
+    await page.evaluate(() => window.wikiReaderPlay(true))
+    await page.locator('.campus-viewport').waitFor({ state: 'visible' })
+    if (fs.readFileSync(path.join(root, 'campus/map/index.html'), 'utf8').includes('src="' + photo + '"')) {
+      // ClientOnly swaps out the placeholder, leaving a single actionable retry.
+      await page.locator('.campus-scene').getByRole('button', { name: '图片加载失败，点此重试' }).waitFor()
+      assert.equal(await retry.count(), 1)
+      await retry.click()
+      await page.waitForFunction(path => document.querySelector('img[src*="' + path + '"]')?.naturalWidth > 0, photo)
+      assert.equal(photoRequests.filter(url => url.searchParams.has('retry')).length, 1)
+      assert.equal(await retry.count(), 0)
+      console.log('PASS teaching building photo fallback recovers with one retry button')
+    } else {
+      assert.equal(photoRequests.length, 0)
+      assert.ok(await page.getByRole('button', { name: '加载全校园' }).isVisible())
+      console.log('PASS model viewer stays idle without requesting the fallback photo')
+    }
+    assert.deepEqual(errors, [])
   } finally {
     await browser.close()
   }

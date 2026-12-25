@@ -17,6 +17,9 @@
   const failures = new WeakMap()
   document.addEventListener('error', ({ target: image }) => {
     if (!(image instanceof HTMLImageElement) || !image.src) return
+    // ClientOnly replaces this placeholder with CampusScene. Only the mounted
+    // photo should own a retry button, otherwise the placeholder leaves one behind.
+    if (image.closest('.campus-placeholder')) return
     const url = new URL(image.src)
     if (url.origin !== location.origin || !remoteImages.has(url.pathname) || failures.has(image)) return
     const retry = document.createElement('button')
