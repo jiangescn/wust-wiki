@@ -14,6 +14,7 @@ import 'exam_schedule.dart';
 import 'home_agenda.dart';
 import 'school_operation_status.dart';
 import 'wiki_dock.dart';
+import 'tab_deck.dart';
 import 'wiki_motion.dart';
 import 'wiki_settings.dart';
 import 'school_key_page.dart';
@@ -87,12 +88,23 @@ class _WikiAppState extends State<WikiApp> {
   }
 
   ThemeData theme(Brightness brightness) {
-    final base = appearance.classicStyle
-        ? classicTheme(brightness, customSeed: appearance.personalSeed)
-        : widget
-              .theme(brightness, systemSeed: appearance.seed)
-              .copyWith(pageTransitionsTheme: wikiPageTransitions);
     final design = appearance.design;
+    final theme = appearance.classicStyle
+        ? classicTheme(brightness, customSeed: appearance.personalSeed)
+        : widget.theme(brightness, systemSeed: appearance.seed);
+    final base =
+        appearance.classicStyle &&
+            design.transitions.forScene(MotionScene.pages) ==
+                PageEffect.automatic &&
+            !appearance.motionOff &&
+            design.transitions.speed == 1
+        ? theme
+        : theme.copyWith(
+            pageTransitionsTheme: wikiTransitionsFor(
+              design,
+              disabled: appearance.motionOff,
+            ),
+          );
     final bar = design.resolve(
       ColorZone.appBar,
       base.colorScheme,
@@ -169,16 +181,10 @@ class Dashboard extends StatefulWidget {
   State<Dashboard> createState() => _DashboardState();
 }
 
-class _DashboardState extends State<Dashboard>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
-  late final motion = AnimationController(
-    vsync: this,
-    duration: WikiMotion.enter,
-    value: 1,
-  );
+class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
+  final deck = GlobalKey<WikiTabDeckState>();
   static const tabs = WikiTab.values;
-  late final visitedTabs = {widget.initialTab};
-  late WikiTab tab = widget.initialTab, previous = widget.initialTab;
+  late WikiTab tab = widget.initialTab;
   final editingHome = ValueNotifier(false);
   WikiTab? returnTab;
   int todayRequest = 0;
@@ -209,7 +215,7 @@ class _DashboardState extends State<Dashboard>
     if (mounted) await _loadReminders();
   }
 
-  bool _liquid = false, _springTabs = false;
+  bool _liquid = false;
   // A hidden page keeps its exact widget subtree until selected again.
   // Store updates and the minute tick need only rebuild the visible page.
   final _tabBodies = <WikiTab, Widget>{};
@@ -221,24 +227,13 @@ class _DashboardState extends State<Dashboard>
     });
   }
 
-  late final pageSprings = WikiPageSprings(this, tabs.length, tab.index);
   double get _bottomSpace => WikiGlassDock.insetOf(context);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _dirtyTabs.addAll(tabs);
-    final liquid = WikiStyle.glass(context);
-    final springTabs =
-        !WikiStyle.classic(context) && !WikiMotion.reduced(context);
-    if (_liquid != liquid ||
-        _springTabs != springTabs ||
-        WikiMotion.reduced(context)) {
-      _liquid = liquid;
-      _springTabs = springTabs;
-      pageSprings.select(tab.index, animate: false);
-      motion.value = 1;
-    }
+    _liquid = WikiStyle.glass(context, GlassArea.dock);
   }
 
   final store = AcademicStore();
@@ -321,8 +316,7 @@ class _DashboardState extends State<Dashboard>
     timer?.cancel();
     updater.dispose();
     editingHome.dispose();
-    motion.dispose();
-    pageSprings.dispose();
+
     for (final c in scroll) {
       c.dispose();
     }
@@ -445,24 +439,12 @@ class _DashboardState extends State<Dashboard>
   }
 
   void choose(WikiTab next, {bool fromLink = false}) {
-    final reduced = WikiMotion.reduced(context);
     if (next == tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       returnTab = fromLink && next != WikiTab.home ? tab : null;
-      previous = tab;
       tab = next;
-      visitedTabs
-        ..remove(next)
-        ..add(next);
     });
-    if (_springTabs) {
-      pageSprings.select(tab.index);
-    } else if (reduced) {
-      motion.value = 1;
-    } else {
-      motion.forward(from: 0);
-    }
   }
 
   ColorScheme get colors => Theme.of(context).colorScheme;
@@ -1378,73 +1360,13 @@ class _DashboardState extends State<Dashboard>
     );
   }
 
-  Widget tabPlane(WikiTab i) {
-    final order = context.design.dock;
-    final active = i == tab;
-    final animation = _springTabs ? pageSprings.controllers[i.index] : motion;
-    if ((active && _dirtyTabs.remove(i)) || !_tabBodies.containsKey(i)) {
-      _tabBodies[i] = body(i);
+  Widget tabBody(WikiTab page) {
+    if (!_tabBodies.containsKey(page) ||
+        (page == tab && _dirtyTabs.contains(page))) {
+      _dirtyTabs.remove(page);
+      _tabBodies[page] = body(page);
     }
-    final soft = context.design.motion == MotionChoice.calm;
-    final page = ColoredBox(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: ArchiveMotionScope(
-        animation: animation,
-        enabled:
-            !_springTabs &&
-            active &&
-            !WikiMotion.reduced(context) &&
-            context.design.motion == MotionChoice.full,
-        child: _tabBodies[i]!,
-      ),
-    );
-    final direction = order.indexOf(tab) > order.indexOf(previous) ? 1.0 : -1.0;
-    // Focus, semantics, hero ownership and ticking change exactly once on
-    // selection. Only move the cached layer while the spring is in flight.
-    final owned = ExcludeFocus(
-      excluding: !active,
-      child: TickerMode(
-        enabled: active,
-        child: HeroMode(
-          enabled: active,
-          child: ExcludeSemantics(
-            excluding: !active,
-            child: IgnorePointer(
-              ignoring: !active,
-              child: RepaintBoundary(child: page),
-            ),
-          ),
-        ),
-      ),
-    );
-    return AnimatedBuilder(
-      key: ValueKey(i),
-      animation: animation,
-      child: owned,
-      builder: (_, child) {
-        final leaving = _springTabs
-            ? animation.value > .001
-            : i == previous && !motion.isCompleted;
-        return Offstage(
-          offstage: !active && !leaving,
-          child: ArchivePlaneTransition(
-            animation: !_springTabs && (active || leaving)
-                ? motion
-                : kAlwaysCompleteAnimation,
-            kind: _springTabs || active
-                ? ArchivePlaneKind.incoming
-                : ArchivePlaneKind.outgoing,
-            direction: direction,
-            child: WikiPageSprings.transform(
-              _springTabs ? animation.value : 1,
-              child!,
-              incoming: active,
-              calm: soft,
-            ),
-          ),
-        );
-      },
-    );
+    return _tabBodies[page]!;
   }
 
   @override
@@ -1469,10 +1391,7 @@ class _DashboardState extends State<Dashboard>
         extendBody: _liquid,
         body: ValueListenableBuilder<bool>(
           valueListenable: editingHome,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [for (final i in visitedTabs) tabPlane(i)],
-          ),
+          child: WikiTabDeck(key: deck, selected: tab, page: tabBody),
           builder: (_, editing, child) => SchoolKeyReminder(
             store,
             enabled: !loggingIn && !editing,
@@ -1484,6 +1403,9 @@ class _DashboardState extends State<Dashboard>
           child: WikiDock(
             index: activeSlot < 0 ? order.indexOf(tab) : activeSlot,
             onSelected: _selectSlot,
+            onScrub: (slot) => deck.currentState?.scrub(slot),
+            onScrubEnd: (slot, velocity) =>
+                deck.currentState?.finish(slot, velocity),
           ),
           builder: (_, editing, bar) => WikiDockVisibility(
             hidden: editing,

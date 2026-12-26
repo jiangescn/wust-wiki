@@ -2,6 +2,7 @@ import 'style_example.dart';
 import 'wiki_motion.dart';
 import 'wiki_glass.dart';
 import 'dock_editor.dart';
+import 'motion_editor.dart';
 
 import 'package:flutter/material.dart';
 
@@ -15,6 +16,7 @@ import 'wiki_style.dart';
 class DesignEditor extends StatefulWidget {
   const DesignEditor({
     required this.initial,
+    this.lowPerformance = false,
     this.layout = const HomeLayout(),
     this.systemSeed,
     required this.systemColor,
@@ -23,6 +25,7 @@ class DesignEditor extends StatefulWidget {
   });
 
   final WikiDesign initial;
+  final bool lowPerformance;
   final HomeLayout layout;
   final Color? systemSeed;
   final bool systemColor;
@@ -71,7 +74,10 @@ class _DesignEditorState extends State<DesignEditor> {
       builder: (context, box) {
         final open = _expanded ?? box.maxHeight >= 440;
         final dark = theme.brightness == Brightness.dark;
-        final floating = !layout && WikiStyle.glass(context);
+        final floating =
+            !layout &&
+            WikiStyle.glass(context) &&
+            !draft.transitions.disabledGlass.contains(GlassArea.dock);
         final sample = SizedBox(
           width: (box.maxWidth - 20).clamp(floating ? 0.0 : 300.0, 490.0),
           child: StyleExample(
@@ -471,24 +477,34 @@ class _DesignEditorState extends State<DesignEditor> {
             draft.showTeachers,
             (v) => change(draft.copyWith(showTeachers: v)),
           ),
+        ]),
+        heading('校园卡片'),
+        card([
+          option(
+            '左侧图标',
+            draft.showCampusLeading(WikiStyle.classic(context)),
+            (v) => change(draft.copyWith(campusLeading: v)),
+          ),
+          option(
+            '右下角淡色图案',
+            draft.showCampusWatermark(WikiStyle.classic(context)),
+            (v) => change(draft.copyWith(campusWatermark: v)),
+          ),
           option(
             '校园卡片显示简介',
             draft.showCampusDescriptions,
             (v) => change(draft.copyWith(showCampusDescriptions: v)),
           ),
-        ]),
-        heading('动效'),
-        card([
-          options(
-            '动画强度',
-            {for (final m in MotionChoice.values) m: m.label},
-            draft.motion,
-            (m) => change(draft.copyWith(motion: m)),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: BalancedText('轻柔模式保留切页动画，减少按压形变。关闭后停用玻璃动效。'),
-          ),
+          if (draft.campusLeading != null || draft.campusWatermark != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                key: const ValueKey('campus-icons-reset'),
+                onPressed: () => change(draft.copyWith(resetCampusIcons: true)),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('图标跟随界面'),
+              ),
+            ),
         ]),
       ],
     );
@@ -508,7 +524,7 @@ class _DesignEditorState extends State<DesignEditor> {
         : expressiveTheme(brightness, systemSeed: seed);
     final scheme = sampleTheme.colorScheme;
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           titleSpacing: 0,
@@ -534,7 +550,7 @@ class _DesignEditorState extends State<DesignEditor> {
           bottom: TabBar(
             labelPadding: EdgeInsets.symmetric(horizontal: 6),
             tabs: [
-              for (final label in ['主题', '分区', '布局', '底栏'])
+              for (final label in ['主题', '分区', '布局', '底栏', '动效'])
                 Tab(
                   child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
                 ),
@@ -548,6 +564,12 @@ class _DesignEditorState extends State<DesignEditor> {
               colorsPage(scheme),
               withPreview(layoutPage(), sampleTheme, layout: true),
               DockEditor(design: draft, theme: sampleTheme, onChanged: change),
+              MotionEditor(
+                design: draft,
+                theme: sampleTheme,
+                lowPerformance: widget.lowPerformance,
+                onChanged: change,
+              ),
             ],
           ),
         ),

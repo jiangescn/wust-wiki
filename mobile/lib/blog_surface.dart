@@ -172,7 +172,9 @@ class WikiPageMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final mark = BlogIcon(icon, hue: hue);
     final child = face ?? mark;
-    return WikiMotion.reduced(context)
+    return WikiMotion.reduced(context) ||
+            context.design.transitions.forScene(MotionScene.pages) ==
+                PageEffect.none
         ? child
         : Hero(
             tag: ('wiki-page', path),
@@ -412,7 +414,10 @@ class _ContentRevealState extends State<ContentReveal>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final next = WikiMotion.reduced(context);
+    final next =
+        WikiMotion.reduced(context) ||
+        context.design.transitions.forScene(MotionScene.pages) ==
+            PageEffect.none;
     settle = !widget.revealFromEdge && !WikiStyle.classic(context);
     gentle = context.design.motion == MotionChoice.calm;
     if (settle && !next) {
@@ -534,7 +539,7 @@ class _WikiPressState extends State<WikiPress> {
   bool pressed = false, cancelled = false;
   @override
   Widget build(BuildContext context) {
-    if (WikiStyle.glass(context)) {
+    if (WikiStyle.glass(context, GlassArea.press)) {
       return WikiElastic(
         growth: 4,
         pull: 4,

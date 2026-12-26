@@ -308,6 +308,7 @@ class ArchivePlaneTransition extends SingleChildRenderObjectWidget {
     this.kind = ArchivePlaneKind.incoming,
     this.direction = 1,
     this.bottomClearance = 24,
+    this.linear = false,
   });
 
   final Animation<double> animation;
@@ -315,15 +316,18 @@ class ArchivePlaneTransition extends SingleChildRenderObjectWidget {
   final double direction;
   final double bottomClearance;
 
+  /// True for a finger or a spring which already supplies the easing curve.
+  final bool linear;
+
   @override
   ArchivePlaneRender createRenderObject(BuildContext context) =>
-      ArchivePlaneRender(animation, kind, direction, bottomClearance);
+      ArchivePlaneRender(animation, kind, direction, bottomClearance, linear);
 
   @override
   void updateRenderObject(
     BuildContext context,
     ArchivePlaneRender renderObject,
-  ) => renderObject.update(animation, kind, direction, bottomClearance);
+  ) => renderObject.update(animation, kind, direction, bottomClearance, linear);
 }
 
 class ArchivePlaneRender extends _ArchiveAnimatedRender {
@@ -332,17 +336,25 @@ class ArchivePlaneRender extends _ArchiveAnimatedRender {
     this._kind,
     this._direction,
     this._bottomClearance,
+    this._linear,
   );
 
   ArchivePlaneKind _kind;
   double _direction;
   double _bottomClearance;
+  bool _linear;
   final _clipLayer = LayerHandle<ClipPathLayer>();
   final _transformLayer = LayerHandle<TransformLayer>();
 
   // The same path is used when reversed midway: no status-dependent jump.
-  double get progress =>
-      const Cubic(.18, .72, .18, 1).transform(animation.value.clamp(0.0, 1.0));
+  double get progress => _linear
+      ? animation.value.clamp(0.0, 1.0)
+      : const Cubic(
+          .18,
+          .72,
+          .18,
+          1,
+        ).transform(animation.value.clamp(0.0, 1.0));
 
   Offset get displacement => switch (_kind) {
     ArchivePlaneKind.incoming => Offset(
@@ -379,11 +391,13 @@ class ArchivePlaneRender extends _ArchiveAnimatedRender {
     ArchivePlaneKind kind,
     double direction,
     double bottomClearance,
+    bool linear,
   ) {
     updateAnimation(value);
     _kind = kind;
     _direction = direction;
     _bottomClearance = bottomClearance;
+    _linear = linear;
     tick();
   }
 

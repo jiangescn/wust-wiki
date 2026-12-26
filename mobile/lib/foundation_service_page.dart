@@ -6,6 +6,7 @@ import 'school_operation_status.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'wiki_motion.dart';
 import 'package:flutter/services.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
@@ -1636,6 +1637,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
             ),
           if (_resource == 'laundry-orders' && result != null && _error == null)
             PopupMenuButton<String>(
+              popUpAnimationStyle: WikiMotion.menuStyle(context),
               tooltip: '胖乖账号',
               enabled: !_locked,
               onSelected: (_) => _query('laundry-login', {'action': 'clear'}),
@@ -1645,6 +1647,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
             ),
           if (libraryMenu.isNotEmpty)
             PopupMenuButton<Json>(
+              popUpAnimationStyle: WikiMotion.menuStyle(context),
               tooltip: '更多图书馆服务',
               enabled: !_locked,
               onSelected: _act,

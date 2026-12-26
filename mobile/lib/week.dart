@@ -1393,7 +1393,7 @@ class _CourseCard extends StatelessWidget {
   final VoidCallback? onLongPress;
   @override
   Widget build(BuildContext context) {
-    final liquid = WikiStyle.glass(context);
+    final liquid = WikiStyle.glass(context, GlassArea.press);
     final content = CourseTile(
       course: course,
       colorIndex: colorIndex,

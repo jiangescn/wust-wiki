@@ -52,7 +52,7 @@ android {
         manifestPlaceholders["wikiLabel"] = if (previewBuild) "武科大 Wiki 预览" else if (uxPreview) "Wiki 体验版" else "武科大 Wiki"
         if (previewBuild) {
             applicationIdSuffix = ".preview"
-            versionNameSuffix = "-m3e-dock.5"
+            versionNameSuffix = "-m3e-dock.6"
         }
         minSdk = 24
         targetSdk = 36

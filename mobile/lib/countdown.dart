@@ -785,6 +785,7 @@ class _CountdownCard extends StatelessWidget {
             now: now,
             tones: tones,
             menu: PopupMenuButton<String>(
+              popUpAnimationStyle: WikiMotion.menuStyle(context),
               tooltip: '倒计时选项',
               iconColor: tones.muted,
               enabled: onEdit != null,

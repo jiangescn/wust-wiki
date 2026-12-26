@@ -193,7 +193,9 @@ class DockEditor extends StatelessWidget {
           child: Material(
             color: theme.scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(22),
-            clipBehavior: WikiStyle.glass(context) ? Clip.none : Clip.antiAlias,
+            clipBehavior: WikiStyle.glass(context, GlassArea.dock)
+                ? Clip.none
+                : Clip.antiAlias,
             child: Theme(
               data: theme,
               child: WikiStyle(

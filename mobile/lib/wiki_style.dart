@@ -1,4 +1,5 @@
 import 'wiki_design.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -42,7 +43,10 @@ class WikiStyle extends InheritedWidget {
 
   static bool classic(BuildContext context) => of(context) == WikiLook.classic;
 
-  static bool glass(BuildContext context) =>
+  static bool glass(BuildContext context, [GlassArea? area]) =>
+      (area == null ||
+          !context.design.transitions.disabledGlass.contains(area)) &&
+      context.design.motion != MotionChoice.off &&
       of(context) == WikiLook.liquid &&
       !MediaQuery.disableAnimationsOf(context) &&
       !MediaQuery.highContrastOf(context);

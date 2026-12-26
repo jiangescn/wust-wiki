@@ -4,7 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
-import 'package:motor/motor.dart' as motor;
+
+export 'page_effect.dart' show WikiPageSprings;
 
 import 'third_party/prism_elastic_press.dart';
 import 'wiki_style.dart';
@@ -45,15 +46,21 @@ class WikiDockVisibility extends StatelessWidget {
   });
   final bool hidden, floating;
   final Widget child;
-  static final _spring = glass.GlassSpring.smooth(
-    duration: const Duration(milliseconds: 220),
-  );
   @override
   Widget build(BuildContext context) {
-    final disabled = MediaQuery.disableAnimationsOf(context);
+    final settings = context.design.transitions;
+    final disabled =
+        MediaQuery.disableAnimationsOf(context) ||
+        settings.forScene(MotionScene.cards) == PageEffect.none;
     return glass.SpringBuilder(
-      spring: _spring,
-      value: hidden ? 1.0 : 0.0,
+      spring: glass.GlassSpring.smooth(
+        duration: settings.duration(const Duration(milliseconds: 220)),
+      ),
+      value: disabled
+          ? 0
+          : hidden
+          ? 1.0
+          : 0.0,
       child: IgnorePointer(
         ignoring: hidden,
         child: ExcludeSemantics(
@@ -91,6 +98,7 @@ class WikiGlassDock extends StatelessWidget {
     required this.index,
     required this.onSelected,
     required this.slots,
+    this.wrapBar,
     this.preview = false,
     super.key,
   });
@@ -98,13 +106,16 @@ class WikiGlassDock extends StatelessWidget {
   final int index;
   final ValueChanged<int> onSelected;
   final List<DockItem> slots;
+  final Widget Function(Widget bar, double inset)? wrapBar;
   final bool preview;
 
   static const _edge = 10.0;
+  static const _tabPadding = EdgeInsets.symmetric(horizontal: 4);
   static double _height(BuildContext context) => context.design.navLabels
       ? 65 + (MediaQuery.textScalerOf(context).scale(12) - 12).clamp(0, 7)
       : 54;
-  static double insetOf(BuildContext context) => WikiStyle.glass(context)
+  static double insetOf(BuildContext context) =>
+      WikiStyle.glass(context, GlassArea.dock)
       ? _height(context) + _edge * 2 + MediaQuery.paddingOf(context).bottom
       : 0;
 
@@ -156,55 +167,61 @@ class WikiGlassDock extends StatelessWidget {
                 : slots.length == 5
                 ? 1.2
                 : 1.5,
-            child: glass.GlassTabBar.bottom(
-              key: const ValueKey('wiki-glass-dock'),
-              tabs: [
-                for (final (i, item) in slots.indexed)
-                  glass.GlassTab(
-                    icon: Icon(item.icon),
-                    activeIcon: Icon(item.selectedIcon),
-                    label: design.navLabels ? item.shortLabel : null,
-                    semanticLabel: item.label,
-                    semanticsIdentifier: preview
-                        ? 'preview-slot-$i'
-                        : item.identifier,
+            child: Builder(
+              builder: (context) {
+                final bar = glass.GlassTabBar.bottom(
+                  key: const ValueKey('wiki-glass-dock'),
+                  tabs: [
+                    for (final (i, item) in slots.indexed)
+                      glass.GlassTab(
+                        icon: Icon(item.icon),
+                        activeIcon: Icon(item.selectedIcon),
+                        label: design.navLabels ? item.shortLabel : null,
+                        semanticLabel: item.label,
+                        semanticsIdentifier: preview
+                            ? 'preview-slot-$i'
+                            : item.identifier,
+                      ),
+                  ],
+                  selectedIndex: index,
+                  onTabSelected: onSelected,
+                  barHeight: _height(context),
+                  horizontalPadding: inset,
+                  tabPadding: _tabPadding,
+                  verticalPadding: preview ? 14 : _edge,
+                  iconSize: 24,
+                  iconLabelSpacing: 2,
+                  labelFontSize: 12,
+                  selectedLabelStyle: label.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: active,
                   ),
-              ],
-              selectedIndex: index,
-              onTabSelected: onSelected,
-              barHeight: _height(context),
-              horizontalPadding: inset,
-              verticalPadding: preview ? 14 : _edge,
-              iconSize: 24,
-              iconLabelSpacing: 2,
-              labelFontSize: 12,
-              selectedLabelStyle: label.copyWith(
-                fontWeight: FontWeight.w800,
-                color: active,
-              ),
-              unselectedLabelStyle: label.copyWith(
-                fontWeight: FontWeight.w600,
-                color: ink,
-              ),
-              selectedIconColor: active,
-              selectedLabelColor: active,
-              unselectedIconColor: ink,
-              unselectedLabelColor: ink,
-              quality: WikiGlass.lensQuality,
-              backgroundQuality: glass.GlassQuality.minimal,
-              settings: WikiGlass.track(c, fill: track.fill),
-              indicatorColor: focus.fill,
-              indicatorLens: glass.IndicatorLensOptics.native,
-              indicatorJelly: const glass.IndicatorJellyPhysics(),
-              indicatorExpansion: preview
-                  ? const EdgeInsets.symmetric(horizontal: 5, vertical: 4)
-                  : const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-              // The library already masks the selected layer to the lens.
-              // Extra tab shadows and a pointer glow use different origins.
-              interactionGlowColor: Colors.transparent,
-              glowOpacity: 0,
-              magnification: 1.12,
-              pressScale: preview ? 1.025 : 1.035,
+                  unselectedLabelStyle: label.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: ink,
+                  ),
+                  selectedIconColor: active,
+                  selectedLabelColor: active,
+                  unselectedIconColor: ink,
+                  unselectedLabelColor: ink,
+                  quality: WikiGlass.lensQuality,
+                  backgroundQuality: glass.GlassQuality.minimal,
+                  settings: WikiGlass.track(c, fill: track.fill),
+                  indicatorColor: focus.fill,
+                  indicatorLens: glass.IndicatorLensOptics.native,
+                  indicatorJelly: const glass.IndicatorJellyPhysics(),
+                  indicatorExpansion: preview
+                      ? const EdgeInsets.symmetric(horizontal: 5, vertical: 4)
+                      : const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                  // The library already masks the selected layer to the lens.
+                  // Extra tab shadows and a pointer glow use different origins.
+                  interactionGlowColor: Colors.transparent,
+                  glowOpacity: 0,
+                  magnification: 1.12,
+                  pressScale: preview ? 1.025 : 1.035,
+                );
+                return wrapBar?.call(bar, inset + _tabPadding.left) ?? bar;
+              },
             ),
           ),
         ),
@@ -285,68 +302,14 @@ class WikiElastic extends StatelessWidget {
   final double growth, pull;
   @override
   Widget build(BuildContext context) =>
-      WikiStyle.glass(context) && context.design.motion == MotionChoice.full
+      WikiStyle.glass(context, GlassArea.press) &&
+          context.design.motion == MotionChoice.full
       ? ElasticPress(
           maxGrowth: growth,
           maxPull: pull,
           child: ElasticHover(child: child),
         )
       : child;
-}
-
-/// Each tab keeps its own spring. A reversal targets the same running track,
-/// so its velocity survives rapid taps and drag/release changes of direction.
-class WikiPageSprings {
-  WikiPageSprings(TickerProvider vsync, int count, int initial)
-    : controllers = List.generate(
-        count,
-        (i) => motor.SingleMotionController(
-          vsync: vsync,
-          initialValue: i == initial ? 1 : 0,
-          motion: const motor.Motion.cupertino(
-            duration: Duration(milliseconds: 310),
-            bounce: .035,
-          ),
-          debugLabel: 'Wiki tab $i',
-        ),
-      );
-
-  final List<motor.SingleMotionController> controllers;
-
-  void select(int index, {bool animate = true}) {
-    for (final (i, controller) in controllers.indexed) {
-      final target = i == index ? 1.0 : 0.0;
-      if (!animate) {
-        controller.value = target;
-      } else if (controller.value != target || controller.isAnimating) {
-        controller.animateTo(target);
-      }
-    }
-  }
-
-  void dispose() {
-    for (final controller in controllers) {
-      controller.dispose();
-    }
-  }
-
-  static Widget transform(
-    double t,
-    Widget child, {
-    bool incoming = true,
-    bool calm = false,
-  }) {
-    // Keep the previous surface opaque until the incoming one covers it.
-    // Fading both over the Scaffold makes text and color wash out halfway.
-    final progress = t.clamp(0.0, 1.0);
-    return Transform.translate(
-      offset: Offset(0, (incoming ? 1 : -1) * (calm ? 3 : 8) * (1 - t)),
-      child: Transform.scale(
-        scale: 1 - (calm ? .006 : .018) * (1 - t),
-        child: Opacity(opacity: incoming ? progress : 1, child: child),
-      ),
-    );
-  }
 }
 
 /// Keep Material's tile for the classic, static and accessibility modes.
@@ -361,7 +324,7 @@ Widget wikiSwitchTile(
   required bool value,
   required ValueChanged<bool>? onChanged,
 }) {
-  if (!WikiStyle.glass(context)) {
+  if (!WikiStyle.glass(context, GlassArea.switches)) {
     return SwitchListTile(
       key: key,
       title: title,

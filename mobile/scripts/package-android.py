@@ -8,7 +8,7 @@ import subprocess
 import zipfile
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--preview', action='store_true', help='Package the separate home customization preview with the offline gallery and demo')
+parser.add_argument('--preview', action='store_true', help='Package the separate Android preview with the offline gallery and demo')
 root = Path(__file__).resolve().parents[2]
 parser.add_argument('--verification', type=Path, default=root / 'mobile/foundation-integration.md',
                     help='Verification record corresponding to the packaged APKs')
@@ -20,7 +20,7 @@ version = re.search(r'^version: ([^+]+)', (root / 'mobile/pubspec.yaml').read_te
 output = root / 'dist/android'
 output.mkdir(parents=True, exist_ok=True)
 if args.preview:
-    version += '-m3e-dock.5'
+    version += '-m3e-dock.6'
 name = 'WUST-Wiki-' + version
 built = root / 'mobile/build/app/outputs/flutter-apk'
 reader_delta = b''
@@ -41,12 +41,12 @@ if args.reader_ref:
         subprocess.run([*git, 'apply', '--check', '-'], input=reader_delta, check=True)
 artifacts = []
 apks = [('', 'app-release.apk'), ('-arm64-v8a', 'app-arm64-v8a-release.apk'), ('-x86_64', 'app-x86_64-release.apk')]
-report = root / 'mobile/migration/dock-compact.md' if args.preview else args.verification
-gallery = root / 'mobile/verification/dock/index.html'
+report = root / 'mobile/migration/motion-2070.md' if args.preview else args.verification
+gallery = root / 'mobile/verification/transitions/index.html'
 motion = gallery.with_name('motion.mp4')
 menu_motion = gallery.with_name('menu.mp4')
 if args.preview and not all(f.is_file() for f in (gallery, motion, menu_motion, report)):
-    parser.error('Render all three looks and run build-expressive-preview.py --dock first.')
+    parser.error('Render tests/transition_preview.dart with WIKI_CAPTURE_MOTION=true and run build-expressive-preview.py --transitions first.')
 
 
 def contains(manifest, value):
@@ -58,7 +58,7 @@ def contains(manifest, value):
 for _, filename in apks:
     with zipfile.ZipFile(built / filename) as apk:
         manifest = apk.read('AndroidManifest.xml')
-        if args.reader_ref:
+        if args.preview:
             with zipfile.ZipFile(root / reader_path) as reader:
                 assets = {
                     'assets/wiki-reader/r' + item.filename.replace('/', '/r') + '.bin': item
@@ -116,7 +116,9 @@ with zipfile.ZipFile(source, 'w', zipfile.ZIP_DEFLATED) as archive:
         if path.name == 'slider-location-isolation.png':
             continue  # Live public CAPTCHA image is a diagnosis artifact, not app source.
         archive.write(path, Path('wust-wiki') / relative)
-    if args.reader_ref:
+    # Preview recipients need the exact reader input even when the web
+    # sources are already in this working tree and no separate ref is needed.
+    if args.preview:
         if ('wust-wiki/' + reader_path) not in archive.namelist():
             archive.write(root / reader_path, 'wust-wiki/' + reader_path)
         if reader_delta:

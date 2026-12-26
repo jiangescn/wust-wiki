@@ -6,6 +6,7 @@ import 'wiki_style.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 
 import 'archive_motion.dart';
+import 'page_effect.dart';
 
 // Timings and spring from Wenku8_Flutter's NovelMotion.
 abstract final class WikiMotion {
@@ -23,7 +24,54 @@ abstract final class WikiMotion {
   );
 
   static bool reduced(BuildContext context) =>
-      MediaQuery.disableAnimationsOf(context);
+      MediaQuery.disableAnimationsOf(context) ||
+      context.design.motion == MotionChoice.off;
+
+  static bool menusOff(BuildContext context) =>
+      reduced(context) ||
+      context.design.transitions.menuEffect == MenuEffect.none;
+
+  static AnimationStyle menuStyle(
+    BuildContext context, {
+    bool surface = false,
+  }) {
+    if (menusOff(context)) return AnimationStyle.noAnimation;
+    final settings = context.design.transitions;
+    final simple = settings.menuEffect == MenuEffect.simple;
+    return AnimationStyle(
+      duration: settings.duration(
+        simple
+            ? const Duration(milliseconds: 185)
+            : surface
+            ? enter
+            : const Duration(milliseconds: 300),
+      ),
+      reverseDuration: settings.duration(
+        simple
+            ? const Duration(milliseconds: 145)
+            : surface
+            ? exit
+            : const Duration(milliseconds: 300),
+      ),
+      curve: surface ? ease : null,
+      reverseCurve: surface ? Curves.easeInCubic : null,
+    );
+  }
+
+  static SpringDescription springFor(
+    BuildContext context,
+    PageEffect effect,
+    int ms,
+  ) {
+    final design = context.design;
+    final settings = design.transitions;
+    final spring =
+        effect == PageEffect.spring && design.motion == MotionChoice.full;
+    return glass.GlassSpring.smooth(
+      duration: settings.duration(Duration(milliseconds: ms)),
+      extraBounce: spring ? settings.bounce * settings.bounce * .36 : 0,
+    );
+  }
 }
 
 Future<T?> showWikiSheet<T>(BuildContext context, WidgetBuilder builder) =>
@@ -32,15 +80,10 @@ Future<T?> showWikiSheet<T>(BuildContext context, WidgetBuilder builder) =>
       showDragHandle: true,
       isScrollControlled: true,
       useSafeArea: true,
-      sheetAnimationStyle: WikiMotion.reduced(context)
-          ? AnimationStyle.noAnimation
-          : const AnimationStyle(
-              duration: WikiMotion.enter,
-              reverseDuration: WikiMotion.exit,
-            ),
+      sheetAnimationStyle: WikiMotion.menuStyle(context, surface: true),
       builder: (context) => ArchiveMotionScope(
         animation: ModalRoute.of(context)!.animation!,
-        enabled: !WikiMotion.reduced(context),
+        enabled: !WikiMotion.menusOff(context),
         child: builder(context),
       ),
     );
@@ -49,13 +92,7 @@ Future<T?> showWikiDialog<T>(BuildContext context, WidgetBuilder builder) =>
     showDialog<T>(
       context: context,
       builder: builder,
-      animationStyle: WikiMotion.reduced(context)
-          ? AnimationStyle.noAnimation
-          : const AnimationStyle(
-              duration: WikiMotion.enter,
-              curve: WikiMotion.ease,
-              reverseCurve: Curves.easeInCubic,
-            ),
+      animationStyle: WikiMotion.menuStyle(context, surface: true),
     );
 
 /// Compact placeholders use the same surface and typography rhythm as the
@@ -123,15 +160,16 @@ class WikiSlidingPanes extends StatelessWidget {
   });
   final bool showSecond, keepSecond;
   final Widget first, second;
-  static final _spring = glass.GlassSpring.smooth(
-    duration: const Duration(milliseconds: 285),
-  );
 
   @override
   Widget build(BuildContext context) {
-    final reduced = WikiMotion.reduced(context);
+    final effect = pageEffectOf(context, MotionScene.pages);
+    final reduced = effect == PageEffect.none;
     final paper = Theme.of(context).scaffoldBackgroundColor;
-    final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    final direction = Directionality.of(context) == TextDirection.ltr
+        ? 1.0
+        : -1.0;
+    final calm = context.design.motion == MotionChoice.calm;
     Widget pane(Widget child, bool active) => IgnorePointer(
       ignoring: !active,
       child: ExcludeFocus(
@@ -152,8 +190,8 @@ class WikiSlidingPanes extends StatelessWidget {
     final target = showSecond ? 1.0 : 0.0;
     return ClipRect(
       child: glass.SpringBuilder(
-        value: target,
-        spring: _spring,
+        value: reduced ? 0 : target,
+        spring: WikiMotion.springFor(context, effect, 285),
         builder: (context, value, _) {
           final t = reduced ? target : value.clamp(0.0, 1.0);
           return Stack(
@@ -161,15 +199,21 @@ class WikiSlidingPanes extends StatelessWidget {
             children: [
               Offstage(
                 offstage: t == 1,
-                child: FractionalTranslation(
-                  translation: Offset(-.24 * t * direction, 0),
+                child: PagePlane(
+                  effect: effect,
+                  cover: t,
+                  direction: direction,
+                  calm: calm,
                   child: back,
                 ),
               ),
               Offstage(
                 offstage: t == 0,
-                child: FractionalTranslation(
-                  translation: Offset((1 - t) * direction, 0),
+                child: PagePlane(
+                  effect: effect,
+                  enter: t,
+                  direction: direction,
+                  calm: calm,
                   child: keepSecond || showSecond || t > 0
                       ? front
                       : const SizedBox.shrink(),
@@ -196,17 +240,15 @@ class WikiSwap extends StatelessWidget {
   });
   final bool showSecond, keepFirst;
   final Widget first, second;
-  static final _spring = glass.GlassSpring.smooth(
-    duration: const Duration(milliseconds: 232),
-  );
-  static final _calm = glass.GlassSpring.smooth(
-    duration: const Duration(milliseconds: 172),
-  );
 
   @override
   Widget build(BuildContext context) {
-    final reduced = WikiMotion.reduced(context);
+    final effect = pageEffectOf(context, MotionScene.cards);
+    final reduced = effect == PageEffect.none;
     final calm = context.design.motion == MotionChoice.calm;
+    final direction = Directionality.of(context) == TextDirection.ltr
+        ? 1.0
+        : -1.0;
     final target = showSecond ? 1.0 : 0.0;
     Widget content(Widget child, bool enabled) => IgnorePointer(
       ignoring: !enabled,
@@ -224,24 +266,22 @@ class WikiSwap extends StatelessWidget {
     final a = content(first, !showSecond);
     final b = content(second, showSecond);
     return glass.SpringBuilder(
-      value: target,
-      spring: calm ? _calm : _spring,
+      value: reduced ? 0 : target,
+      spring: WikiMotion.springFor(context, effect, calm ? 172 : 232),
       builder: (context, progress, _) {
         final t = reduced ? target : progress.clamp(0.0, 1.0);
-        Widget layer(
-          Widget child,
-          double strength,
-          double direction,
-          bool keep,
-        ) {
+        Widget layer(Widget child, {required bool front, required bool keep}) {
+          final hidden = front ? t == 0 : t == 1;
           return Offstage(
-            offstage: strength == 0,
-            child: Opacity(
-              opacity: strength,
-              child: Transform.translate(
-                offset: Offset(0, (1 - strength) * direction * (calm ? 0 : 6)),
-                child: keep || strength > 0 ? child : const SizedBox.shrink(),
-              ),
+            offstage: hidden,
+            child: PagePlane(
+              effect: effect,
+              enter: front ? t : 1,
+              cover: front ? 0 : t,
+              calm: calm,
+              card: true,
+              direction: direction,
+              child: keep || !hidden ? child : const SizedBox.shrink(),
             ),
           );
         }
@@ -250,8 +290,8 @@ class WikiSwap extends StatelessWidget {
           clipBehavior: t == 0 || t == 1 ? Clip.none : Clip.hardEdge,
           child: _SwapStack(
             t,
-            layer(a, 1 - t, -1, keepFirst || !showSecond),
-            layer(b, t, 1, showSecond),
+            layer(a, front: false, keep: keepFirst || !showSecond),
+            layer(b, front: true, keep: showSecond),
           ),
         );
       },

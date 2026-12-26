@@ -1,5 +1,6 @@
 import 'balanced_text.dart';
 import 'package:flutter/material.dart';
+import 'wiki_motion.dart';
 
 import 'academic.dart';
 import 'blog_surface.dart';
@@ -342,6 +343,7 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
             ),
             if (_ready && !_needsLogin && !_ordersBusy && _ordersError == null)
               PopupMenuButton<String>(
+                popUpAnimationStyle: WikiMotion.menuStyle(context),
                 tooltip: '洗衣订单与账号',
                 onSelected: (value) {
                   if (value == 'orders') {
@@ -472,6 +474,7 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
                   ),
                 ),
                 PopupMenuButton<String>(
+                  popUpAnimationStyle: WikiMotion.menuStyle(context),
                   tooltip: '管理关注',
                   enabled: !_saving,
                   onSelected: (value) {

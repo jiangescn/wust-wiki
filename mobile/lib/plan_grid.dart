@@ -413,6 +413,7 @@ class _PlanGridState extends State<PlanGrid> {
                           width: frozen - grip / 2,
                           height: heading,
                           child: PopupMenuButton<String>(
+                            popUpAnimationStyle: WikiMotion.menuStyle(context),
                             key: const ValueKey('plan-display'),
                             tooltip: '表格显示',
                             position: PopupMenuPosition.under,

@@ -59,7 +59,7 @@ class _TrainingPlanReaderState extends State<TrainingPlanReader> {
     final c = Theme.of(context).colorScheme;
     final lens =
         hasNotes &&
-        WikiStyle.glass(context) &&
+        WikiStyle.glass(context, GlassArea.filters) &&
         MediaQuery.textScalerOf(context).scale(14) * 14 + 76 <
             MediaQuery.sizeOf(context).width;
     return Column(
@@ -277,6 +277,7 @@ class _PlanCoursesState extends State<_PlanCourses> {
             children: [
               if (widget.tables.length > 1)
                 PopupMenuButton<int>(
+                  popUpAnimationStyle: WikiMotion.menuStyle(context),
                   tooltip: '切换课程表',
                   itemBuilder: (_) => [
                     for (final (index, _) in widget.tables.indexed)
@@ -333,6 +334,7 @@ class _PlanCoursesState extends State<_PlanCourses> {
                     maxWidth: MediaQuery.sizeOf(context).width * .36,
                   ),
                   child: PopupMenuButton<String>(
+                    popUpAnimationStyle: WikiMotion.menuStyle(context),
                     key: const ValueKey('plan-filter'),
                     tooltip: '筛选开设学期',
                     initialValue: term ?? '',

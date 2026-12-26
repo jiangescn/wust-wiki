@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'academic.dart' show Lesson;
 import 'balanced_text.dart';
 import 'blog_surface.dart';
+import 'campus_directory.dart';
 import 'dock_editor.dart';
 import 'expressive.dart';
 import 'home_agenda.dart';
@@ -72,6 +73,21 @@ class StyleExample extends StatelessWidget {
     );
   }
 
+  Widget campusSample(BuildContext context) {
+    final card = CampusArticleCard(
+      entry: (
+        path: '/campus/accommodation',
+        label: '住宿生活',
+        icon: Icons.apartment_rounded,
+      ),
+      illustration: '🏠',
+      description: design.showCampusDescriptions ? '宿舍信息、环境配置、缴费' : '',
+    );
+    return WikiStyle.classic(context)
+        ? card
+        : ExpressiveList(zone: ColorZone.campusCards, children: [card]);
+  }
+
   Widget content(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -95,22 +111,7 @@ class StyleExample extends StatelessWidget {
             ),
           course(context),
           SizedBox(height: design.spacing(5)),
-          ExpressiveList(
-            zone: ColorZone.campusCards,
-            children: [
-              ListTile(
-                leading: const ExpressiveBadge(
-                  Icons.local_library_outlined,
-                  hue: 177,
-                ),
-                title: const Text('图书馆'),
-                subtitle: design.showCampusDescriptions
-                    ? const Text('馆藏查询与借阅服务')
-                    : null,
-                trailing: const Icon(Icons.chevron_right_rounded),
-              ),
-            ],
-          ),
+          campusSample(context),
         ],
       );
     }
@@ -130,7 +131,7 @@ class StyleExample extends StatelessWidget {
         ),
       );
       if (key != null) return card;
-      final glass = WikiStyle.glass(context);
+      final glass = WikiStyle.glass(context, GlassArea.dock);
       return LayoutBuilder(
         builder: (context, box) => Column(
           mainAxisSize: MainAxisSize.min,
@@ -184,6 +185,7 @@ class StyleExample extends StatelessWidget {
       );
     }
     if (key == ColorZone.filters) return const _SampleFilters();
+    if (key == ColorZone.campusCards) return campusSample(context);
     for (final group in homeTools.entries) {
       final panel = group.key == HomePanel.study
           ? ColorZone.study
@@ -233,11 +235,6 @@ class StyleExample extends StatelessWidget {
       );
     }
     final (icon, label, detail) = switch (key) {
-      ColorZone.campusCards => (
-        Icons.local_library_outlined,
-        '图书馆',
-        design.showCampusDescriptions ? '馆藏查询与借阅服务' : '',
-      ),
       ColorZone.account => (Icons.person_outline_rounded, '校园账号', '教务已连接'),
       ColorZone.grades => (Icons.bar_chart_rounded, '高等数学', '4 学分 · 90 分'),
       ColorZone.gpa => (Icons.calculate_outlined, '平均绩点', '3.80'),
@@ -267,6 +264,7 @@ class StyleExample extends StatelessWidget {
     final liveDock =
         !showLayout &&
         WikiStyle.glass(context) &&
+        !design.transitions.disabledGlass.contains(GlassArea.dock) &&
         (area == null ||
             area == ColorZone.dock ||
             design.dock.slots.any((slot) => WikiDesign.dockZone(slot) == area));
@@ -324,7 +322,7 @@ class _SampleFiltersState extends State<_SampleFilters> {
   Widget build(BuildContext context) {
     const labels = ['指南', '学习', '生活', '关于'];
     void choose(int i) => setState(() => selected = i);
-    if (WikiStyle.glass(context))
+    if (WikiStyle.glass(context, GlassArea.filters))
       return WikiGlassSegments(
         labels: labels,
         selected: selected,

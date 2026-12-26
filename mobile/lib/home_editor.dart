@@ -206,6 +206,7 @@ class _HomeEditorState extends State<HomeEditor>
                   ),
                   if (!hidden && tools)
                     PopupMenuButton<int>(
+                      popUpAnimationStyle: WikiMotion.menuStyle(context),
                       tooltip: '${panel.title}工具列数',
                       initialValue: columns ?? 0,
                       onSelected: (n) =>

@@ -10,10 +10,11 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--glass', action='store_true', help='Compare all three live styles and include the gesture recording')
 parser.add_argument('--dock', action='store_true', help='Include navigation editing, the schedule menu and the training plan reader')
 parser.add_argument('--touch', action='store_true', help='Compare home editing, colors and three current UI styles')
+parser.add_argument('--transitions', action='store_true', help='Build the motion and campus style preview')
 parser.add_argument('--ffmpeg', default='ffmpeg', help='Path to ffmpeg with libx264, used by --glass')
 args = parser.parse_args()
 args.touch |= args.dock
-args.glass |= args.touch
+args.glass |= args.touch or args.transitions
 current = mobile / "verification" / ("liquid" if args.glass else "expressive")
 previous = mobile / "verification" / ("classic" if args.glass else "original")
 plain = mobile / "verification/plain"
@@ -54,6 +55,16 @@ if args.dock:
         "培养方案": {"plan": "课程设置总表", "plan-zoom": "缩放与列宽", "plan-scroll": "横纵滑动", "plan-detail": "课程详情",
                    "plan-prose": "方案正文", "all-plans": "所有培养方案"},
         **groups,
+    }
+
+
+if args.transitions:
+    current = mobile / 'verification/transitions'
+    previous = current / 'classic'
+    plain = current / 'expressive'
+    groups = {
+        '动效': {'motion': '六种转场', 'scenes': '分场景设置', 'week-menu': '课表菜单'},
+        '校园卡片': {'layout': '图标设置', 'campus': '左侧图标与底图', 'art': '单独显示底图', 'watermark': '仅底图的校园页'},
     }
 
 
@@ -112,7 +123,7 @@ if args.touch:
                .replace('液态玻璃 · 浅色', '新版 · 浅色')
                .replace('液态玻璃 · 深色', '新版 · 深色')
                .replace('Material 3 Expressive + 液态玻璃', '新版 · 交互玻璃'))
-if args.dock:
+if args.dock or args.transitions:
     # Keep the actual frames. Play the cropped menu at half speed so both
     # the transfer to the moving surface and the return can be inspected.
     first, stop = json.loads((current / 'menu-range.json').read_text(encoding='ascii'))
@@ -139,6 +150,13 @@ if args.dock:
     gallery = (gallery.replace('Android · 自定义首页与配色', f'Android · {version} 预览')
                       .replace('自定义首页与配色', '底栏、玻璃交互与培养方案')
                       .replace('首页拖动编辑、表盘、考试、配色与导航', '底栏排序、开关、课表菜单与培养方案'))
+if args.transitions:
+    gallery = (gallery.replace('Android · Material 3 Expressive + 液态玻璃', f'Android · {version} 预览')
+                      .replace('武科大 Wiki · 液态玻璃与经典界面', '武科大 Wiki · 转场与校园卡片')
+                      .replace('悬浮导航、课程详情与风格切换', '六种转场、底栏跟手与课表菜单')
+                      .replace('课表菜单开合与滑选 · 半速', '课表菜单开合 · 半速')
+                      .replace('aspect-ratio:618/570', 'aspect-ratio:780/570')
+                      .replace('aspect-ratio:412/892', 'aspect-ratio:390/844'))
 output = current / "index.html"
 output.write_text(gallery.replace("/*SCREENS*/[]", json.dumps(screens, ensure_ascii=False)), encoding="utf-8")
 print(f"{len(screens)} screens, {output.stat().st_size:,} bytes in {output}")

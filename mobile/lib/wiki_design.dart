@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'navigation_catalog.dart';
 
 part 'course_preferences.dart';
+part 'motion_preferences.dart';
 
 /// Stable local preference keys. Per-tool and per-course colors inherit from
 /// their group until the user gives that item an explicit override.
@@ -244,6 +245,9 @@ class WikiDesign {
     this.radius,
     this.density = ViewDensity.standard,
     this.motion = MotionChoice.full,
+    this.transitions = const MotionPreferences(),
+    this.campusLeading,
+    this.campusWatermark,
     this.navLabels = true,
     this.dock = const DockOrder(),
     this.courses = const CoursePreferences(),
@@ -258,6 +262,11 @@ class WikiDesign {
   final double? radius;
   final ViewDensity density;
   final MotionChoice motion;
+  final MotionPreferences transitions;
+  // Null follows the selected interface until the user picks a value.
+  final bool? campusLeading, campusWatermark;
+  bool showCampusLeading(bool classic) => campusLeading ?? !classic;
+  bool showCampusWatermark(bool classic) => campusWatermark ?? classic;
   final DockOrder dock;
   final CoursePreferences courses;
 
@@ -321,6 +330,10 @@ class WikiDesign {
     bool resetRadius = false,
     ViewDensity? density,
     MotionChoice? motion,
+    MotionPreferences? transitions,
+    bool? campusLeading,
+    bool? campusWatermark,
+    bool resetCampusIcons = false,
     DockOrder? dock,
     bool? navLabels,
     CoursePreferences? courses,
@@ -335,6 +348,13 @@ class WikiDesign {
     radius: resetRadius ? null : radius ?? this.radius,
     density: density ?? this.density,
     motion: motion ?? this.motion,
+    transitions: transitions ?? this.transitions,
+    campusLeading: resetCampusIcons
+        ? null
+        : campusLeading ?? this.campusLeading,
+    campusWatermark: resetCampusIcons
+        ? null
+        : campusWatermark ?? this.campusWatermark,
     dock: dock ?? this.dock,
     navLabels: navLabels ?? this.navLabels,
     courses: courses ?? this.courses,
@@ -352,6 +372,9 @@ class WikiDesign {
     'radius': radius,
     'density': density.name,
     'motion': motion.name,
+    'transitions': transitions,
+    if (campusLeading != null) 'campusLeading': campusLeading,
+    if (campusWatermark != null) 'campusWatermark': campusWatermark,
     'dock': dock.ids,
     'navLabels': navLabels,
     'courseStyle': courses,
@@ -389,6 +412,13 @@ class WikiDesign {
                 .where((v) => v.name == data['motion'])
                 .firstOrNull ??
             MotionChoice.full,
+        transitions: MotionPreferences.restore(data['transitions']),
+        campusLeading: data['campusLeading'] is bool
+            ? data['campusLeading']
+            : null,
+        campusWatermark: data['campusWatermark'] is bool
+            ? data['campusWatermark']
+            : null,
         dock: DockOrder.restore(data['dock']),
         navLabels: data['navLabels'] != false,
         courses: CoursePreferences.restore(data['courseStyle']),

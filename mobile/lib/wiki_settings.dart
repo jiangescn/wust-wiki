@@ -177,7 +177,7 @@ class WikiSettingsPage extends StatelessWidget {
                       ? null
                       : const BlogIcon(Icons.tune_rounded, hue: 266),
                   title: const BalancedText('配色与样式'),
-                  subtitle: const BalancedText('主题、分区、布局与底栏'),
+                  subtitle: const BalancedText('主题、分区、布局、底栏与动效'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () async {
                     final original = appearance.design;
@@ -185,6 +185,7 @@ class WikiSettingsPage extends StatelessWidget {
                       MaterialPageRoute(
                         builder: (context) => DesignEditor(
                           initial: original,
+                          lowPerformance: appearance.lowPerformance,
                           layout: layout,
                           systemSeed: appearance.seed,
                           systemColor:

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'wiki_motion.dart';
 
 import 'academic.dart' show Json;
 import 'archive_motion.dart';
@@ -406,6 +407,7 @@ class _LaundryMachinesState extends State<LaundryMachines> {
               children: [
                 if (buildings.isNotEmpty)
                   PopupMenuButton<String>(
+                    popUpAnimationStyle: WikiMotion.menuStyle(context),
                     tooltip: '选择楼栋',
                     onSelected: _selectFilter,
                     itemBuilder: (_) => [

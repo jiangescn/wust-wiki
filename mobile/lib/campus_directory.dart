@@ -1,4 +1,5 @@
 import 'balanced_text.dart';
+
 import 'package:flutter/material.dart';
 
 import 'academic.dart';
@@ -84,11 +85,12 @@ class _CampusDirectoryState extends State<CampusDirectory> {
     builder: (context, bounds) {
       if (WikiStyle.classic(context)) {
         const gap = 10.0;
+        final leading = context.design.showCampusLeading(true);
         final columns =
-            bounds.maxWidth < 290 ||
+            bounds.maxWidth < (leading ? 430 : 290) ||
                 MediaQuery.textScalerOf(context).scale(16) > 22
             ? 1
-            : bounds.maxWidth >= 620
+            : bounds.maxWidth >= (leading ? 720 : 620)
             ? 3
             : 2;
         final width = (bounds.maxWidth - gap * (columns - 1)) / columns;
@@ -101,7 +103,7 @@ class _CampusDirectoryState extends State<CampusDirectory> {
                 width: width,
                 child: ArchivePart.staggered(
                   index,
-                  child: _ClassicCampusCard(
+                  child: CampusArticleCard(
                     entry: entry(item['to'], item['title']),
                     description: context.design.showCampusDescriptions
                         ? description(item)
@@ -123,8 +125,9 @@ class _CampusDirectoryState extends State<CampusDirectory> {
         final destination = entry(data['to'], data['title']);
         return ArchivePart.staggered(
           index,
-          child: _CampusCard(
+          child: CampusArticleCard(
             entry: destination,
+            illustration: data['icon'] as String?,
             description: context.design.showCampusDescriptions
                 ? description(data)
                 : '',
@@ -255,7 +258,7 @@ class _CampusDirectoryState extends State<CampusDirectory> {
                   // Keep six topics in one row or two even rows of three.
                   // Leave room for the longest label when Android scales text.
                   final font = MediaQuery.textScalerOf(context).scale(14);
-                  if (WikiStyle.glass(context) &&
+                  if (WikiStyle.glass(context, GlassArea.filters) &&
                       constraints.maxWidth >= 6 * (font * 3 + 5)) {
                     const all = <_Topic?>[null, ..._Topic.values];
                     return WikiGlassSegments(
@@ -384,20 +387,16 @@ class _CampusDirectoryState extends State<CampusDirectory> {
                           for (final (index, article) in extra.indexed)
                             ArchivePart.staggered(
                               index,
-                              child: WikiPress(
+                              child: CampusArticleCard(
+                                entry: entry(
+                                  article.key,
+                                  article.value['title'],
+                                ),
+                                description: '',
+                                compact: true,
+                                illustration: article.value['icon'] as String?,
                                 onTap: () => widget.onOpen(
                                   entry(article.key, article.value['title']),
-                                ),
-                                child: ListTile(
-                                  leading: WikiPageMark(
-                                    article.key,
-                                    Icons.article_outlined,
-                                  ),
-                                  title: Text(article.value['title']),
-                                  trailing: const Icon(
-                                    Icons.chevron_right,
-                                    size: 18,
-                                  ),
                                 ),
                               ),
                             ),
@@ -430,33 +429,47 @@ class _Heading extends StatelessWidget {
         child: Text(
           title,
           style: WikiStyle.classic(context)
-              ? Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)
-              : Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ? Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)
+              : Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
         ),
       ),
     ),
   );
 }
 
-class _CampusCard extends StatelessWidget {
-  const _CampusCard({
+/// The live directory and both style previews use the same art and spacing.
+class CampusArticleCard extends StatelessWidget {
+  const CampusArticleCard({
     required this.entry,
     required this.description,
-    required this.onTap,
+    this.illustration,
+    this.onTap,
+    this.compact = false,
+    super.key,
   });
 
   final Entry entry;
   final String description;
-  final VoidCallback onTap;
+  final String? illustration;
+  final VoidCallback? onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final design = context.design;
+    final classic = WikiStyle.classic(context);
+    final tile = classic && !compact;
+    final leading = design.showCampusLeading(classic);
+    final watermark = design.showCampusWatermark(classic);
+    final tone = design.resolve(
+      ColorZone.campusCards,
+      colors,
+      fill: tile ? colors.surface : colors.panel,
+    );
     final hue =
         !context.design.coloredIcons ||
             context.design.style(ColorZone.campusCards).accent != null
@@ -475,152 +488,134 @@ class _CampusCard extends StatelessWidget {
       266 => 4,
       _ => 8,
     };
-    return WikiPress(
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: context.design.spacing(14),
+    final tight =
+        tile || compact || MediaQuery.textScalerOf(context).scale(16) > 22;
+    final badge = SizedBox.square(
+      key: ValueKey('campus-leading-${entry.path}'),
+      dimension: tight ? 36 : 48,
+      child: CustomPaint(
+        painter: ExpressiveShape(
+          tone.accentChanged ? tone.tint : colors.tone(hue),
+          lobes: shape,
+          depth: shape == 4 ? .09 : .06,
         ),
-        child: Row(
-          children: [
-            ExcludeSemantics(
-              child: WikiPageMark(
-                entry.path,
-                entry.icon,
-                hue: hue,
-                face: SizedBox.square(
-                  dimension: 48,
-                  child: CustomPaint(
-                    painter: ExpressiveShape(
-                      colors.tone(hue),
-                      lobes: shape,
-                      depth: shape == 4 ? .09 : .06,
-                    ),
-                    child: Icon(
-                      entry.icon,
-                      size: 23,
-                      color: colors.accent(hue),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  BalancedText(
-                    entry.label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (description.trim().isNotEmpty)
-                    BalancedText(
-                      description,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
-          ],
+        child: Icon(
+          entry.icon,
+          size: tight ? 20 : 23,
+          color: tone.accentChanged ? tone.onTint : colors.accent(hue),
         ),
       ),
     );
-  }
-}
-
-class _ClassicCampusCard extends StatelessWidget {
-  const _ClassicCampusCard({
-    required this.entry,
-    required this.description,
-    required this.illustration,
-    required this.onTap,
-  });
-
-  final Entry entry;
-  final String description, illustration;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final tone = context.design.resolve(
-      ColorZone.campusCards,
-      colors,
-      fill: colors.surface,
+    // When both decorations are present only the leading badge owns a Hero.
+    Widget mark(Widget face) => onTap == null
+        ? face
+        : WikiPageMark(entry.path, entry.icon, hue: hue, face: face);
+    final artSize = tile
+        ? 59.0
+        : leading || tight
+        ? 46.0
+        : 52.0;
+    final art = Opacity(
+      key: ValueKey('campus-watermark-${entry.path}'),
+      opacity: MediaQuery.highContrastOf(context)
+          ? .055
+          : theme.brightness == Brightness.dark
+          ? .13
+          : .18,
+      child: illustration?.trim().isNotEmpty == true
+          ? Text(
+              illustration!,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                fontSize: artSize,
+                fontFamilyFallback: const ['Noto Color Emoji'],
+              ),
+            )
+          : Icon(entry.icon, size: artSize, color: tone.emphasis),
     );
+    final labels = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        BalancedText(
+          entry.label,
+          style:
+              (tile ? theme.textTheme.titleSmall : theme.textTheme.titleMedium)
+                  ?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: tile && tone.accentChanged
+                        ? tone.emphasis
+                        : tone.ink,
+                  ),
+        ),
+        if (description.trim().isNotEmpty) ...[
+          if (tile) const SizedBox(height: 4),
+          BalancedText(
+            description,
+            style:
+                (tile ? theme.textTheme.bodySmall : theme.textTheme.bodyMedium)
+                    ?.copyWith(color: tone.muted),
+          ),
+        ],
+      ],
+    );
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: tile ? 96 : 56),
+      child: Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [
+          if (watermark)
+            PositionedDirectional(
+              end: tile ? 5 : 24,
+              bottom: tile ? -12 : -9,
+              child: ExcludeSemantics(
+                child: IgnorePointer(child: leading ? art : mark(art)),
+              ),
+            ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: tile ? 12 : 16,
+              vertical: design.spacing(
+                tile
+                    ? 13
+                    : compact
+                    ? 10
+                    : 14,
+              ),
+            ),
+            child: Row(
+              children: [
+                if (leading) ...[
+                  ExcludeSemantics(child: mark(badge)),
+                  SizedBox(width: tight ? 10 : 14),
+                ],
+                Expanded(child: labels),
+                if (!tile) ...[
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: tone.muted,
+                    size: compact ? 18 : 24,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    final body = onTap == null
+        ? content
+        : WikiPress(onTap: onTap!, child: content);
+    if (!tile) return body;
     return Material(
       color: tone.fill,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(context.design.corner(14)),
+        borderRadius: BorderRadius.circular(design.corner(14)),
         side: BorderSide(color: colors.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
-      child: WikiPress(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 96),
-          child: Stack(
-            alignment: AlignmentDirectional.centerStart,
-            children: [
-              PositionedDirectional(
-                end: 5,
-                bottom: -12,
-                child: ExcludeSemantics(
-                  child: WikiPageMark(
-                    entry.path,
-                    entry.icon,
-                    face: Opacity(
-                      opacity: theme.brightness == Brightness.dark ? .13 : .18,
-                      child: Text(
-                        illustration,
-                        textScaler: TextScaler.noScaling,
-                        style: const TextStyle(
-                          fontSize: 59,
-                          fontFamilyFallback: ['Noto Color Emoji'],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 13, 12, 13),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    BalancedText(
-                      entry.label,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: tone.accentChanged ? tone.emphasis : tone.ink,
-                      ),
-                    ),
-                    if (description.isNotEmpty) const SizedBox(height: 4),
-                    if (description.isNotEmpty)
-                      BalancedText(
-                        description,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: tone.muted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: body,
     );
   }
 }

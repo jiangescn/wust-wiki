@@ -8,6 +8,7 @@ import 'package:prism_ui/theme_data.dart' as prism;
 
 import 'third_party/prism_popup.dart' as popup;
 import 'wiki_style.dart';
+import 'wiki_motion.dart';
 
 /// The backdrop and the popup route are siblings in the same Navigator.
 /// Keep this host out of the compositing path on other pages. The menu's
@@ -67,8 +68,10 @@ class WeekMenu extends StatelessWidget {
       if (canClear) 'clear': '清除教务缓存',
     };
     bool isCampus(String id) => id == 'huangjiahu' || id == 'qingshan';
-    if (!WikiStyle.glass(context)) {
+    if (!WikiStyle.glass(context) ||
+        context.design.transitions.menuEffect != MenuEffect.merge) {
       return PopupMenuButton<String>(
+        popUpAnimationStyle: WikiMotion.menuStyle(context),
         tooltip: '课表设置',
         onSelected: onSelected,
         itemBuilder: (_) => [
@@ -128,6 +131,7 @@ class WeekMenu extends StatelessWidget {
       ),
       child: prism.ElasticPress(
         child: popup.PopupAnchor(
+          speed: context.design.transitions.speed,
           onRoute: context
               .findAncestorStateOfType<_WeekMenuHostState>()
               ?.follow,

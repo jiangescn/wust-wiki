@@ -164,6 +164,7 @@ class AnchoredPopupRoute<T> extends PopupRoute<T> {
     required this.builder,
     required this.anchorOf,
     required this.barrierLabel,
+    this.speed = 1,
     this.anchorTheme,
     this.placement = PopupPlacement.overAnchorEnd,
     this.elevated = false,
@@ -176,6 +177,9 @@ class AnchoredPopupRoute<T> extends PopupRoute<T> {
 
   final WidgetBuilder builder;
   final ThemeData? anchorTheme;
+  // Host preference scales the route clock. Keep Prism's normalized morph
+  // and return curves in sync, including an interrupted open.
+  final double speed;
 
   /// Resolves the rect of the control the popup grows out of.
   final PopupAnchorResolver anchorOf;
@@ -211,11 +215,11 @@ class AnchoredPopupRoute<T> extends PopupRoute<T> {
   bool get barrierDismissible => true;
 
   @override
-  Duration get transitionDuration => _openDuration;
+  Duration get transitionDuration => _openDuration * (1 / speed);
 
   @override
   Duration get reverseTransitionDuration =>
-      sourceImage == null ? _shrinkDuration : _dismissDuration;
+      (sourceImage == null ? _shrinkDuration : _dismissDuration) * (1 / speed);
 
   // A controller reverses over the share of its duration it had run, so a
   // popup closed while opening would rush the return its morph times in full.
@@ -1432,6 +1436,7 @@ class PopupAnchor extends StatefulWidget {
     super.key,
     required this.targetBuilder,
     required this.popupBuilder,
+    this.speed = 1,
     this.onRoute,
     this.placement = PopupPlacement.overAnchorEnd,
     this.bare = false,
@@ -1440,6 +1445,7 @@ class PopupAnchor extends StatefulWidget {
   final Widget Function(PopupOpen open) targetBuilder;
 
   final WidgetBuilder popupBuilder;
+  final double speed;
   // The Material host is shared with the background only for this route.
   final ValueChanged<AnchoredPopupRoute<void>>? onRoute;
 
@@ -1615,6 +1621,7 @@ class _PopupAnchorState extends State<PopupAnchor> {
     }
     final snapshot = ValueNotifier<ui.Image?>(null);
     final route = _route = AnchoredPopupRoute<void>(
+      speed: widget.speed,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       anchorTheme: Theme.of(context),
       builder: (context) => widget.popupBuilder(context),

@@ -4,20 +4,49 @@ import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 
 import 'wiki_style.dart';
+import 'page_effect.dart';
 import 'wiki_motion.dart';
 
 export 'navigation_catalog.dart';
 
 /// Includes ordinary MaterialPageRoute pushes (subpages, pickers and tables).
-final wikiPageTransitions = PageTransitionsTheme(
-  builders: {
-    ...const PageTransitionsTheme().builders,
-    TargetPlatform.android: const _WikiPageTransitions(),
-  },
-);
+final wikiPageTransitions = wikiTransitionsFor(const WikiDesign());
+
+PageTransitionsTheme wikiTransitionsFor(
+  WikiDesign design, {
+  bool disabled = false,
+}) {
+  final settings = design.transitions;
+  final effect = disabled || design.motion == MotionChoice.off
+      ? PageEffect.none
+      : settings.forScene(MotionScene.pages);
+  return PageTransitionsTheme(
+    builders: {
+      ...const PageTransitionsTheme().builders,
+      TargetPlatform.android: _WikiPageTransitions(effect, settings.speed),
+    },
+  );
+}
 
 class _WikiPageTransitions extends glass.GlassPageTransitionsBuilder {
-  const _WikiPageTransitions() : super(transitionCornerRadius: 28);
+  const _WikiPageTransitions(this.effect, this.speed)
+    : super(transitionCornerRadius: 28);
+
+  final PageEffect effect;
+  final double speed;
+
+  @override
+  Duration get transitionDuration => effect == PageEffect.none
+      ? Duration.zero
+      : super.transitionDuration * (1 / speed);
+
+  @override
+  Duration get reverseTransitionDuration =>
+      effect == PageEffect.none ? Duration.zero : WikiMotion.exit * (1 / speed);
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      effect == PageEffect.automatic ? super.delegatedTransition : null;
 
   @override
   Widget buildTransitions<T>(
@@ -27,15 +56,37 @@ class _WikiPageTransitions extends glass.GlassPageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (WikiMotion.reduced(context)) return child;
+    final chosen = pageEffectOf(context, MotionScene.pages);
+    final design = context.design;
+    if (chosen == PageEffect.automatic) {
+      return _AndroidBack(
+        route: route,
+        child: super.buildTransitions(
+          route,
+          context,
+          animation,
+          secondaryAnimation,
+          child,
+        ),
+      );
+    }
     return _AndroidBack(
       route: route,
-      child: super.buildTransitions(
-        route,
-        context,
-        animation,
-        secondaryAnimation,
-        child,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([animation, secondaryAnimation]),
+        child: child,
+        builder: (context, page) {
+          double progress(double t) =>
+              route.popGestureInProgress ? t : pageProgress(t, chosen, design);
+          return PagePlane(
+            effect: chosen,
+            enter: progress(animation.value),
+            cover: progress(secondaryAnimation.value),
+            direction: Directionality.of(context) == TextDirection.rtl ? -1 : 1,
+            calm: design.motion == MotionChoice.calm,
+            child: page!,
+          );
+        },
       ),
     );
   }
@@ -102,7 +153,9 @@ class WikiRoute extends MaterialPageRoute<void> {
     Widget child,
   ) {
     if (reduceMotion || WikiMotion.reduced(context)) return child;
-    if (WikiStyle.classic(context)) {
+    if (WikiStyle.classic(context) &&
+        context.design.transitions.forScene(MotionScene.pages) ==
+            PageEffect.automatic) {
       return const CupertinoPageTransitionsBuilder().buildTransitions(
         this,
         context,
@@ -119,16 +172,29 @@ class WikiRoute extends MaterialPageRoute<void> {
     );
   }
 
+  Duration _time(Duration base) {
+    final context = navigator?.context;
+    final style = context?.getInheritedWidgetOfExactType<WikiStyle>();
+    final design = style?.design ?? const WikiDesign();
+    final disabled =
+        context
+            ?.getInheritedWidgetOfExactType<MediaQuery>()
+            ?.data
+            .disableAnimations ??
+        false;
+    if (reduceMotion ||
+        disabled ||
+        design.motion == MotionChoice.off ||
+        design.transitions.forScene(MotionScene.pages) == PageEffect.none) {
+      return Duration.zero;
+    }
+    return design.transitions.duration(base);
+  }
+
   @override
-  Duration get transitionDuration => reduceMotion
-      ? Duration.zero
-      : hasSticker
-      ? WikiMotion.stickerEnter
-      : WikiMotion.enter;
+  Duration get transitionDuration =>
+      _time(hasSticker ? WikiMotion.stickerEnter : WikiMotion.enter);
   @override
-  Duration get reverseTransitionDuration => reduceMotion
-      ? Duration.zero
-      : hasSticker
-      ? WikiMotion.stickerExit
-      : WikiMotion.exit;
+  Duration get reverseTransitionDuration =>
+      _time(hasSticker ? WikiMotion.stickerExit : WikiMotion.exit);
 }
