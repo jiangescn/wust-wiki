@@ -1,5 +1,9 @@
+import 'archive_motion.dart';
+import 'responsive_layout.dart';
 import 'balanced_text.dart';
+
 import 'package:flutter/material.dart';
+
 import 'wiki_motion.dart';
 
 import 'academic.dart';
@@ -189,9 +193,8 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
 
   void _notice(String message) {
     if (mounted)
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _browse() async {
@@ -333,7 +336,9 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
       children: [
         Row(
           children: [
-            Expanded(child: Text('我的洗衣', style: theme.textTheme.titleLarge)),
+            Expanded(
+              child: ArchiveText('我的洗衣', style: theme.textTheme.titleLarge),
+            ),
             IconButton(
               tooltip: '刷新我的洗衣',
               onPressed: !_ready || _ordersBusy || _childOpen
@@ -378,7 +383,7 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
                   onPressed: _childOpen
                       ? null
                       : () => _openAccount(login: true),
-                  child: const Text('登录'),
+                  child: const ArchiveText('登录'),
                 ),
               ],
             ),
@@ -388,13 +393,16 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
           BlogPanel(
             Row(
               children: [
-                Expanded(child: Text(_ordersError!)),
-                TextButton(onPressed: _loadOrders, child: const Text('重试')),
+                Expanded(child: ArchiveText(_ordersError!)),
+                TextButton(
+                  onPressed: _loadOrders,
+                  child: const ArchiveText('重试'),
+                ),
               ],
             ),
           )
         else if (_orders.isEmpty)
-          const BlogPanel(Text('暂无进行中的订单'), quiet: true)
+          const BlogPanel(ArchiveText('暂无进行中的订单'), quiet: true)
         else
           for (final order in _orders)
             Padding(
@@ -459,135 +467,145 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
     return Padding(
       key: ValueKey('laundry-follow-${follow.id}'),
       padding: const EdgeInsets.only(bottom: 16),
-      child: BlogPanel(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    follow.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
+      child: ArchiveBatch(
+        revision: state?.result,
+        child: BlogPanel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: ArchiveText(
+                      follow.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-                ),
-                PopupMenuButton<String>(
-                  popUpAnimationStyle: WikiMotion.menuStyle(context),
-                  tooltip: '管理关注',
-                  enabled: !_saving,
-                  onSelected: (value) {
-                    if (value == 'remove') {
-                      _remove(follow);
-                    } else {
-                      showDialog<void>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('洗衣点信息'),
-                          content: Text(
-                            '${follow.shopName}\n${laundryFilterLabel(follow.filter)}',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text('关闭'),
+                  PopupMenuButton<String>(
+                    popUpAnimationStyle: WikiMotion.menuStyle(context),
+                    tooltip: '管理关注',
+                    enabled: !_saving,
+                    onSelected: (value) {
+                      if (value == 'remove') {
+                        _remove(follow);
+                      } else {
+                        showDialog<void>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const ArchiveText('洗衣点信息'),
+                            content: ArchiveText(
+                              '${follow.shopName}\n${laundryFilterLabel(follow.filter)}',
                             ),
-                          ],
-                        ),
-                      );
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'info', child: Text('洗衣点信息')),
-                    PopupMenuItem(value: 'remove', child: Text('取消关注')),
-                  ],
-                ),
-                TextButton(
-                  onPressed: state?.busy == true
-                      ? null
-                      : () => _loadDevices(follow),
-                  child: const Text('刷新'),
-                ),
-              ],
-            ),
-            if (state == null || state.busy)
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (state.error != null)
-              Text(state.error!)
-            else ...[
-              Text(
-                '${available.length} 台空闲${total == null ? '' : ' · 共 $total 台'}',
-              ),
-              if (all is! List &&
-                  confirmedCount == null &&
-                  (follow.machineCount == null ||
-                      _records(state.result?['displayDevices']).length <
-                          follow.machineCount!))
-                Text(
-                  '设备名单补充中',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              const Divider(height: 24),
-              if (display.isEmpty)
-                const Text('暂无设备记录')
-              else
-                LayoutBuilder(
-                  builder: (context, bounds) {
-                    final columns =
-                        MediaQuery.textScalerOf(context).scale(16) > 23 ? 1 : 2;
-                    final width =
-                        (bounds.maxWidth - (columns - 1) * 8) / columns - .01;
-                    return Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final device in display)
-                          SizedBox(
-                            width: width,
-                            child: BlogPanel(
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minHeight: 40,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.circle,
-                                      size: 8,
-                                      color: device['available'] == true
-                                          ? blogTint(context, 180)
-                                          : Theme.of(
-                                              context,
-                                            ).colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(_text(device['name'])),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(_text(device['statusLabel'])),
-                                  ],
-                                ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const ArchiveText('关闭'),
                               ),
-                              hue: device['available'] == true ? 180 : 220,
-                              quiet: device['available'] != true,
-                              padding: const EdgeInsets.all(12),
-                            ),
+                            ],
                           ),
-                      ],
-                    );
-                  },
+                        );
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'info', child: ArchiveText('洗衣点信息')),
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: ArchiveText('取消关注'),
+                      ),
+                    ],
+                  ),
+                  TextButton(
+                    onPressed: state?.busy == true
+                        ? null
+                        : () => _loadDevices(follow),
+                    child: const ArchiveText('刷新'),
+                  ),
+                ],
+              ),
+              if (state == null || state.busy)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (state.error != null)
+                ArchiveText(state.error!)
+              else ...[
+                ArchiveText(
+                  '${available.length} 台空闲${total == null ? '' : ' · 共 $total 台'}',
                 ),
+                if (all is! List &&
+                    confirmedCount == null &&
+                    (follow.machineCount == null ||
+                        _records(state.result?['displayDevices']).length <
+                            follow.machineCount!))
+                  ArchiveText(
+                    '设备名单补充中',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                const Divider(height: 24),
+                if (display.isEmpty)
+                  const ArchiveText('暂无设备记录')
+                else
+                  LayoutBuilder(
+                    builder: (context, bounds) {
+                      final columns =
+                          MediaQuery.textScalerOf(context).scale(16) > 23
+                          ? 1
+                          : 2;
+                      final width =
+                          (bounds.maxWidth - (columns - 1) * 8) / columns - .01;
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final device in display)
+                            SizedBox(
+                              width: width,
+                              child: BlogPanel(
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 40,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.circle,
+                                        size: 8,
+                                        color: device['available'] == true
+                                            ? blogTint(context, 180)
+                                            : Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: ArchiveText(
+                                          _text(device['name']),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      ArchiveText(_text(device['statusLabel'])),
+                                    ],
+                                  ),
+                                ),
+                                hue: device['available'] == true ? 180 : 220,
+                                quiet: device['available'] != true,
+                                padding: const EdgeInsets.all(12),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+              ],
             ],
-          ],
+          ),
+          quiet: true,
         ),
-        quiet: true,
       ),
     );
   }
@@ -595,57 +613,98 @@ class _LaundryPageState extends State<LaundryPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: WikiPageTitle('洗衣机', mark: widget.mark)),
-    body: RefreshIndicator(
-      onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          16 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          if (_startupError)
-            BlogPanel(
-              TextButton(onPressed: _initialize, child: const Text('加载失败，重试')),
-            )
-          else ...[
-            FilledButton.icon(
-              icon: const Icon(Icons.search),
-              label: const BalancedText(
-                '按楼栋查空闲洗衣机',
-                textAlign: TextAlign.center,
+    body: SafeArea(
+      top: false,
+      bottom: false,
+      child: WikiPageWidth(
+        maxWidth: WikiPageWidth.results(context),
+        child: ArchiveBatch(
+          revision: (_ready, _orders),
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + MediaQuery.paddingOf(context).bottom,
               ),
-              onPressed: !_ready || _childOpen ? null : _browse,
+              children: [
+                WikiSections(
+                  firstFlex: 2,
+                  secondFlex: 3,
+                  compactGap: 0,
+                  first: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_startupError)
+                        BlogPanel(
+                          TextButton(
+                            onPressed: _initialize,
+                            child: const Text('加载失败，重试'),
+                          ),
+                        )
+                      else ...[
+                        FilledButton.icon(
+                          icon: const Icon(Icons.search),
+                          label: const BalancedText(
+                            '按楼栋查空闲洗衣机',
+                            textAlign: TextAlign.center,
+                          ),
+                          onPressed: !_ready || _childOpen ? null : _browse,
+                        ),
+                        const SizedBox(height: 8),
+                        Center(
+                          child: ArchiveText(
+                            '查空闲无需登录或关注',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        if (WikiPageWidth.tablet(context) ||
+                            (_orders.isNotEmpty && !_needsLogin))
+                          _myLaundry(),
+                      ],
+                    ],
+                  ),
+                  second: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ArchiveText(
+                        '关注的洗衣机',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 12),
+                      if (_ready && widget.store.laundryFollows.isEmpty)
+                        const BlogPanel(
+                          BalancedText('关注常用楼栋后，在这里查看空闲数。'),
+                          quiet: true,
+                        ),
+                      for (final follow in widget.store.laundryFollows)
+                        _followCard(follow),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        key: const ValueKey('laundry-add-follow'),
+                        onPressed: !_ready || _childOpen || _saving
+                            ? null
+                            : _add,
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('添加关注'),
+                      ),
+                      if (!WikiPageWidth.tablet(context) &&
+                          !_startupError &&
+                          (_orders.isEmpty || _needsLogin)) ...[
+                        const SizedBox(height: 16),
+                        _myLaundry(),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Center(
-              child: Text(
-                '查空闲无需登录或关注',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (_orders.isNotEmpty && !_needsLogin) _myLaundry(),
-          ],
-          Text('关注的洗衣机', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          if (_ready && widget.store.laundryFollows.isEmpty)
-            const BlogPanel(BalancedText('关注常用楼栋后，在这里查看空闲数。'), quiet: true),
-          for (final follow in widget.store.laundryFollows) _followCard(follow),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('laundry-add-follow'),
-            onPressed: !_ready || _childOpen || _saving ? null : _add,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('添加关注'),
           ),
-          if (!_startupError && (_orders.isEmpty || _needsLogin)) ...[
-            const SizedBox(height: 16),
-            _myLaundry(),
-          ],
-        ],
+        ),
       ),
     ),
   );

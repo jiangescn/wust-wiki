@@ -1,3 +1,5 @@
+import 'responsive_layout.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -117,11 +119,14 @@ ThemeData expressiveTheme(Brightness brightness, {Color? systemSeed}) {
       ),
     ),
   );
+  // Match the Chinese text geometry that Theme.of merges into Material
+  // defaults. AnimatedDefaultTextStyle cannot tween a raw, inheriting
+  // override against a localized style when the classic look is toggled.
+  final controls = theme.typography.dense.merge(text);
   final action = ButtonStyle(
     shape: shape,
     animationDuration: WikiMotion.contact,
     minimumSize: const WidgetStatePropertyAll(Size(64, 48)),
-    textStyle: WidgetStatePropertyAll(text.labelLarge),
   );
   return theme.copyWith(
     textTheme: text,
@@ -141,12 +146,7 @@ ThemeData expressiveTheme(Brightness brightness, {Color? systemSeed}) {
     filledButtonTheme: FilledButtonThemeData(style: action),
     outlinedButtonTheme: OutlinedButtonThemeData(style: action),
     elevatedButtonTheme: ElevatedButtonThemeData(style: action),
-    textButtonTheme: TextButtonThemeData(
-      style: ButtonStyle(
-        shape: shape,
-        textStyle: WidgetStatePropertyAll(text.labelLarge),
-      ),
-    ),
+    textButtonTheme: TextButtonThemeData(style: ButtonStyle(shape: shape)),
     iconButtonTheme: IconButtonThemeData(style: ButtonStyle(shape: shape)),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
@@ -169,8 +169,8 @@ ThemeData expressiveTheme(Brightness brightness, {Color? systemSeed}) {
       selectedColor: c.primary,
       secondarySelectedColor: c.primary,
       checkmarkColor: c.onPrimary,
-      labelStyle: text.labelLarge!.copyWith(color: c.onSurface),
-      secondaryLabelStyle: text.labelLarge!.copyWith(color: c.onPrimary),
+      labelStyle: controls.labelLarge!.copyWith(color: c.onSurface),
+      secondaryLabelStyle: controls.labelLarge!.copyWith(color: c.onPrimary),
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
@@ -188,8 +188,8 @@ ThemeData expressiveTheme(Brightness brightness, {Color? systemSeed}) {
     ),
     listTileTheme: ListTileThemeData(
       iconColor: c.onSurfaceVariant,
-      titleTextStyle: text.titleMedium!.copyWith(color: c.onSurface),
-      subtitleTextStyle: text.bodyMedium!.copyWith(
+      titleTextStyle: controls.titleMedium!.copyWith(color: c.onSurface),
+      subtitleTextStyle: controls.bodyMedium!.copyWith(
         color: c.onSurfaceVariant,
         fontSize: 14,
       ),
@@ -279,10 +279,12 @@ class ExpressiveList extends StatelessWidget {
   const ExpressiveList({
     required this.children,
     this.zone = ColorZone.lists,
+    this.adaptive = false,
     super.key,
   });
   final List<Widget> children;
   final ColorZone zone;
+  final bool adaptive;
 
   @override
   Widget build(BuildContext context) {
@@ -294,8 +296,9 @@ class ExpressiveList extends StatelessWidget {
       colors,
       fill: classic ? colors.surface : colors.panel,
     );
+    final rows = adaptive ? WikiResultRows.group(context, children) : children;
     final parts = <Widget>[
-      for (final (index, child) in children.indexed) ...[
+      for (final (index, child) in rows.indexed) ...[
         if (index != 0)
           classic
               ? const Divider(height: 1, indent: 64, endIndent: 16)
@@ -307,7 +310,7 @@ class ExpressiveList extends StatelessWidget {
             color: tones.fill,
             borderRadius: segmentCorners(
               index,
-              children.length,
+              rows.length,
               outside: design.corner(24),
             ),
             clipBehavior: Clip.antiAlias,

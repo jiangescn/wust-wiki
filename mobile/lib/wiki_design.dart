@@ -3,10 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'home_layout.dart' show toolRedirects;
 import 'navigation_catalog.dart';
 
 part 'course_preferences.dart';
 part 'motion_preferences.dart';
+part 'wallet_preferences.dart';
 
 /// Stable local preference keys. Per-tool and per-course colors inherit from
 /// their group until the user gives that item an explicit override.
@@ -21,6 +23,7 @@ enum ColorZone {
   dockWeek('课表选中项'),
   dockCampus('校园选中项'),
   dockProfile('个人选中项'),
+  dockWallet('钱包选中项'),
   schedule('今日课表'),
   clock('时钟'),
   agenda('今日课程列表'),
@@ -66,7 +69,7 @@ enum ColorZone {
 
   final String label;
   static ColorZone tab(int i) =>
-      const [dockHome, dockWeek, dockCampus, dockProfile][i];
+      const [dockHome, dockWeek, dockCampus, dockProfile, dockWallet][i];
 }
 
 enum SurfaceMode {
@@ -178,6 +181,18 @@ class AreaStyle {
     if (strength != 17) 'strength': strength,
   };
 
+  AreaStyle inheriting(AreaStyle group) {
+    if (empty) return group;
+    if (group.empty) return this;
+    final surface = mode == SurfaceMode.normal ? group : this;
+    return AreaStyle(
+      accent: accent ?? group.accent,
+      mode: surface.mode,
+      background: surface.background,
+      strength: surface.strength,
+    );
+  }
+
   AreaColors resolve(
     ColorScheme c, {
     required Color fill,
@@ -251,6 +266,7 @@ class WikiDesign {
     this.navLabels = true,
     this.dock = const DockOrder(),
     this.courses = const CoursePreferences(),
+    this.wallet = const WalletLayout(),
     this.showRooms = true,
     this.showTeachers = false,
     this.showCampusDescriptions = true,
@@ -269,6 +285,7 @@ class WikiDesign {
   bool showCampusWatermark(bool classic) => campusWatermark ?? classic;
   final DockOrder dock;
   final CoursePreferences courses;
+  final WalletLayout wallet;
 
   static Object dockZone(DockItem slot) =>
       slot.tab == null ? 'dock:${slot.id}' : ColorZone.tab(slot.tab!.index);
@@ -290,14 +307,7 @@ class WikiDesign {
     final own = areas[_id(key)];
     final group = parent == null ? null : areas[_id(parent)];
     if (own == null) return group ?? const AreaStyle();
-    if (group == null) return own;
-    final surface = own.mode == SurfaceMode.normal ? group : own;
-    return AreaStyle(
-      accent: own.accent ?? group.accent,
-      mode: surface.mode,
-      background: surface.background,
-      strength: surface.strength,
-    );
+    return group == null ? own : own.inheriting(group);
   }
 
   AreaColors resolve(
@@ -337,6 +347,7 @@ class WikiDesign {
     DockOrder? dock,
     bool? navLabels,
     CoursePreferences? courses,
+    WalletLayout? wallet,
     bool? showRooms,
     bool? showTeachers,
     bool? showCampusDescriptions,
@@ -358,6 +369,7 @@ class WikiDesign {
     dock: dock ?? this.dock,
     navLabels: navLabels ?? this.navLabels,
     courses: courses ?? this.courses,
+    wallet: wallet ?? this.wallet,
     showRooms: showRooms ?? this.showRooms,
     showTeachers: showTeachers ?? this.showTeachers,
     showCampusDescriptions:
@@ -376,8 +388,10 @@ class WikiDesign {
     if (campusLeading != null) 'campusLeading': campusLeading,
     if (campusWatermark != null) 'campusWatermark': campusWatermark,
     'dock': dock.ids,
+    'dockVersion': 2,
     'navLabels': navLabels,
     'courseStyle': courses,
+    'wallet': wallet,
     'rooms': showRooms,
     'teachers': showTeachers,
     'descriptions': showCampusDescriptions,
@@ -391,6 +405,16 @@ class WikiDesign {
       final data = jsonDecode(raw);
       if (data is! Map) return const WikiDesign();
       final areas = data['areas'], radius = data['radius'];
+      if (areas is Map) {
+        for (final group in ['tool', 'dock']) {
+          for (final alias in toolRedirects.entries) {
+            final old = areas.remove('$group:${alias.key}');
+            if (old is Map) {
+              areas.putIfAbsent('$group:${alias.value}', () => old);
+            }
+          }
+        }
+      }
       return WikiDesign(
         seed: _rgb(data['seed']),
         areas: Map.unmodifiable(<String, AreaStyle>{
@@ -419,9 +443,13 @@ class WikiDesign {
         campusWatermark: data['campusWatermark'] is bool
             ? data['campusWatermark']
             : null,
-        dock: DockOrder.restore(data['dock']),
+        dock: DockOrder.restore(
+          data['dock'],
+          legacy: data['dockVersion'] == null,
+        ),
         navLabels: data['navLabels'] != false,
         courses: CoursePreferences.restore(data['courseStyle']),
+        wallet: WalletLayout.restore(data['wallet']),
         showRooms: data['rooms'] != false,
         showTeachers: data['teachers'] == true,
         showCampusDescriptions: data['descriptions'] != false,

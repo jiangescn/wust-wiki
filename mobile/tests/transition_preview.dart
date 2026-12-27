@@ -122,7 +122,6 @@ void main() {
         await select(2);
         await snap('campus');
         await select(3);
-        await tap(find.text('设置'));
         await tap(id('open-design'));
         await tap(find.text('动效'));
         await snap('motion');
@@ -181,8 +180,6 @@ void main() {
         await tap(find.text('左侧图标'));
         await snap('art');
         await tap(id('apply-design'));
-        await t.state<NavigatorState>(find.byType(Navigator).first).maybePop();
-        await t.pumpAndSettle();
         await select(2);
         await snap('watermark');
         await select(1);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'archive_motion.dart';
 import 'balanced_text.dart';
 import 'navigation_catalog.dart';
 import 'wiki_dock.dart';
@@ -44,10 +45,12 @@ class DockEditor extends StatelessWidget {
     required this.design,
     required this.theme,
     required this.onChanged,
+    this.showSample = true,
   });
   final WikiDesign design;
   final ThemeData theme;
   final ValueChanged<WikiDesign> onChanged;
+  final bool showSample;
   DockOrder get order => design.dock;
 
   void setOrder(DockOrder next) => onChanged(design.copyWith(dock: next));
@@ -95,7 +98,7 @@ class DockEditor extends StatelessWidget {
                       if (g.value.any((id) => !order.ids.contains(id))) ...[
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                          child: Text(
+                          child: ArchiveText(
                             g.key,
                             style: text.labelLarge?.copyWith(color: c.primary),
                           ),
@@ -106,6 +109,9 @@ class DockEditor extends StatelessWidget {
                               key: ValueKey('dock-option-$id'),
                               leading: Icon(DockOrder.catalog[id]!.icon),
                               title: BalancedText(DockOrder.catalog[id]!.label),
+                              subtitle: id == WikiTab.wallet.name
+                                  ? const BalancedText('余额、宿舍电费和消费看板')
+                                  : null,
                               trailing: Icon(
                                 old == null
                                     ? Icons.add_rounded
@@ -188,24 +194,25 @@ class DockEditor extends StatelessWidget {
     final size = order.ids.length;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Material(
-            color: theme.scaffoldBackgroundColor,
-            borderRadius: BorderRadius.circular(22),
-            clipBehavior: WikiStyle.glass(context, GlassArea.dock)
-                ? Clip.none
-                : Clip.antiAlias,
-            child: Theme(
-              data: theme,
-              child: WikiStyle(
-                look: WikiStyle.of(context),
-                design: design,
-                child: const DockSample(),
+        if (showSample)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Material(
+              color: theme.scaffoldBackgroundColor,
+              borderRadius: BorderRadius.circular(22),
+              clipBehavior: WikiStyle.glass(context, GlassArea.dock)
+                  ? Clip.none
+                  : Clip.antiAlias,
+              child: Theme(
+                data: theme,
+                child: WikiStyle(
+                  look: WikiStyle.of(context),
+                  design: design,
+                  child: const DockSample(),
+                ),
               ),
             ),
           ),
-        ),
         Expanded(
           child: ReorderableListView.builder(
             key: const PageStorageKey('design-dock'),
@@ -260,7 +267,7 @@ class DockEditor extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: BalancedText(
                     order.hidden.isEmpty
-                        ? '移出的主页面可以从“切换”打开。'
+                        ? '移出的首页、课表、校园和个人可从“切换”打开。'
                         : '“切换”里有${order.hidden.map((t) => t.title).join('、')}。',
                     style: Theme.of(context).textTheme.bodyMedium
                         ?.copyWith(color: c.onSurfaceVariant),

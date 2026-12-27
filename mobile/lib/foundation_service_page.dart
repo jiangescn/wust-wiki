@@ -1,3 +1,4 @@
+import 'responsive_layout.dart';
 import 'training_plan_cache.dart';
 import 'training_plan_view.dart';
 import 'training_plan.dart';
@@ -6,7 +7,9 @@ import 'school_operation_status.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
 import 'wiki_motion.dart';
+
 import 'package:flutter/services.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
@@ -16,9 +19,7 @@ import 'archive_motion.dart';
 import 'blog_surface.dart';
 import 'balanced_text.dart';
 import 'campus_service_views.dart';
-import 'countdown.dart';
 import 'delayed_loading.dart';
-import 'exam_schedule.dart';
 import 'foundation/campus_parsers.dart'
     show isNoticeArticle, isUniversityURL, shuttleDirection;
 import 'foundation/client.dart';
@@ -508,11 +509,10 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       setState(start);
     }
     try {
-      final cached = run == 1 && resource == 'exams' && options.isEmpty
-          ? widget.store.currentExamResult
-          : null;
-      final result =
-          cached ?? await widget.store.queryService(resource, options: options);
+      final result = await widget.store.queryService(
+        resource,
+        options: options,
+      );
       if (!mounted || run != _run) return;
       _validate(result);
       final safe = _map(_redact(result, secrets, _secretKeys));
@@ -852,14 +852,14 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     super.dispose();
   }
 
-  Widget _panel(List<Widget> children, {bool highlighted = false}) => Padding(
+  Widget _panel(List<Widget> children) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: BlogPanel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
       ),
-      quiet: !highlighted,
+      quiet: true,
     ),
   );
 
@@ -978,7 +978,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
   }
 
   Widget _row(Json row) => _panel([
-    Text(
+    ArchiveText(
       _text(row['title']).isEmpty ? _title : _text(row['title']),
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
     ),
@@ -986,16 +986,18 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       if (!_sensitive(_text(field['name'])) && _text(field['value']).isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: SelectableText(
-            '${_text(field['name'])}：${_text(field['value'])}',
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(height: 1.4),
+          child: ArchiveLabel(
+            child: SelectableText(
+              '${_text(field['name'])}：${_text(field['value'])}',
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(height: 1.4),
+            ),
           ),
         ),
     if (_body(row).isNotEmpty)
       Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: SelectableText(_body(row)),
+        child: ArchiveLabel(child: SelectableText(_body(row))),
       ),
     if (row['action'] is Map)
       Align(
@@ -1009,7 +1011,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                   title: _text(row['title']),
                 ),
           icon: const Icon(Icons.chevron_right),
-          label: Text(
+          label: ArchiveText(
             _text(_map(row['action'])['label']).isEmpty
                 ? '查看详情'
                 : _text(_map(row['action'])['label']),
@@ -1027,37 +1029,11 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(title, style: theme.textTheme.titleMedium),
-      subtitle: date.isEmpty ? null : Text(date),
+      title: ArchiveText(title, style: theme.textTheme.titleMedium),
+      subtitle: date.isEmpty ? null : ArchiveText(date),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: _locked ? null : () => _act(action, row: true, title: title),
     );
-  }
-
-  Widget _examRow(Json row) {
-    final exam = ScheduledExam.fromRow(row);
-    final fields = exam.fields;
-    final schedule = [
-      if (fields['周次']?.isNotEmpty == true) '第 ${fields['周次']} 周',
-      if (fields['星期']?.isNotEmpty == true) '星期 ${fields['星期']}',
-      if (fields['节次']?.isNotEmpty == true) '${fields['节次']} 节',
-      if (fields['课程编号']?.isNotEmpty == true) fields['课程编号']!,
-    ].join(' · ');
-    return _panel([
-      Text(exam.name, style: Theme.of(context).textTheme.titleLarge),
-      if (exam.time.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: SelectableText(exam.time),
-        ),
-      if (exam.room.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: SelectableText(exam.room),
-        ),
-      if (schedule.isNotEmpty)
-        Padding(padding: const EdgeInsets.only(top: 4), child: Text(schedule)),
-    ], highlighted: true);
   }
 
   Widget _shuttleSchedule(List<Json> departures) {
@@ -1071,92 +1047,90 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       );
       (directions[direction] ??= []).add(departure);
     }
-    return ContentReveal.sequence(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, entry) in directions.entries.indexed)
-            ArchivePart.staggered(
-              index,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: BlogPanel(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.directions_bus_outlined,
-                            color: colors.onPrimaryContainer,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: BalancedText(
-                              shuttleDirection(entry.key.$1, entry.key.$2),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: WikiResultRows.group(context, [
+        for (final (index, entry) in directions.entries.indexed)
+          ArchivePart.staggered(
+            index,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: BlogPanel(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.directions_bus_outlined,
+                          color: colors.onPrimaryContainer,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: BalancedText(
+                            shuttleDirection(entry.key.$1, entry.key.$2),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      for (final departure in entry.value) ...[
-                        const Divider(height: 1),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Text(
-                                    _text(departure['departureTime']),
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                          color: colors.onPrimaryContainer,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                flex: 3,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (_text(departure['operatingDays'])
-                                        .isNotEmpty)
-                                      Text(_text(departure['operatingDays'])),
-                                    if (_text(departure['route']).isNotEmpty)
-                                      BalancedText(
-                                        _text(departure['route']),
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: colors.onSurfaceVariant,
-                                            ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    for (final departure in entry.value) ...[
+                      const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: ArchiveText(
+                                  _text(departure['departureTime']),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    color: colors.onPrimaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              flex: 3,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (_text(departure['operatingDays'])
+                                      .isNotEmpty)
+                                    ArchiveText(
+                                      _text(departure['operatingDays']),
+                                    ),
+                                  if (_text(departure['route']).isNotEmpty)
+                                    BalancedText(
+                                      _text(departure['route']),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
-        ],
-      ),
-      revision: _revision,
+          ),
+      ]),
     );
   }
 
@@ -1178,7 +1152,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           for (final action in pagination)
             TextButton(
               onPressed: _locked ? null : () => _act(action),
-              child: Text(_text(action['label'])),
+              child: ArchiveText(_text(action['label'])),
             ),
         ],
       ),
@@ -1211,12 +1185,12 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       ];
     }
     if (_resource == 'laundry-shops') {
-      if (result['shops'] is! List) return [const Text('洗衣点加载失败')];
+      if (result['shops'] is! List) return [const ArchiveText('洗衣点加载失败')];
       return [
         if (_text(result['shopQueryArea']).isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
+            child: ArchiveText(
               _text(result['shopQueryArea']),
               style: Theme.of(context).textTheme.titleSmall,
             ),
@@ -1246,7 +1220,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       ];
     }
     if (_resource == 'laundry-devices') {
-      if (result['availableDevices'] is! List) return [const Text('设备加载失败')];
+      if (result['availableDevices'] is! List)
+        return [const ArchiveText('设备加载失败')];
       final shop = widget.store.laundryShop;
       final saved = _laundryHome && shop?.id == _options['shopId']
           ? shop
@@ -1274,8 +1249,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       return [
         SegmentedButton<bool>(
           segments: const [
-            ButtonSegment(value: false, label: Text('全部订单')),
-            ButtonSegment(value: true, label: Text('进行中')),
+            ButtonSegment(value: false, label: ArchiveText('全部订单')),
+            ButtonSegment(value: true, label: ArchiveText('进行中')),
           ],
           selected: {running},
           onSelectionChanged: _locked
@@ -1285,18 +1260,22 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                 }),
         ),
         const SizedBox(height: 12),
-        if (rows.isEmpty) _panel([Text(running ? '暂无进行中的订单' : '暂无洗衣订单')]),
-        for (final row in rows)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: LaundryOrderCard(
-              title: _text(row['title']),
-              fields: _namedFields(row),
-              onOpen: _locked || row['action'] is! Map
-                  ? null
-                  : () => _act(_map(row['action']), row: true, title: '洗衣订单详情'),
+        if (rows.isEmpty)
+          _panel([ArchiveText(running ? '暂无进行中的订单' : '暂无洗衣订单')]),
+        ...WikiResultRows.group(context, [
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: LaundryOrderCard(
+                title: _text(row['title']),
+                fields: _namedFields(row),
+                onOpen: _locked || row['action'] is! Map
+                    ? null
+                    : () =>
+                          _act(_map(row['action']), row: true, title: '洗衣订单详情'),
+              ),
             ),
-          ),
+        ]),
         if (pagination.isNotEmpty) paging(),
       ];
     }
@@ -1304,7 +1283,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       final row = rows.firstOrNull;
       return [
         if (row == null)
-          _panel([const Text('订单详情加载失败')])
+          _panel([const ArchiveText('订单详情加载失败')])
         else
           LaundryOrderCard(
             title: _text(row['title']),
@@ -1320,7 +1299,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           if (_resource == 'laundry-sms' &&
               _error == null &&
               _text(result['message']).isNotEmpty)
-            const Text('验证码已发送'),
+            const ArchiveText('验证码已发送'),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -1332,7 +1311,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                           'laundry-sms',
                           _withInputs({'action': 'send'}),
                         ),
-                  child: const Text('发送验证码'),
+                  child: const ArchiveText('发送验证码'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1344,7 +1323,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                           'laundry-login',
                           _withInputs({'action': 'login'}),
                         ),
-                  child: const Text('登录'),
+                  child: const ArchiveText('登录'),
                 ),
               ),
             ],
@@ -1375,10 +1354,10 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
         ? (a / b).clamp(0.0, 1.0)
         : null;
     return _panel([
-      Text(title, style: theme.textTheme.titleMedium),
+      ArchiveText(title, style: theme.textTheme.titleMedium),
       if (earned.isNotEmpty) ...[
         const SizedBox(height: 4),
-        Text(
+        ArchiveText(
           [
             if (a != null && b != null)
               '$earned / $required 学分'
@@ -1404,12 +1383,15 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       if (double.tryParse(remaining) case final left?)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(left == 0 ? '已达标' : '还差 $remaining 学分'),
+          child: ArchiveText(left == 0 ? '已达标' : '还差 $remaining 学分'),
         ),
       if (detail.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(detail, style: TextStyle(color: colors.onSurfaceVariant)),
+          child: ArchiveText(
+            detail,
+            style: TextStyle(color: colors.onSurfaceVariant),
+          ),
         ),
     ]);
   }
@@ -1420,9 +1402,14 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       final fields = rows.isEmpty
           ? const <String, String>{}
           : _namedFields(rows.first);
+      final entries = [
+        for (final label in const ['院系', '专业', '班级', '出生日期', '性别', '民族', '籍贯'])
+          if (fields[label] case final value?)
+            ListTile(title: ArchiveText(value), subtitle: ArchiveText(label)),
+      ];
       return [
         if (fields.isEmpty)
-          const ListTile(title: Text('暂无学籍信息'))
+          const ListTile(title: ArchiveText('暂无学籍信息'))
         else
           BlogPanel(
             Column(
@@ -1430,27 +1417,18 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
               children: [
                 if (fields['姓名'] case final name?)
                   ListTile(
-                    title: Text(
+                    title: ArchiveText(
                       name,
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     subtitle: fields['学号'] == null
                         ? null
-                        : Text('学号 ${fields['学号']}'),
+                        : ArchiveText('学号 ${fields['学号']}'),
                   ),
-                for (final label in const [
-                  '院系',
-                  '专业',
-                  '班级',
-                  '出生日期',
-                  '性别',
-                  '民族',
-                  '籍贯',
-                ])
-                  if (fields[label] case final value?) ...[
-                    const Divider(height: 1, indent: 16),
-                    ListTile(title: Text(value), subtitle: Text(label)),
-                  ],
+                for (final row in WikiResultRows.group(context, entries)) ...[
+                  const Divider(height: 1, indent: 16),
+                  row,
+                ],
               ],
             ),
             padding: EdgeInsets.zero,
@@ -1484,7 +1462,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     if (_resource == 'second-class') {
       final transcript = _map(result['transcript']);
       if (transcript.isEmpty) {
-        return [const ListTile(title: Text('暂无第二课堂成绩'))];
+        return [const ListTile(title: ArchiveText('暂无第二课堂成绩'))];
       }
       return [
         _creditProgress(
@@ -1492,16 +1470,18 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           earned: _text(transcript['earnedCredits']),
           detail: _text(transcript['evaluation']),
         ),
-        for (final category in _records(transcript['categories']))
-          _creditProgress(
-            _text(category['name']),
-            earned: _text(category['earnedCredits']),
-            required: _text(category['requiredCredits']),
-            detail: [
-              for (final rule in _records(category['requirements']))
-                '${rule['kind'] == 'required' ? '必修' : '选修'}${rule['isCompleted'] == true ? '已达标' : '还差 ${rule['remainingCredits']} 学分'}',
-            ].join(' · '),
-          ),
+        ...WikiResultRows.group(context, [
+          for (final category in _records(transcript['categories']))
+            _creditProgress(
+              _text(category['name']),
+              earned: _text(category['earnedCredits']),
+              required: _text(category['requiredCredits']),
+              detail: [
+                for (final rule in _records(category['requirements']))
+                  '${rule['kind'] == 'required' ? '必修' : '选修'}${rule['isCompleted'] == true ? '已达标' : '还差 ${rule['remainingCredits']} 学分'}',
+              ].join(' · '),
+            ),
+        ]),
       ];
     }
     return null;
@@ -1528,6 +1508,9 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
               .toList()
         : const <Json>[];
     final notices = _resource == 'notices';
+    final noticeDetail = _resource == 'notice-detail';
+    final headline = _title == '通知详情' ? widget.title : _title;
+    final noticeRows = WikiResultRows(context, rows.length);
     final noticePage = _map(result?['page']);
     final schoolLink = _schoolLink;
     final noticeLogin = _noticeLogin;
@@ -1587,7 +1570,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                   ),
                 ),
               )
-            : WikiPageTitle(_title, mark: widget.mark),
+            : WikiPageTitle(noticeDetail ? '通知详情' : _title, mark: widget.mark),
         actions: [
           if (widget.allPlans case final builder?)
             MediaQuery.withClampedTextScaling(
@@ -1602,17 +1585,6 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                         .push(MaterialPageRoute<void>(builder: builder)),
                 child: const Text('所有培养方案', maxLines: 1),
               ),
-            ),
-          if (_resource == 'exams')
-            IconButton(
-              tooltip: '考试倒计时',
-              onPressed: () => Navigator.of(context).push(
-                WikiRoute(
-                  CountdownPage(store: widget.store),
-                  MediaQuery.disableAnimationsOf(context),
-                ),
-              ),
-              icon: const Icon(Icons.timer_outlined),
             ),
           if (widget.onLaundryShopSelected == null &&
               const {'laundry-shops', 'laundry-devices'}.contains(_resource))
@@ -1711,10 +1683,14 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                           ),
                       ]),
                     if (result != null && _text(result['message']).isNotEmpty)
-                      _panel([SelectableText(_text(result['message']))]),
+                      _panel([
+                        ArchiveLabel(
+                          child: SelectableText(_text(result['message'])),
+                        ),
+                      ]),
                     for (final file in files)
                       ListTile(
-                        title: Text(_text(file['name'])),
+                        title: ArchiveText(_text(file['name'])),
                         trailing: const Icon(Icons.file_download_outlined),
                         onTap: _locked ? null : () => _file(file, 'exportFile'),
                       ),
@@ -1723,281 +1699,318 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                 ),
               ),
             )
-          : RefreshIndicator(
-              onRefresh: _refresh,
-              notificationPredicate: (notice) =>
-                  !_requiresSchoolLogin && notice.depth == 0,
-              child: ListView(
-                key: notices
-                    ? ValueKey((_options['source'], _options['url']))
-                    : _laundryHome
-                    ? ValueKey(_resource)
-                    : null,
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  16,
-                  16,
-                  16 + MediaQuery.paddingOf(context).bottom,
-                ),
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  SchoolOperationStatus(
-                    widget.store.foundation,
-                    fallback: _waiting,
-                    resources: _waiting == null ? const {} : null,
-                    cancelLabel: '取消查询',
-                    onCancel: _busy ? _cancel : null,
-                  ),
-                  if (_error != null)
-                    _panel([
-                      Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
+          : SafeArea(
+              top: false,
+              bottom: false,
+              child: WikiPageWidth(
+                maxWidth: _showLaundryLogin
+                    ? WikiPageWidth.form
+                    : noticeDetail || (body.isNotEmpty && rows.isEmpty)
+                    ? WikiPageWidth.reading
+                    : WikiPageWidth.results(context),
+                child: ArchiveBatch(
+                  revision: _revision,
+                  child: RefreshIndicator(
+                    onRefresh: _refresh,
+                    notificationPredicate: (notice) =>
+                        !_requiresSchoolLogin && notice.depth == 0,
+                    child: ListView(
+                      key: notices
+                          ? ValueKey((_options['source'], _options['url']))
+                          : _laundryHome
+                          ? ValueKey(_resource)
+                          : null,
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        16,
+                        16,
+                        16 + MediaQuery.paddingOf(context).bottom,
                       ),
-                      if (_requiresSchoolLogin ||
-                          (DartFoundationClient.academicResources.contains(
-                                _resource,
-                              ) &&
-                              widget.store.token != 'local'))
-                        TextButton(
-                          onPressed: _locked
-                              ? null
-                              : () async {
-                                  if (await requestAcademicLogin(
-                                        context,
-                                        widget.store,
-                                        localOnly: true,
-                                      ) &&
-                                      mounted) {
-                                    final retry = _retry;
-                                    if (retry != null) {
-                                      await _query(retry.$1, retry.$2);
-                                    } else {
-                                      await _refresh();
-                                    }
-                                  }
-                                },
-                          child: const Text('学校统一认证'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SchoolOperationStatus(
+                          widget.store.foundation,
+                          fallback: _waiting,
+                          resources: _waiting == null ? const {} : null,
+                          cancelLabel: '取消查询',
+                          onCancel: _busy ? _cancel : null,
                         ),
-                      if (noticeLogin != null)
-                        FilledButton.icon(
-                          onPressed: _locked
-                              ? null
-                              : () => _openSchoolPortal({
-                                  'notice': noticeLogin.toString(),
-                                }, noticeLogin.toString()),
-                          icon: const Icon(Icons.login_rounded),
-                          label: const Text('登录查看原文'),
-                        )
-                      else if (schoolLink != null)
-                        FilledButton.icon(
-                          onPressed: _locked
-                              ? null
-                              : () => _openSchoolPortal(
-                                  schoolLink.key,
-                                  schoolLink.url,
-                                ),
-                          icon: const Icon(Icons.login_rounded),
-                          label: Text(schoolLink.button),
-                        )
-                      else if (!_requiresSchoolLogin && !_showLaundryLogin)
-                        TextButton(
-                          onPressed: _locked
-                              ? null
-                              : () {
-                                  final retry = _retry;
-                                  if (retry != null) {
-                                    _query(retry.$1, retry.$2);
-                                  } else {
-                                    _refresh();
-                                  }
-                                },
-                          child: const Text('重试查询'),
-                        ),
-                    ]),
-                  if (sourceAction != null)
-                    _control(
-                      controls.single,
-                      onSelect: () => _act(sourceAction),
-                    )
-                  else if (campusSections == null &&
-                      studentSections == null &&
-                      (controls.isNotEmpty || formActions.isNotEmpty))
-                    _panel([
-                      for (final control in controls) _control(control),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          if (controls.isNotEmpty && actions.isEmpty)
-                            FilledButton(
-                              onPressed: _locked ? null : _refresh,
-                              child: const Text('查询'),
-                            ),
-                          for (final action in formActions)
-                            OutlinedButton(
-                              onPressed: _locked ? null : () => _act(action),
-                              child: Text(_text(action['label'])),
-                            ),
-                        ],
-                      ),
-                    ]),
-                  // Leave the current, disabled results in place during
-                  // refresh. The progress widget already debounces fast calls.
-                  if ((_error == null || _showLaundryLogin) &&
-                      campusSections != null)
-                    ...campusSections
-                  else if (_error == null && studentSections != null)
-                    ContentReveal.sequence(
-                      Column(
-                        children: [
-                          for (final (index, section)
-                              in studentSections.indexed)
-                            ArchivePart.staggered(index, child: section),
-                        ],
-                      ),
-                      revision: _revision,
-                    )
-                  else if (_error == null && result != null) ...[
-                    if (departures.isNotEmpty &&
-                        shuttleTitle.isNotEmpty &&
-                        shuttleTitle != '校车时刻表')
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: BalancedText(
-                          shuttleTitle,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                    if (!notices && _text(result['message']).isNotEmpty)
-                      _panel([SelectableText(_text(result['message']))]),
-                    if (body.isNotEmpty && !bodyInRows)
-                      _panel([SelectableText(body)]),
-                    if (notices) ...[
-                      if (rows.isEmpty) const ListTile(title: Text('暂无通知')),
-                      ContentReveal.sequence(
-                        Column(
-                          children: [
-                            for (final (index, row) in rows.indexed) ...[
-                              if (index > 0) const Divider(height: 1),
-                              ArchivePart.staggered(
-                                index,
-                                child: _noticeRow(row),
+                        if (noticeDetail &&
+                            headline.isNotEmpty &&
+                            headline != '通知详情' &&
+                            body.trimLeft().split('\n').first.trimRight() !=
+                                headline)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+                            child: Semantics(
+                              header: true,
+                              child: BalancedText(
+                                headline,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      height: 1.4,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                               ),
-                            ],
-                          ],
-                        ),
-                        revision: _revision,
-                      ),
-                      if (pageActions.isNotEmpty ||
-                          (currentPage is int && totalPages is int))
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 16,
-                            children: [
-                              if (currentPage is int && totalPages is int)
-                                Text('第 $currentPage / $totalPages 页'),
-                              for (final action in pageActions)
-                                TextButton(
-                                  onPressed: _locked
-                                      ? null
-                                      : () => _act(action),
-                                  child: Text(_text(action['label'])),
-                                ),
-                            ],
-                          ),
-                        ),
-                    ] else if (shuttleText.isNotEmpty)
-                      _panel([
-                        Text(
-                          '学校原文',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        SelectableText(shuttleText),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: _locked
-                              ? null
-                              : () => _openSchoolPortal(
-                                  _SchoolService.shuttle.key,
-                                  _SchoolService.shuttle.url,
-                                ),
-                          icon: const Icon(Icons.open_in_new_rounded),
-                          label: Text(_SchoolService.shuttle.button),
-                        ),
-                      ])
-                    else if (departures.isNotEmpty)
-                      _shuttleSchedule(departures)
-                    else if (_resource == 'exams') ...[
-                      if (rows.isEmpty) const ListTile(title: Text('暂无考试安排')),
-                      for (final row in rows) _examRow(row),
-                    ] else
-                      ContentReveal.sequence(
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (index, row) in rows.indexed)
-                              ArchivePart.staggered(index, child: _row(row)),
-                          ],
-                        ),
-                        revision: _revision,
-                      ),
-                    if (rows.isEmpty &&
-                        !notices &&
-                        _resource != 'exams' &&
-                        departures.isEmpty &&
-                        shuttleText.isEmpty &&
-                        body.isEmpty &&
-                        controls.isEmpty &&
-                        actions.isEmpty &&
-                        files.isEmpty &&
-                        _text(result['message']).isEmpty)
-                      _panel([const Text('当前没有相关记录。')]),
-                    for (final file in files)
-                      _panel([
-                        Text(
-                          _text(file['name']),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: _locked
-                                  ? null
-                                  : () => _file(file, 'exportFile'),
-                              icon: const Icon(Icons.download_outlined),
-                              label: const Text('导出文件'),
                             ),
-                            if (_text(file['mime'])
-                                    .split(';')
-                                    .first
-                                    .trim()
-                                    .toLowerCase() ==
-                                'application/pdf')
+                          ),
+                        if (_error != null)
+                          _panel([
+                            Text(
+                              _error!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                            if (_requiresSchoolLogin ||
+                                (DartFoundationClient.academicResources
+                                        .contains(_resource) &&
+                                    widget.store.token != 'local'))
+                              TextButton(
+                                onPressed: _locked
+                                    ? null
+                                    : () async {
+                                        if (await requestAcademicLogin(
+                                              context,
+                                              widget.store,
+                                              localOnly: true,
+                                            ) &&
+                                            mounted) {
+                                          final retry = _retry;
+                                          if (retry != null) {
+                                            await _query(retry.$1, retry.$2);
+                                          } else {
+                                            await _refresh();
+                                          }
+                                        }
+                                      },
+                                child: const Text('学校统一认证'),
+                              ),
+                            if (noticeLogin != null)
                               FilledButton.icon(
                                 onPressed: _locked
                                     ? null
-                                    : () => _file(file, 'openPdf'),
-                                icon: const Icon(Icons.picture_as_pdf_outlined),
-                                label: const Text('打开 PDF'),
+                                    : () => _openSchoolPortal({
+                                        'notice': noticeLogin.toString(),
+                                      }, noticeLogin.toString()),
+                                icon: const Icon(Icons.login_rounded),
+                                label: const Text('登录查看原文'),
+                              )
+                            else if (schoolLink != null)
+                              FilledButton.icon(
+                                onPressed: _locked
+                                    ? null
+                                    : () => _openSchoolPortal(
+                                        schoolLink.key,
+                                        schoolLink.url,
+                                      ),
+                                icon: const Icon(Icons.login_rounded),
+                                label: Text(schoolLink.button),
+                              )
+                            else if (!_requiresSchoolLogin &&
+                                !_showLaundryLogin)
+                              TextButton(
+                                onPressed: _locked
+                                    ? null
+                                    : () {
+                                        final retry = _retry;
+                                        if (retry != null) {
+                                          _query(retry.$1, retry.$2);
+                                        } else {
+                                          _refresh();
+                                        }
+                                      },
+                                child: const Text('重试查询'),
                               ),
-                          ],
-                        ),
-                      ]),
-                  ],
-                  if (_fileBusy != null)
-                    const DelayedLoading(child: LinearProgressIndicator()),
-                  if (_fileError != null) _panel([Text(_fileError!)]),
-                ],
+                          ]),
+                        if (sourceAction != null)
+                          _control(
+                            controls.single,
+                            onSelect: () => _act(sourceAction),
+                          )
+                        else if (campusSections == null &&
+                            studentSections == null &&
+                            (controls.isNotEmpty || formActions.isNotEmpty))
+                          _panel([
+                            for (final control in controls) _control(control),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                if (controls.isNotEmpty && actions.isEmpty)
+                                  FilledButton(
+                                    onPressed: _locked ? null : _refresh,
+                                    child: const Text('查询'),
+                                  ),
+                                for (final action in formActions)
+                                  OutlinedButton(
+                                    onPressed: _locked
+                                        ? null
+                                        : () => _act(action),
+                                    child: Text(_text(action['label'])),
+                                  ),
+                              ],
+                            ),
+                          ]),
+                        // Leave the current, disabled results in place during
+                        // refresh. The progress widget already debounces fast calls.
+                        if ((_error == null || _showLaundryLogin) &&
+                            campusSections != null)
+                          ...campusSections
+                        else if (_error == null && studentSections != null)
+                          Column(
+                            children: [
+                              for (final (index, section)
+                                  in studentSections.indexed)
+                                ArchivePart.staggered(index, child: section),
+                            ],
+                          )
+                        else if (_error == null && result != null) ...[
+                          if (departures.isNotEmpty &&
+                              shuttleTitle.isNotEmpty &&
+                              shuttleTitle != '校车时刻表')
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: BalancedText(
+                                shuttleTitle,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                          if (!notices && _text(result['message']).isNotEmpty)
+                            _panel([
+                              ArchiveLabel(
+                                child: SelectableText(_text(result['message'])),
+                              ),
+                            ]),
+                          if (body.isNotEmpty && !bodyInRows)
+                            _panel([ArchiveLabel(child: SelectableText(body))]),
+                          if (notices) ...[
+                            if (rows.isEmpty)
+                              const ListTile(title: ArchiveText('暂无通知')),
+                            Column(
+                              children: [
+                                for (int i = 0; i < noticeRows.length; i++) ...[
+                                  if (i > 0) const Divider(height: 1),
+                                  noticeRows.row(
+                                    i,
+                                    (index) => ArchivePart.staggered(
+                                      index,
+                                      child: _noticeRow(rows[index]),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            if (pageActions.isNotEmpty ||
+                                (currentPage is int && totalPages is int))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 16,
+                                  children: [
+                                    if (currentPage is int && totalPages is int)
+                                      ArchiveText(
+                                        '第 $currentPage / $totalPages 页',
+                                      ),
+                                    for (final action in pageActions)
+                                      TextButton(
+                                        onPressed: _locked
+                                            ? null
+                                            : () => _act(action),
+                                        child: ArchiveText(
+                                          _text(action['label']),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                          ] else if (shuttleText.isNotEmpty)
+                            _panel([
+                              ArchiveText(
+                                '学校原文',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 8),
+                              ArchiveLabel(child: SelectableText(shuttleText)),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: _locked
+                                    ? null
+                                    : () => _openSchoolPortal(
+                                        _SchoolService.shuttle.key,
+                                        _SchoolService.shuttle.url,
+                                      ),
+                                icon: const Icon(Icons.open_in_new_rounded),
+                                label: Text(_SchoolService.shuttle.button),
+                              ),
+                            ])
+                          else if (departures.isNotEmpty)
+                            _shuttleSchedule(departures)
+                          else
+                            ...WikiResultRows.group(context, [
+                              for (final (index, row) in rows.indexed)
+                                ArchivePart.staggered(index, child: _row(row)),
+                            ]),
+                          if (rows.isEmpty &&
+                              !notices &&
+                              departures.isEmpty &&
+                              shuttleText.isEmpty &&
+                              body.isEmpty &&
+                              controls.isEmpty &&
+                              actions.isEmpty &&
+                              files.isEmpty &&
+                              _text(result['message']).isEmpty)
+                            _panel([const ArchiveText('当前没有相关记录。')]),
+                          for (final file in files)
+                            _panel([
+                              ArchiveText(
+                                _text(file['name']),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  OutlinedButton.icon(
+                                    onPressed: _locked
+                                        ? null
+                                        : () => _file(file, 'exportFile'),
+                                    icon: const Icon(Icons.download_outlined),
+                                    label: const Text('导出文件'),
+                                  ),
+                                  if (_text(file['mime'])
+                                          .split(';')
+                                          .first
+                                          .trim()
+                                          .toLowerCase() ==
+                                      'application/pdf')
+                                    FilledButton.icon(
+                                      onPressed: _locked
+                                          ? null
+                                          : () => _file(file, 'openPdf'),
+                                      icon: const Icon(
+                                        Icons.picture_as_pdf_outlined,
+                                      ),
+                                      label: const Text('打开 PDF'),
+                                    ),
+                                ],
+                              ),
+                            ]),
+                        ],
+                        if (_fileBusy != null)
+                          const DelayedLoading(
+                            child: LinearProgressIndicator(),
+                          ),
+                        if (_fileError != null) _panel([Text(_fileError!)]),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
     );

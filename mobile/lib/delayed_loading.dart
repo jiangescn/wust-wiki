@@ -6,11 +6,13 @@ class DelayedLoading extends StatefulWidget {
   const DelayedLoading({
     required this.child,
     this.startedAt,
+    this.delay = const Duration(milliseconds: 500),
     this.placeholder = const SizedBox.shrink(),
     super.key,
   });
 
   final DateTime? startedAt;
+  final Duration delay;
   final Widget child, placeholder;
 
   @override
@@ -25,7 +27,7 @@ class _DelayedLoadingState extends State<DelayedLoading> {
   void initState() {
     super.initState();
     final remaining =
-        const Duration(milliseconds: 500) -
+        widget.delay -
         (widget.startedAt == null
             ? Duration.zero
             : DateTime.now().difference(widget.startedAt!));

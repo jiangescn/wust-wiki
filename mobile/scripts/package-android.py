@@ -5,22 +5,28 @@ import hashlib
 import re
 import shutil
 import subprocess
+import sys
 import zipfile
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--preview', action='store_true', help='Package the separate Android preview with the offline gallery and demo')
+modes = parser.add_mutually_exclusive_group()
+modes.add_argument('--preview', action='store_true', help='Package the motion preview with the offline gallery and demo')
+modes.add_argument('--card-preview', action='store_true', help='Package the campus card preview with read-only query verification')
 root = Path(__file__).resolve().parents[2]
 parser.add_argument('--verification', type=Path, default=root / 'mobile/foundation-integration.md',
                     help='Verification record corresponding to the packaged APKs')
 parser.add_argument('--reader-ref', help='Include the source delta for a separately generated offline site in a preview source archive')
 args = parser.parse_args()
-if args.reader_ref and not args.preview:
+is_preview = args.preview or args.card_preview
+if args.reader_ref and not is_preview:
     parser.error('--reader-ref applies to the preview source archive only.')
 version = re.search(r'^version: ([^+]+)', (root / 'mobile/pubspec.yaml').read_text(encoding='utf-8'), re.M).group(1)
 output = root / 'dist/android'
 output.mkdir(parents=True, exist_ok=True)
 if args.preview:
     version += '-m3e-dock.6'
+elif args.card_preview:
+    version += '-campus-card.11'
 name = 'WUST-Wiki-' + version
 built = root / 'mobile/build/app/outputs/flutter-apk'
 reader_delta = b''
@@ -42,6 +48,12 @@ if args.reader_ref:
 artifacts = []
 apks = [('', 'app-release.apk'), ('-arm64-v8a', 'app-arm64-v8a-release.apk'), ('-x86_64', 'app-x86_64-release.apk')]
 report = root / 'mobile/migration/motion-2070.md' if args.preview else args.verification
+if args.card_preview:
+    report = root / 'mobile/migration/interaction-2081.md'
+    if not report.is_file():
+        parser.error('Missing campus card verification record.')
+    subprocess.run([sys.executable, str(root / 'mobile/scripts/verify-apk.py'),
+                    *(str(built / filename) for _, filename in apks)], check=True)
 gallery = root / 'mobile/verification/transitions/index.html'
 motion = gallery.with_name('motion.mp4')
 menu_motion = gallery.with_name('menu.mp4')
@@ -58,7 +70,11 @@ def contains(manifest, value):
 for _, filename in apks:
     with zipfile.ZipFile(built / filename) as apk:
         manifest = apk.read('AndroidManifest.xml')
-        if args.preview:
+        if args.card_preview:
+            for asset in ('common.onnx', 'charset.json', 'manifest.json', 'LICENSE-ddddocr.txt'):
+                if apk.read('assets/campus-card/' + asset) != (root / 'assets/campus-card' / asset).read_bytes():
+                    parser.error(f'Campus card asset changed in {filename}: {asset}')
+        if is_preview:
             with zipfile.ZipFile(root / reader_path) as reader:
                 assets = {
                     'assets/wiki-reader/r' + item.filename.replace('/', '/r') + '.bin': item
@@ -70,9 +86,9 @@ for _, filename in apks:
                 for key, item in assets.items():
                     if apk.read(key) != reader.read(item):
                         parser.error(f'Offline reader changed in {filename}: {item.filename}')
-    if contains(manifest, 'com.wustacm.wiki.preview') != args.preview or not contains(manifest, 'com.wustacm.wiki'):
+    if contains(manifest, 'com.wustacm.wiki.preview') != is_preview or not contains(manifest, 'com.wustacm.wiki'):
         parser.error(f'{filename} has the wrong application ID for this package.')
-    if args.preview and not contains(manifest, version):
+    if is_preview and not contains(manifest, version):
         parser.error(f'Rebuild {filename} for preview version {version}.')
 for suffix, filename in apks:
     target = output / (name + suffix + '.apk')
@@ -103,6 +119,16 @@ root_files = {'README.md', 'AGENTS.md', 'THIRD_PARTY_NOTICES.md', '.gitignore', 
               'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'nuxt.config.ts', 'tsconfig.json', 'content.config.ts', 'blog.config.ts'}
 files = {path for path in repository_files(root) if path.is_file() and not path.is_symlink()
          and (path.relative_to(root).parts[0] in folders or path.relative_to(root).as_posix() in root_files)}
+# The independent card model is shared by Android and the Node backend.
+# Restrict the extra source directory to these reproducible, credential-free assets.
+card_assets = root / 'assets/campus-card'
+for asset in ('common.onnx', 'charset.json', 'manifest.json', 'LICENSE-ddddocr.txt'):
+    path = card_assets / asset
+    if not path.is_file() or path.is_symlink():
+        parser.error(f'Missing campus card model source asset: {asset}')
+    files.add(path)
+if args.card_preview:
+    files.add(card_assets / 'README.md')
 excluded = {'.git', '.cache', '.data', '.dart_tool', '.gradle', '.kotlin', '.qa', '.nuxt', '.output', 'node_modules',
             '.pnpm-store', '__pycache__', 'build', 'dist', 'generated', 'jniLibs'}
 source = output / (name + '-source.zip')
@@ -118,7 +144,7 @@ with zipfile.ZipFile(source, 'w', zipfile.ZIP_DEFLATED) as archive:
         archive.write(path, Path('wust-wiki') / relative)
     # Preview recipients need the exact reader input even when the web
     # sources are already in this working tree and no separate ref is needed.
-    if args.preview:
+    if is_preview:
         if ('wust-wiki/' + reader_path) not in archive.namelist():
             archive.write(root / reader_path, 'wust-wiki/' + reader_path)
         if reader_delta:

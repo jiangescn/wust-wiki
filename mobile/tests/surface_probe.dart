@@ -91,6 +91,10 @@ void main() {
     await t.ensureVisible(find.text('收起考试安排'));
     await t.pumpAndSettle();
     await probe('exam-close', find.text('收起考试安排'));
+    expect(find.text('共 4 场').hitTestable(), findsOneWidget);
+    await probe('exam-reopen', find.text('共 4 场'));
+    expect(find.text('模拟考试8'), findsOneWidget);
+    expect(labels, 0, reason: 'Reopening the same exam list reuses its text.');
     await t.pumpWidget(const SizedBox.shrink());
   });
 }

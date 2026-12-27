@@ -1,5 +1,5 @@
-import 'home_layout.dart';
-import 'design_editor.dart';
+import 'archive_motion.dart';
+import 'responsive_layout.dart';
 import 'balanced_text.dart';
 
 import 'package:flutter/material.dart';
@@ -125,7 +125,8 @@ class WikiAppearance extends ChangeNotifier {
     });
   }
 
-  Future<void> saveCourseDesign(WikiDesign next) async {
+  /// Commit a panel or timetable edit before dismissing its editor.
+  Future<void> saveDesign(WikiDesign next) async {
     await _saveAppearance(next);
     if (_disposed) return;
     _edited = true;
@@ -141,15 +142,7 @@ class WikiAppearance extends ChangeNotifier {
 }
 
 class WikiSettingsPage extends StatelessWidget {
-  const WikiSettingsPage(
-    this.appearance, {
-    this.mark,
-    this.layout = const HomeLayout(),
-    this.courses = const [],
-    super.key,
-  });
-  final HomeLayout layout;
-  final List<String> courses;
+  const WikiSettingsPage(this.appearance, {this.mark, super.key});
 
   final WikiAppearance appearance;
   final WikiPageMark? mark;
@@ -158,171 +151,223 @@ class WikiSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: WikiPageTitle('设置', mark: mark)),
     body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ListenableBuilder(
-            listenable: appearance,
-            builder: (context, _) {
-              final classic = appearance.classicStyle;
-              final reduced = MediaQuery.disableAnimationsOf(context);
-              final contrast = MediaQuery.highContrastOf(context);
-              final compact =
-                  MediaQuery.sizeOf(context).width - 202 <
-                  MediaQuery.textScalerOf(context).scale(16) * 8;
-              final controls = <Widget>[
-                ListTile(
-                  key: const ValueKey('open-design'),
-                  leading: compact
-                      ? null
-                      : const BlogIcon(Icons.tune_rounded, hue: 266),
-                  title: const BalancedText('配色与样式'),
-                  subtitle: const BalancedText('主题、分区、布局、底栏与动效'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () async {
-                    final original = appearance.design;
-                    final result = await Navigator.of(context).push<WikiDesign>(
-                      MaterialPageRoute(
-                        builder: (context) => DesignEditor(
-                          initial: original,
-                          lowPerformance: appearance.lowPerformance,
-                          layout: layout,
-                          systemSeed: appearance.seed,
-                          systemColor:
-                              !classic &&
-                              appearance.systemColor &&
-                              appearance.hasSystemColor,
-                          courses: courses,
-                        ),
-                      ),
-                    );
-                    if (!context.mounted || result == null) return;
-                    await appearance.change(
-                      design: result,
-                      systemColor: result.seed != original.seed ? false : null,
-                    );
-                  },
-                ),
-                wikiSwitchTile(
-                  context,
-                  key: const ValueKey('wiki-classic-setting'),
-                  secondary: compact
-                      ? null
-                      : const BlogIcon(Icons.history_rounded),
-                  title: const BalancedText('使用旧版界面'),
-                  subtitle: const BalancedText('蓝灰配色与经典布局'),
-                  value: classic,
-                  onChanged: (value) => appearance.change(classicStyle: value),
-                ),
-                if (!classic)
-                  wikiSwitchTile(
-                    context,
-                    key: const ValueKey('wiki-glass-setting'),
-                    secondary: compact
-                        ? null
-                        : const BlogIcon(Icons.water_drop_outlined, hue: 178),
-                    title: const BalancedText('液态玻璃'),
-                    subtitle: BalancedText(
-                      appearance.lowPerformance
-                          ? '低性能模式下暂停'
-                          : reduced || contrast
-                          ? '系统辅助功能已简化效果'
-                          : '按住开关或拖动底栏预览',
-                    ),
-                    value: appearance.liquidGlass,
-                    onChanged: (value) => appearance.change(liquidGlass: value),
-                  ),
-                if (!classic && appearance.hasSystemColor)
-                  wikiSwitchTile(
-                    context,
-                    secondary: compact
-                        ? null
-                        : const BlogIcon(Icons.palette_outlined, hue: 266),
-                    title: const BalancedText('使用系统配色'),
-                    subtitle: const BalancedText('跟随 Android 主题色'),
-                    value: appearance.systemColor,
-                    onChanged: (value) => appearance.change(systemColor: value),
-                  ),
-                wikiSwitchTile(
-                  context,
-                  secondary: compact
-                      ? null
-                      : const BlogIcon(Icons.speed_rounded, hue: 178),
-                  title: const BalancedText('低性能模式'),
-                  subtitle: classic ? null : const BalancedText('停用玻璃并简化动画'),
-                  value: appearance.lowPerformance,
-                  onChanged: (value) =>
-                      appearance.change(lowPerformance: value),
-                ),
-                wikiSwitchTile(
-                  context,
-                  secondary: compact
-                      ? null
-                      : const BlogIcon(Icons.calendar_month_outlined),
-                  title: const BalancedText('启动时打开课表'),
-                  value: appearance.openScheduleOnLaunch,
-                  onChanged: (value) =>
-                      appearance.change(openScheduleOnLaunch: value),
-                ),
-              ];
-              if (classic) {
-                return ExpressiveList(
-                  children: [
-                    ListTile(
-                      leading: compact
-                          ? null
-                          : const BlogIcon(Icons.palette_outlined),
-                      title: const Text('主题'),
-                      trailing: DropdownButton<ThemeMode>(
-                        value: appearance.theme,
-                        underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(
-                            value: ThemeMode.system,
-                            child: Text('跟随系统'),
-                          ),
-                          DropdownMenuItem(
-                            value: ThemeMode.light,
-                            child: Text('浅色'),
-                          ),
-                          DropdownMenuItem(
-                            value: ThemeMode.dark,
-                            child: Text('深色'),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) appearance.change(theme: value);
-                        },
-                      ),
-                    ),
-                    ...controls,
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 2, 6, 14),
-                      child: Text(
-                        '主题',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                    ),
-                  ),
-                  _ThemeChoices(appearance),
-                  const SizedBox(height: 24),
-                  ExpressiveList(children: controls),
-                ],
-              );
-            },
+      child: WikiPageWidth(
+        maxWidth: WikiPageWidth.results(context),
+        child: ArchiveBatch(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [WikiSettingsPanel(appearance)],
           ),
-        ],
+        ),
       ),
     ),
   );
+}
+
+/// The same live preferences are available inline on the tablet profile.
+/// The surrounding page owns the scroll position in either presentation.
+class WikiSettingsPanel extends StatelessWidget {
+  const WikiSettingsPanel(this.appearance, {this.embedded = false, super.key});
+  final bool embedded;
+
+  final WikiAppearance appearance;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => ListenableBuilder(
+      listenable: appearance,
+      builder: (context, _) {
+        final classic = appearance.classicStyle;
+        final reduced = MediaQuery.disableAnimationsOf(context);
+        final contrast = MediaQuery.highContrastOf(context);
+        final compact =
+            constraints.maxWidth - 202 <
+            MediaQuery.textScalerOf(context).scale(16) * 8;
+        final controls = <Widget>[
+          wikiSwitchTile(
+            context,
+            key: const ValueKey('wiki-classic-setting'),
+            secondary: compact ? null : const BlogIcon(Icons.history_rounded),
+            title: const BalancedText('使用旧版界面'),
+            subtitle: const BalancedText('蓝灰配色与经典布局'),
+            value: classic,
+            onChanged: (value) => appearance.change(classicStyle: value),
+          ),
+          if (!classic)
+            wikiSwitchTile(
+              context,
+              key: const ValueKey('wiki-glass-setting'),
+              secondary: compact
+                  ? null
+                  : const BlogIcon(Icons.water_drop_outlined, hue: 178),
+              title: const BalancedText('液态玻璃'),
+              subtitle: BalancedText(
+                appearance.lowPerformance
+                    ? '低性能模式下暂停'
+                    : reduced || contrast
+                    ? '系统辅助功能已简化效果'
+                    : '按住开关或拖动底栏预览',
+              ),
+              value: appearance.liquidGlass,
+              onChanged: (value) => appearance.change(liquidGlass: value),
+            ),
+          if (!classic && appearance.hasSystemColor)
+            wikiSwitchTile(
+              context,
+              secondary: compact
+                  ? null
+                  : const BlogIcon(Icons.palette_outlined, hue: 266),
+              title: const BalancedText('使用系统配色'),
+              subtitle: const BalancedText('跟随 Android 主题色'),
+              value: appearance.systemColor,
+              onChanged: (value) => appearance.change(systemColor: value),
+            ),
+          wikiSwitchTile(
+            context,
+            secondary: compact
+                ? null
+                : const BlogIcon(Icons.speed_rounded, hue: 178),
+            title: const BalancedText('低性能模式'),
+            subtitle: classic ? null : const BalancedText('停用玻璃并简化动画'),
+            value: appearance.lowPerformance,
+            onChanged: (value) => appearance.change(lowPerformance: value),
+          ),
+          wikiSwitchTile(
+            context,
+            secondary: compact
+                ? null
+                : const BlogIcon(Icons.calendar_month_outlined),
+            title: const BalancedText('启动时打开课表'),
+            value: appearance.openScheduleOnLaunch,
+            onChanged: (value) =>
+                appearance.change(openScheduleOnLaunch: value),
+          ),
+        ];
+        if (classic && !embedded) {
+          return ExpressiveList(
+            adaptive: true,
+            children: [
+              ListTile(
+                leading: compact
+                    ? null
+                    : const BlogIcon(Icons.palette_outlined),
+                title: const ArchiveText('主题'),
+                trailing: DropdownButton<ThemeMode>(
+                  value: appearance.theme,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    DropdownMenuItem(
+                      value: ThemeMode.system,
+                      child: ArchiveText('跟随系统'),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.light,
+                      child: ArchiveText('浅色'),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.dark,
+                      child: ArchiveText('深色'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) appearance.change(theme: value);
+                  },
+                ),
+              ),
+              ...controls,
+            ],
+          );
+        }
+        final theme = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 2, 6, 14),
+                child: ArchiveText(
+                  '主题',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+            ),
+            _ThemeChoices(appearance),
+          ],
+        );
+        if (!embedded && WikiPageWidth.tablet(context)) {
+          return WikiSections(
+            first: theme,
+            second: ExpressiveList(children: controls),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            theme,
+            const SizedBox(height: 24),
+            ExpressiveList(children: controls),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// Summarize the active palette and spacing on the tablet's design shortcut.
+/// The editor remains the only place that applies a custom design.
+class WikiDesignSummary extends StatelessWidget {
+  const WikiDesignSummary(this.appearance, {super.key});
+  final WikiAppearance appearance;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final name =
+        !appearance.classicStyle &&
+            appearance.systemColor &&
+            appearance.hasSystemColor
+        ? '系统配色'
+        : appearance.design.seed == null
+        ? '默认配色'
+        : '自选配色';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          BalancedText('$name · ${appearance.design.density.label}间距'),
+          const SizedBox(height: 10),
+          ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                height: 20,
+                child: Row(
+                  children: [
+                    for (final color in [
+                      c.primary,
+                      c.primaryContainer,
+                      c.secondary,
+                      c.secondaryContainer,
+                      c.tertiary,
+                      c.tertiaryContainer,
+                    ])
+                      Expanded(
+                        child: ColoredBox(
+                          color: color,
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ThemeChoices extends StatelessWidget {
@@ -336,7 +381,8 @@ class _ThemeChoices extends StatelessWidget {
         ? Duration.zero
         : const Duration(milliseconds: 220);
     final large =
-        MediaQuery.textScalerOf(context).scale(14) > 19 ||
+        !WikiPageWidth.tablet(context) &&
+            MediaQuery.textScalerOf(context).scale(14) > 19 ||
         MediaQuery.sizeOf(context).width < 350;
     Widget choice(ThemeMode mode, String label, IconData icon) {
       final active = appearance.theme == mode;
@@ -344,7 +390,7 @@ class _ThemeChoices extends StatelessWidget {
       final content = <Widget>[
         Icon(icon, size: 27, color: ink),
         SizedBox(width: large ? 12 : 0, height: large ? 0 : 10),
-        Text(
+        ArchiveText(
           label,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink),
         ),
@@ -356,7 +402,13 @@ class _ThemeChoices extends StatelessWidget {
           child: Material(
             animationDuration: duration,
             color: active ? c.primary : c.panel,
-            borderRadius: BorderRadius.circular(active ? 32 : 14),
+            borderRadius: BorderRadius.circular(
+              appearance.classicStyle
+                  ? 12
+                  : active
+                  ? 32
+                  : 14,
+            ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => appearance.change(theme: mode),

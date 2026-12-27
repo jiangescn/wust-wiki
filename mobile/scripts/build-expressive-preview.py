@@ -12,6 +12,7 @@ parser.add_argument('--dock', action='store_true', help='Include navigation edit
 parser.add_argument('--touch', action='store_true', help='Compare home editing, colors and three current UI styles')
 parser.add_argument('--transitions', action='store_true', help='Build the motion and campus style preview')
 parser.add_argument('--ffmpeg', default='ffmpeg', help='Path to ffmpeg with libx264, used by --glass')
+parser.add_argument('--tablet', type=Path, metavar='RENDERS', help='Build the offline tablet gallery from the dashboard, routes, editors and campus card captures')
 args = parser.parse_args()
 args.touch |= args.dock
 args.glass |= args.touch or args.transitions
@@ -75,11 +76,151 @@ def image(path):
     return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
 
 
+if args.tablet:
+    if args.glass:
+        parser.error('--tablet takes a directory of stills and cannot be used with the motion modes.')
+    current = args.tablet
+    groups = {
+        "课表与时间": {
+            "course-add": "添加课程 · 冲突预览",
+            "course-weeks": "选择上课周次",
+            "course-style": "课表样式",
+            "course-edit": "单门课配色",
+            "week": "周课表",
+            "course-detail": "课程详情",
+            "week-menu": "课表菜单",
+            "weeks": "切换教学周",
+            "times": "两校区作息",
+            "raw-schedule": "教务原始课表",
+        },
+        "成绩与考试": {
+            "grades": "成绩查询",
+            "grade-detail": "成绩详情",
+            "average": "平均分 · 搜索课程",
+            "my-average": "平均分 · 我的课程",
+            "gpa": "勾选计算绩点",
+            "manual-gpa": "手动计算绩点",
+            "countdown": "考试倒计时",
+            "past-exams": "已开考科目",
+            "countdown-edit": "新增倒计时",
+        },
+        "培养与学业": {
+            "plan": "课程设置总表",
+            "plan-prose": "方案正文与附表",
+            "plan-appendix": "放大附表",
+            "all-plans": "所有培养方案",
+            "plan-expanded": "学院与专业资料",
+            "credits": "主修进度",
+            "credit-stats": "课程统计",
+            "credit-graduation": "毕业学分完成情况",
+            "credit-electives": "通识选修类别",
+            "credit-courses": "培养方案课程明细",
+            "student": "学籍信息",
+            "second-class": "第二课堂",
+            "contest": "竞赛目录",
+            "contest-entry": "竞赛详情",
+        },
+        "校园与生活": {
+            "campus": "校园首页",
+            "study": "学习分类",
+            "navigation": "武科大导航",
+            "notices": "学校通知",
+            "notice-detail": "通知详情",
+            "dorm": "查询寝室",
+            "shuttle": "校车班次",
+            "laundry": "洗衣与关注",
+            "laundry-shops": "洗衣点",
+            "laundry-devices": "空闲洗衣机",
+            "laundry-orders": "洗衣订单",
+            "laundry-order": "订单详情",
+        },
+        "图书馆": {
+            "library": "图书馆概览",
+            "books-due": "即将到期",
+            "library-profile": "账户资料",
+            "library-loans": "当前借阅",
+            "library-fines": "欠费明细",
+            "library-booklist": "我的书单",
+            "library-booklist-books": "书单详情",
+            "library-requests": "我的请求",
+            "library-search": "图书检索",
+        },
+        "钱包与电费": {
+            "@wallet": "钱包",
+            "@wallet-edit": "编辑钱包",
+            "@wallet-hidden": "隐藏板块",
+            "@wallet-edited": "保存后的钱包",
+            "@room": "选房查询",
+            "@electricity": "宿舍电费",
+            "@wallet-trend": "钱包消费趋势",
+        },
+        "校园一卡通": {
+            "@entry": "一卡通登录",
+            "@pin": "六位密码输入",
+            "@home": "一卡通首页",
+            "@profile": "账户信息",
+            "@wallets": "子账户",
+            "@trades": "交易记录",
+            "@calendar": "交易日历",
+            "@stats": "统计查询",
+            "@bills": "账单查询",
+            "@range": "日期范围",
+            "@cross-year": "跨年账单",
+            "@notices": "一卡通公告",
+            "@article": "公告详情",
+            "@limits": "消费限额",
+            "@water": "用水服务",
+            "@lost": "丢卡招领",
+        },
+        "消费看板": {
+            "@board": "支出概览",
+            "@income": "收入概览",
+            "@point": "趋势取点",
+            "@composition": "分类构成",
+            "@merchants": "商户构成",
+            "@comparison": "周期对比",
+            "@ranking": "交易排行",
+            "@hidden": "隐藏金额",
+        },
+        "首页与个性化": {
+            "home": "首页",
+            "tomorrow": "七天课程切换",
+            "home-edit": "编辑首页",
+            "clocks": "时钟样式",
+            "exam-options": "首页考试选项",
+            "exam-selection": "手动选择考试",
+            "design": "配色与样式",
+            "areas": "分区配色",
+            "layout": "页面布局",
+            "dock": "底栏定制",
+            "motion": "交互动效",
+            "area-sample": "课程分区预览",
+            "area-rgb": "自定义强调色",
+            "dock-choice": "添加底栏功能",
+            "menu-choice": "弹出菜单动效",
+        },
+        "账号与设置": {
+            "profile": "个人",
+            "standalone-settings": "独立设置页",
+            "login": "学校统一认证",
+            "passkey": "本机免密登录",
+        },
+    }
+
 screens = []
 for group, entries in groups.items():
     for key, label in entries.items():
         item = dict(group=group, key=key, label=label)
         for mode in ("light", "dark"):
+            if args.tablet:
+                # Card captures use the same logical window at 1.5x pixel density.
+                for look in ('liquid', 'expressive', 'classic'):
+                    prefix = f'{look}-{mode}'
+                    path = (current / f'{prefix}-wide-{key[1:]}.png'
+                            if key.startswith('@') else
+                            current / 'inline' / f'{prefix}-1280-800-1.0-{key}.png')
+                    item[prefix] = image(path)
+                continue
             filename = f"{mode}-{key}.png"
             item[mode] = image(current / filename)
             if args.glass:
@@ -90,7 +231,8 @@ for group, entries in groups.items():
                 item["old" + mode] = image(previous / filename)
         screens.append(item)
 
-gallery = Path(__file__).with_name("expressive-preview.html").read_text(encoding="utf-8")
+template = 'tablet-preview.html' if args.tablet else 'expressive-preview.html'
+gallery = Path(__file__).with_name(template).read_text(encoding="utf-8")
 if args.glass:
     count = int((current / 'frame-count.txt').read_text(encoding='ascii'))
     if count < 1 or any(not (current / 'frames' / f'{i:04d}.png').is_file() for i in range(count)):

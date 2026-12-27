@@ -1,5 +1,7 @@
+import 'archive_motion.dart';
 import 'balanced_text.dart';
 import 'wiki_style.dart';
+
 import 'package:flutter/material.dart';
 
 enum GradeMetric { score, point }
@@ -52,7 +54,7 @@ class GradeCourseSummary extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
-              child: Text(
+              child: ArchiveText(
                 mainValue.isEmpty ? '—' : mainValue,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontSize: 28,
@@ -74,7 +76,7 @@ class GradeCourseSummary extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            child: Text(
+            child: ArchiveText(
               '${pointFirst ? '成绩' : '绩点'} ${secondaryValue.isEmpty ? '—' : secondaryValue}',
               maxLines: 1,
               softWrap: false,
@@ -141,7 +143,7 @@ class GradeCourseSummary extends StatelessWidget {
                                     horizontal: 6,
                                     vertical: 3,
                                   ),
-                                  child: Text(
+                                  child: ArchiveText(
                                     tag,
                                     maxLines: 1,
                                     softWrap: false,

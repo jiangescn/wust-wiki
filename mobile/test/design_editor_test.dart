@@ -31,81 +31,72 @@ Future<void> select(WidgetTester t, int index) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test(
-    'custom fills stay readable in both themes, inherited and reset independently',
-    () {
-      final tool = WikiDesign.tool('/study/grades');
-      const group = AreaStyle(mode: SurfaceMode.tint, accent: 0x007b7e);
-      const other = AreaStyle(
-        mode: SurfaceMode.custom,
-        accent: 0x2468af,
-        background: 0xffefed,
+  test('custom fills stay readable in both themes, inherited and reset independently', () {
+    final tool = WikiDesign.tool('/study/grades');
+    const group = AreaStyle(mode: SurfaceMode.tint, accent: 0x007b7e);
+    const other = AreaStyle(
+      mode: SurfaceMode.custom,
+      accent: 0x2468af,
+      background: 0xffefed,
+    );
+    final local = const WikiDesign(
+      seed: 0x818192,
+      radius: 13,
+      density: ViewDensity.compact,
+      navLabels: false,
+      showRooms: false,
+      showTeachers: true,
+      motion: MotionChoice.calm,
+      coloredIcons: false,
+      showCampusDescriptions: false,
+      showDate: false,
+    ).paint(ColorZone.study, group).paint(tool, other);
+    final restored = WikiDesign.restore(local.encode());
+    expect(restored.encode(), local.encode());
+    expect(restored.style(tool, parent: ColorZone.study).background, 0xffefed);
+    expect(
+      restored
+          .paint(tool, const AreaStyle())
+          .style(tool, parent: ColorZone.study)
+          .accent,
+      group.accent,
+    );
+    expect(WikiDesign.restore('broken').areas, isEmpty);
+    expect(
+      WikiDesign.restore('{"seed":-1,"areas":{"a":1},"motion":true}').seed,
+      isNull,
+    );
+    for (final brightness in Brightness.values) {
+      final c = ColorScheme.fromSeed(
+        seedColor: Colors.teal,
+        brightness: brightness,
       );
-      final local = const WikiDesign(
-        seed: 0x818192,
-        radius: 13,
-        density: ViewDensity.compact,
-        navLabels: false,
-        showRooms: false,
-        showTeachers: true,
-        motion: MotionChoice.calm,
-        coloredIcons: false,
-        showCampusDescriptions: false,
-        showDate: false,
-      ).paint(ColorZone.study, group).paint(tool, other);
-      final restored = WikiDesign.restore(local.encode());
-      expect(restored.encode(), local.encode());
-      expect(
-        restored.style(tool, parent: ColorZone.study).background,
-        0xffefed,
-      );
-      expect(
-        restored
-            .paint(tool, const AreaStyle())
-            .style(tool, parent: ColorZone.study)
-            .accent,
-        group.accent,
-      );
-      expect(WikiDesign.restore('broken').areas, isEmpty);
-      expect(
-        WikiDesign.restore('{"seed":-1,"areas":{"a":1},"motion":true}').seed,
-        isNull,
-      );
-      for (final brightness in Brightness.values) {
-        final c = ColorScheme.fromSeed(
-          seedColor: Colors.teal,
-          brightness: brightness,
-        );
-        for (final rgb in [
-          ...paletteSeeds,
-          0xffffff,
-          0,
-          0x7f7f7f,
-          0xffff00,
-          0x800040,
-        ]) {
-          for (final mode in SurfaceMode.values) {
-            final tones = AreaStyle(
-              mode: mode,
-              accent: rgb,
-              background: rgb,
-            ).resolve(c, fill: c.surface);
-            for (final pair in [
-              (tones.fill, tones.ink),
-              (tones.fill, tones.muted),
-              (tones.accent, tones.onAccent),
-              (tones.tint, tones.onTint),
-            ]) {
-              expect(
-                contrastRatio(pair.$1, pair.$2),
-                greaterThanOrEqualTo(4.5),
-              );
-            }
+      for (final rgb in [
+        ...paletteSeeds,
+        0xffffff,
+        0,
+        0x7f7f7f,
+        0xffff00,
+        0x800040,
+      ]) {
+        for (final mode in SurfaceMode.values) {
+          final tones = AreaStyle(
+            mode: mode,
+            accent: rgb,
+            background: rgb,
+          ).resolve(c, fill: c.surface);
+          for (final pair in [
+            (tones.fill, tones.ink),
+            (tones.fill, tones.muted),
+            (tones.accent, tones.onAccent),
+            (tones.tint, tones.onTint),
+          ]) {
+            expect(contrastRatio(pair.$1, pair.$2), greaterThanOrEqualTo(4.5));
           }
         }
       }
-    },
-  );
+    }
+  });
 
   test(
     'switching away from tint preserves the chosen icon tint after a restart',
@@ -122,9 +113,8 @@ void main() {
         final stored = const WikiDesign()
             .paint(ColorZone.study, style)
             .encode();
-        final saved = WikiDesign.restore(
-          stored,
-        ).resolve(ColorZone.study, c, fill: c.surface);
+        final saved = WikiDesign.restore(stored)
+            .resolve(ColorZone.study, c, fill: c.surface);
         expect(saved.fill, original.fill);
         expect(saved.tint, original.tint);
         expect(saved.accent, original.accent);
@@ -179,7 +169,6 @@ void main() {
 
   Future<void> settings(WidgetTester t) async {
     await select(t, 3);
-    await tap(t, find.text('设置'));
     await tap(t, key('open-design'));
   }
 
@@ -426,9 +415,8 @@ void main() {
       );
       prefs['wikiDesign'] = style.encode();
       prefs.addAll(
-        const HomeLayout(
-          columns: {HomePanel.study: 4, HomePanel.life: 3},
-        ).preferences,
+        const HomeLayout(columns: {HomePanel.study: 4, HomePanel.life: 3})
+            .preferences,
       );
       await start(t, size: const Size(320, 800));
       expect(
@@ -557,7 +545,43 @@ void main() {
     'dock order validates old preferences and keeps color and page identities',
     () {
       const original = DockOrder();
-      expect(DockOrder.catalog.length, 21);
+      expect(DockOrder.catalog.length, 22);
+      expect(DockOrder.catalog[countdownEntry.path]?.label, '考试倒计时');
+      expect(original.hidden, isEmpty);
+      expect(original.ids, ['home', 'wallet', 'schedule', 'campus', 'profile']);
+      final old = original.remove('wallet');
+      expect(
+        WikiDesign.restore('{"dock":["home","schedule","campus","profile"]}')
+            .dock
+            .ids,
+        original.ids,
+      );
+      expect(
+        WikiDesign.restore('{"dock":["campus","schedule","home","profile"]}')
+            .dock
+            .ids,
+        ['campus', 'schedule', 'home', 'profile'],
+      );
+      expect(
+        WikiDesign.restore(WikiDesign(dock: old).encode()).dock.ids,
+        old.ids,
+      );
+      expect(DockOrder.catalog['wallet']?.tab, WikiTab.wallet);
+      expect(WikiDesign.dockZone(original.slots[1]), ColorZone.dockWallet);
+      expect(old.add('wallet').ids, original.ids);
+      const card = '/services/campus-card';
+      expect(DockOrder.catalog[card]?.label, '一卡通');
+      final migrated = WikiDesign.restore(
+        '{"dock":["/services/electricity","/services/campus-card","home"],'
+        '"areas":{"dock:/services/electricity":{"accent":111},'
+        '"tool:/services/electricity":{"accent":222}}}',
+      );
+      expect(migrated.dock.ids, [card, 'home']);
+      expect(
+        migrated.style(WikiDesign.dockZone(migrated.dock.slots.first)).accent,
+        111,
+      );
+      expect(migrated.style(WikiDesign.tool(card)).accent, 222);
       expect(WikiDesign.restore('{"seed":42}').dock.ids, original.ids);
       expect(DockOrder.restore([null, 42, 'broken']).ids, original.ids);
       final order = DockOrder.restore([
@@ -641,12 +665,51 @@ void main() {
     },
   );
 
+  testWidgets('个人页添加钱包，底栏切换后可回到上一页，替换为一卡通仍是独立入口', (t) async {
+    prefs['wikiDesign'] = WikiDesign(dock: const DockOrder().remove('wallet'))
+        .encode();
+    await start(t);
+    expect(tab(4), findsNothing);
+    await settings(t);
+    await tap(t, find.text('底栏'));
+    await tap(t, key('dock-add'));
+    await tap(t, key('dock-option-wallet'));
+    await tap(t, key('apply-design'));
+    expect(
+      WikiDesign.restore(prefs['wikiDesign']).dock.ids,
+      const DockOrder().ids,
+    );
+    await select(t, 4);
+    expect(find.text('登录学校账号'), findsOneWidget);
+    expect(
+      t.widget<glass.GlassTabBar>(find.byType(glass.GlassTabBar)).selectedIndex,
+      1,
+    );
+    await select(t, 0);
+    await settings(t);
+    await tap(t, find.text('底栏'));
+    await tap(t, key('dock-replace-wallet'));
+    await tap(t, key('dock-option-/services/campus-card'));
+    await tap(t, key('apply-design'));
+    expect(tab(4), findsNothing);
+    await tap(
+      t,
+      find.bySemanticsIdentifier('wiki-entry-/services/campus-card'),
+    );
+    expect(find.text('登录学校账号'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(key('open-design'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'dock editor adds, replaces, drags, tries a shortcut, and persists on finish',
     (t) async {
       await start(t);
       await settings(t);
       await tap(t, find.text('底栏'));
+      await tap(t, key('dock-remove-wallet'));
       await tap(t, key('dock-add'));
       await tap(t, key('dock-option-/study/status'));
       expect(key('dock-item-/study/status'), findsOneWidget);
@@ -732,6 +795,13 @@ void main() {
         await tap(t, find.text('课表'));
         expect(find.byTooltip('选择教学周'), findsOneWidget);
         await tap(t, find.bySemanticsIdentifier('wiki-entry-/settings'));
+        expect(key('open-design'), findsNothing);
+        expect(key('wiki-classic-setting'), findsOneWidget);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        await t.tapAt(t.getCenter(pages));
+        await t.pumpAndSettle();
+        await tap(t, find.text('个人'));
         expect(key('open-design'), findsOneWidget);
         await tap(t, key('open-design'));
         await tap(t, find.text('底栏'));
@@ -749,7 +819,7 @@ void main() {
     t,
   ) async {
     prefs['wikiDesign'] = WikiDesign(
-      dock: const DockOrder().add('/tools/times'),
+      dock: const DockOrder().replace(1, '/tools/times'),
     ).encode();
     await start(t);
     final times = find.bySemanticsIdentifier('wiki-entry-/tools/times');

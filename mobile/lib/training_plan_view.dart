@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'responsive_layout.dart';
+import 'archive_motion.dart';
 import 'balanced_text.dart';
 import 'training_plan.dart';
 import 'plan_grid.dart';
@@ -122,10 +124,13 @@ class _TrainingPlanReaderState extends State<TrainingPlanReader> {
             ),
           ),
         Expanded(
-          child: WikiSlidingPanes(
-            showSecond: reading,
-            first: _courses,
-            second: opened && hasNotes ? _notes : const SizedBox.shrink(),
+          child: ArchiveBatch(
+            revision: reading,
+            child: WikiSlidingPanes(
+              showSecond: reading,
+              first: _courses,
+              second: opened && hasNotes ? _notes : const SizedBox.shrink(),
+            ),
           ),
         ),
       ],
@@ -148,78 +153,176 @@ class _PlanProse extends StatelessWidget {
       for (final part in parts)
         if (part.table != null) ++tables else 0,
     ];
-    // A SelectableText per paragraph adds an EditableText and a competing
-    // vertical scrollable for every paragraph. Select across ordinary Text
-    // instead, leaving the document as the only vertical drag target.
-    return SelectionArea(
-      child: ListView.builder(
-        primary: false,
-        controller: controller,
-        key: const PageStorageKey('plan-prose'),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
-        itemCount: extras.length + parts.length,
-        itemBuilder: (context, i) {
-          if (i < extras.length) return extras[i];
-          final n = i - extras.length;
-          final part = parts[n], grid = part.table;
-          if (grid != null) {
-            final caption =
-                n > 0 &&
-                    parts[n - 1].text.length < 40 &&
-                    parts[n - 1].text.contains('表')
-                ? parts[n - 1].text
-                : '附表 ${indices[n]}';
-            return Card(
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: const Icon(Icons.table_chart_outlined),
-                title: BalancedText(caption),
-                subtitle: Text(
-                  '${grid.rows.length} 行 · ${grid.columns.length} 列',
-                ),
-                trailing: const Icon(Icons.open_in_full_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(
-                        title: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(caption),
-                        ),
-                      ),
-                      body: SafeArea(
-                        child: PlanGrid(table: grid, rows: grid.rows),
-                      ),
-                    ),
-                  ),
+    bool isCaption(int n) =>
+        n + 1 < parts.length &&
+        parts[n + 1].table != null &&
+        parts[n].table == null &&
+        parts[n].text.length < 40 &&
+        parts[n].text.contains('表');
+    final split =
+        WikiPageWidth.tablet(context) &&
+        tables > 0 &&
+        parts.indexed.any((e) => e.$2.table == null && !isCaption(e.$1));
+    final body = <int>[];
+    final attachments = <int>[];
+    for (var i = 0; i < parts.length; i++) {
+      if (isCaption(i)) continue;
+      (split && parts[i].table != null ? attachments : body).add(i);
+    }
+    Widget partAt(BuildContext context, int n) {
+      final part = parts[n], grid = part.table;
+      if (grid != null) {
+        final caption = n > 0 && isCaption(n - 1)
+            ? parts[n - 1].text
+            : '附表 ${indices[n]}';
+        void open() => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(
+                title: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ArchiveText(caption),
                 ),
               ),
-            );
-          }
-          if (n + 1 < parts.length &&
-              parts[n + 1].table != null &&
-              part.text.length < 40 &&
-              part.text.contains('表'))
-            return const SizedBox.shrink();
-          final heading =
-              part.text.length < 64 &&
-              (n == 0 ||
-                  RegExp(r'^(第[一二三四五六七八九十\d]+[章节]|[一二三四五六七八九十]+[、.]|[IVX]+\.)')
-                      .hasMatch(part.text));
-          return Padding(
-            padding: EdgeInsets.fromLTRB(4, heading ? 10 : 0, 4, 12),
-            child: Text(
-              part.text,
-              style: heading
-                  ? type.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      height: 1.55,
-                    )
-                  : type.bodyLarge?.copyWith(height: 1.65),
+              body: SafeArea(
+                child: PlanGrid(table: grid, rows: grid.rows),
+              ),
             ),
-          );
-        },
+          ),
+        );
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: open,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.table_chart_outlined),
+                  title: BalancedText(caption),
+                  subtitle: ArchiveText(
+                    '${grid.rows.length} 行 · ${grid.columns.length} 列',
+                  ),
+                  trailing: const Icon(Icons.open_in_full_rounded),
+                ),
+                if (split &&
+                    grid.columns.isNotEmpty &&
+                    grid.columns.length <= 3 &&
+                    grid.rows.isNotEmpty &&
+                    grid.rows.length <= 6 &&
+                    grid.rows.every(
+                      (row) => row.every((value) => value.runes.length <= 12),
+                    ))
+                  _SmallTablePreview(grid),
+              ],
+            ),
+          ),
+        );
+      }
+      final heading =
+          part.text.length < 64 &&
+          (n == 0 ||
+              RegExp(r'^(第[一二三四五六七八九十\d]+[章节]|[一二三四五六七八九十]+[、.]|[IVX]+\.)')
+                  .hasMatch(part.text));
+      return Padding(
+        padding: EdgeInsets.fromLTRB(4, heading ? 10 : 0, 4, 12),
+        child: ArchiveText(
+          part.text,
+          style: heading
+              ? type.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  height: 1.55,
+                )
+              : type.bodyLarge?.copyWith(height: 1.65),
+        ),
+      );
+    }
+
+    // Keep the document scrollable mounted when the attachments move across.
+    // Paragraphs share one selection region and one vertical drag target.
+    return WikiPageWidth(
+      maxWidth: split ? WikiPageWidth.dashboard : 1040,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 13,
+            child: SelectionArea(
+              child: ListView.builder(
+                primary: false,
+                controller: controller,
+                key: const PageStorageKey('plan-prose'),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+                itemCount: extras.length + body.length,
+                itemBuilder: (context, i) => i < extras.length
+                    ? extras[i]
+                    : partAt(context, body[i - extras.length]),
+              ),
+            ),
+          ),
+          if (split)
+            Expanded(
+              flex: 7,
+              child: ListView.builder(
+                key: const PageStorageKey('plan-attachments'),
+                primary: false,
+                padding: const EdgeInsets.fromLTRB(4, 8, 16, 30),
+                itemCount: attachments.length,
+                itemBuilder: (context, i) => partAt(context, attachments[i]),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small appendix can be read next to the text without opening the grid.
+/// Keep its source column positions, including empty and ragged cells.
+class _SmallTablePreview extends StatelessWidget {
+  const _SmallTablePreview(this.grid);
+  final PlanTable grid;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final numbered = grid.columns.indexed.every(
+      (e) => e.$2 == '第 ${e.$1 + 1} 列',
+    );
+    final rows = [if (!numbered) grid.columns, ...grid.rows];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Table(
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        border: TableBorder.symmetric(
+          inside: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+        children: [
+          for (final (i, row) in rows.indexed)
+            TableRow(
+              decoration: i == 0
+                  ? BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                    )
+                  : null,
+              children: [
+                for (var column = 0; column < grid.columns.length; column++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 6,
+                    ),
+                    child: Text(
+                      column < row.length ? row[column] : '',
+                      textAlign: TextAlign.center,
+                      style: i == 0
+                          ? theme.textTheme.labelLarge
+                          : theme.textTheme.bodyMedium,
+                    ),
+                  ),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -283,7 +386,7 @@ class _PlanCoursesState extends State<_PlanCourses> {
                     for (final (index, _) in widget.tables.indexed)
                       PopupMenuItem(
                         value: index,
-                        child: Text('课程表 ${index + 1}'),
+                        child: ArchiveText('课程表 ${index + 1}'),
                       ),
                   ],
                   onSelected: (next) {
@@ -310,7 +413,7 @@ class _PlanCoursesState extends State<_PlanCourses> {
                     hint: const FittedBox(
                       alignment: AlignmentDirectional.centerStart,
                       fit: BoxFit.scaleDown,
-                      child: Text('课程或编号'),
+                      child: ArchiveText('课程或编号'),
                     ),
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: search.text.isEmpty
@@ -347,7 +450,7 @@ class _PlanCoursesState extends State<_PlanCourses> {
                         CheckedPopupMenuItem(
                           value: t,
                           checked: t == (term ?? ''),
-                          child: Text(termLabel(t)),
+                          child: ArchiveText(termLabel(t)),
                         ),
                     ],
                     child: Container(
@@ -364,7 +467,7 @@ class _PlanCoursesState extends State<_PlanCourses> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
+                            ArchiveText(
                               termLabel(term ?? ''),
                               style: TextStyle(
                                 color: Theme.of(context)
@@ -390,7 +493,7 @@ class _PlanCoursesState extends State<_PlanCourses> {
         ),
         Expanded(
           child: visible.isEmpty
-              ? const Center(child: Text('没有匹配的课程'))
+              ? const Center(child: ArchiveText('没有匹配的课程'))
               : PlanGrid(
                   table: table,
                   rows: visible,

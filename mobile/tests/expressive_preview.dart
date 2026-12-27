@@ -19,6 +19,7 @@ import 'package:wust_wiki/wiki_glass.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 
 import '../test/plan_fixture.dart';
+import 'tablet_routes.dart';
 
 class _SampleStore extends AcademicStore {
   @override
@@ -298,6 +299,7 @@ Future<void> _record(
   }
   await hand.cancel();
   await draw(11);
+  await close();
   await byId('open-design');
   await byId('swatch-${0x007b7e}', rest: 13);
   await press(target('分区'));
@@ -307,6 +309,7 @@ Future<void> _record(
   await byId('apply-rgb', rest: 26);
   await byId('apply-area');
   await press(target('底栏'));
+  await byId('dock-remove-wallet', rest: 17);
   await byId('dock-add', rest: 21);
   await byId('dock-option-/study/status', rest: 23);
   await byId('dock-remove-campus', rest: 17);
@@ -318,7 +321,6 @@ Future<void> _record(
     rest: 22,
   );
   await byId('apply-design', rest: 23);
-  await close();
   await press(tab(0), rest: 24);
   await press(
     tester.getCenter(find.bySemanticsIdentifier('wiki-entry-pages')),
@@ -414,7 +416,36 @@ void main() {
     await nativeData;
   });
   final audit = Platform.environment['WIKI_PREVIEW_AUDIT'] == 'true';
-  final cases = audit
+  final responsive = Platform.environment['WIKI_PREVIEW_RESPONSIVE'];
+  final cases = responsive != null
+      ? [
+          for (final mode in [ThemeMode.light, ThemeMode.dark]) ...[
+            (mode, const Size(1280, 800), 1.0),
+            if (responsive == 'routes-all') ...[
+              (mode, const Size(900, 620), 1.0),
+              (mode, const Size(1024, 768), 1.0),
+              (mode, const Size(1366, 768), 1.3),
+              (mode, const Size(1280, 800), 2.0),
+              (mode, const Size(600, 960), 1.0),
+              (mode, const Size(844, 390), 1.15),
+              (mode, const Size(390, 844), 1.0),
+            ],
+            if (responsive == 'all') ...[
+              (mode, const Size(1024, 768), 1.0),
+              (mode, const Size(1600, 1000), 1.0),
+              (mode, const Size(1280, 720), 1.0),
+              (mode, const Size(1100, 720), 1.25),
+              (mode, const Size(1366, 768), 1.3),
+              (mode, const Size(1138, 640), 1.6),
+              (mode, const Size(1280, 800), 2.0),
+              (mode, const Size(900, 620), 1.0),
+              (mode, const Size(600, 960), 1.0),
+              (mode, const Size(844, 390), 1.15),
+              (mode, const Size(390, 844), 1.0),
+            ],
+          ],
+        ]
+      : audit
       ? [
           for (final (width, scale) in [
             (320, 1.0),
@@ -482,7 +513,7 @@ void main() {
           ]),
           'wikiUpdateInfo' => {
             'packageName': 'com.wustacm.wiki.preview',
-            'versionName': '0.6.32-m3e-dock.5',
+            'versionName': '0.6.34-campus-card.8',
           },
           _ => null,
         },
@@ -495,8 +526,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      Future<void> capture(String name) async {
-        await tester.pumpAndSettle();
+      Future<void> capture(String name, {bool settle = true}) async {
+        if (settle) await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         if (Platform.environment['WIKI_MOTION_DRY_RUN'] == 'true') return;
         if (audit) {
@@ -529,7 +560,7 @@ void main() {
             boundaryKey.currentContext!.findRenderObject()!
                 as RenderRepaintBoundary;
         await tester.runAsync(() async {
-          for (final ratio in [1.0, 2.0]) {
+          for (final ratio in [1.0, if (responsive == null) 2.0]) {
             final dir = ratio == 1
                 ? Directory('${output.path}/inline')
                 : output;
@@ -537,7 +568,10 @@ void main() {
             final image = await boundary.toImage(pixelRatio: ratio);
             final data = await image.toByteData(format: ui.ImageByteFormat.png);
             image.dispose();
-            await File('${dir.path}/${mode.name}-$name.png')
+            final prefix = responsive == null
+                ? mode.name
+                : '$look-${mode.name}-${size.width.toInt()}-${size.height.toInt()}-$scale';
+            await File('${dir.path}/$prefix-$name.png')
                 .writeAsBytes(data!.buffer.asUint8List());
           }
         });
@@ -545,7 +579,7 @@ void main() {
 
       Future<void> tap(String label) async {
         final tab = ['首页', '课表', '校园', '个人'].indexOf(label);
-        if (tab >= 0 && look == 'liquid') {
+        if (tab >= 0 && (look == 'liquid' || responsive != null)) {
           final button = find.bySemanticsIdentifier('wiki-tab-$tab');
           expect(button, findsOneWidget);
           await tester.tapAt(tester.getCenter(button));
@@ -554,6 +588,7 @@ void main() {
         }
         final target = find.text(label).last;
         await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
         await tester.tap(target);
         await tester.pumpAndSettle();
       }
@@ -568,7 +603,145 @@ void main() {
       }
 
       await show(const WikiApp());
+      if (responsive == 'routes' || responsive == 'routes-all') {
+        await renderTabletRoutes(tester, capture, tap, pressKey);
+        expect(failures, isEmpty, reason: failures.join('\n'));
+        return;
+      }
+      if (responsive == 'editors') {
+        Future<void> dismiss() async {
+          tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+          await tester.pumpAndSettle();
+        }
+
+        await tap('个人');
+        await pressKey('open-design');
+        await tap('分区');
+        await pressKey('color-schedule');
+        await capture('area-sample');
+        await pressKey('custom-accent');
+        await capture('area-rgb');
+        await dismiss();
+        await dismiss();
+        await tap('底栏');
+        await pressKey('dock-remove-wallet');
+        await pressKey('dock-add');
+        await capture('dock-choice');
+        await dismiss();
+        await tap('动效');
+        await pressKey('scene-menu');
+        await capture('menu-choice');
+        await dismiss();
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(failures, isEmpty, reason: failures.join('\n'));
+        return;
+      }
       await capture('home');
+      if (responsive != null) {
+        Future<void> back() async {
+          await tester
+              .state<NavigatorState>(find.byType(Navigator).first)
+              .maybePop();
+          await tester.pumpAndSettle();
+        }
+
+        final tablet =
+            size.width > size.height &&
+            size.width >= 900 &&
+            size.height >= 560 &&
+            scale * 16 * 54 <= size.width.clamp(0, 1360);
+        final wide =
+            size.width >= 840 &&
+            (size.width > size.height || size.width >= 1000) &&
+            scale * 16 * 44 <= size.width.clamp(0, 1360);
+        expect(
+          find.byKey(const ValueKey('home-columns')),
+          wide ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('home-week-strip')),
+          tablet ? findsOneWidget : findsNothing,
+        );
+        if (tablet) {
+          await pressKey('home-day-${today.weekday % 7 + 1}');
+          expect(find.text('明日课表'), findsOneWidget);
+          await capture('tomorrow');
+          await pressKey('home-day-${today.weekday}');
+          expect(find.text('今日课表'), findsOneWidget);
+        }
+        await tester.tap(find.byTooltip('编辑首页'));
+        await capture('home-edit');
+        expect(
+          find.byKey(const ValueKey('home-draft-preview')),
+          tablet ? findsOneWidget : findsNothing,
+        );
+        await back();
+        await tap('课表');
+        await capture('week');
+        await tap('校园');
+        await capture('campus');
+        expect(
+          find.byKey(const ValueKey('campus-navigation')),
+          tablet ? findsOneWidget : findsNothing,
+        );
+        final study = find.text('学习').first;
+        await tester.ensureVisible(study);
+        await tester.pumpAndSettle();
+        await tester.tap(study);
+        await tester.pump();
+        if (responsive == 'frames') {
+          // Capture the live Flutter scene. The elapsed time is fixed in
+          // the test binding and independent of PNG encoder speed.
+          for (var i = 0; i <= 22; i++) {
+            if (i != 0) await tester.pump(const Duration(milliseconds: 20));
+            await capture(
+              'study-frame-${i.toString().padLeft(2, '0')}',
+              settle: false,
+            );
+          }
+        } else {
+          await tester.pump(const Duration(milliseconds: 80));
+          await capture('study-transition', settle: false);
+        }
+        await capture('study');
+        await tap('个人');
+        await capture('profile');
+        expect(
+          find.byKey(const ValueKey('profile-columns')),
+          wide ? findsOneWidget : findsNothing,
+        );
+        if (find.text('配色与样式').evaluate().isEmpty) {
+          await tester.drag(find.byType(ListView).first, const Offset(0, -220));
+          await tester.pumpAndSettle();
+        }
+        await tap('配色与样式');
+        await capture('design');
+        await tap('分区');
+        await capture('areas');
+        await tap('布局');
+        await capture('layout');
+        await tap('底栏');
+        await capture('dock');
+        await tap('动效');
+        await capture('motion');
+        await back();
+
+        expect(
+          find.byKey(const ValueKey('profile-settings')),
+          tablet ? findsOneWidget : findsNothing,
+        );
+        if (!tablet) await tap('设置');
+        expect(
+          find.byKey(const ValueKey('wiki-classic-setting')),
+          findsOneWidget,
+        );
+        await capture('settings');
+        if (!tablet) await back();
+        await tap('首页');
+        await capture('home-return');
+        await tester.pumpWidget(const SizedBox.shrink());
+        return;
+      }
       if (!audit &&
           look == 'liquid' &&
           mode == ThemeMode.light &&
@@ -674,7 +847,6 @@ void main() {
       await tap('完成');
       await capture('custom');
       await tap('个人');
-      await tap('设置');
       await pressKey('open-design');
       await capture('theme');
       await pressKey('swatch-${0x007b7e}');
@@ -699,6 +871,7 @@ void main() {
       await capture('layout');
       await tap('底栏');
       await capture('dock');
+      await pressKey('dock-remove-wallet');
       await pressKey('dock-add');
       await capture('dock-add');
       await pressKey('dock-option-/study/status');
@@ -719,8 +892,6 @@ void main() {
       await tester.pumpAndSettle();
       await capture('dock-sorted');
       await pressKey('apply-design');
-      await tester.tap(find.byType(BackButton).last);
-      await tester.pumpAndSettle();
       await tap('首页');
       await capture('painted');
       await tester.tapAt(

@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+
+import 'wiki_style.dart';
 
 /// A route/batch lends its finite clock to foreground labels and rules. Parts
 /// never start their own ticker, and newly scrolled-in content stays static.
@@ -11,17 +13,198 @@ class ArchiveMotionScope extends InheritedWidget {
     required this.animation,
     required super.child,
     this.enabled = true,
+    this.labels = false,
+    this.start = .03,
+    this.end = .94,
   });
 
   final Animation<double> animation;
-  final bool enabled;
+  final bool enabled, labels;
+  final double start, end;
+
+  static Widget label(BuildContext context, Widget child) {
+    final scope = maybeOf(context);
+    if (scope == null || !scope.enabled || !scope.labels) return child;
+    final reveal = ArchiveReveal(
+      animation: scope.animation,
+      axis: ArchiveRevealAxis.horizontal,
+      start: scope.start,
+      end: scope.end,
+      travel: Offset.zero,
+      inline: true,
+      child: child,
+    );
+    if (child is! Text) return reveal;
+    // A two-character label in an Expanded tablet row would otherwise
+    // finish in the first few pixels of a full-width sweep. Let Text shape
+    // itself once at the available measure and clip its natural bounds.
+    return Align(
+      alignment: switch (child.textAlign ??
+          DefaultTextStyle.of(context).textAlign) {
+        TextAlign.center => Alignment.center,
+        TextAlign.end => AlignmentDirectional.centerEnd,
+        TextAlign.right => Alignment.centerRight,
+        TextAlign.left => Alignment.centerLeft,
+        _ => AlignmentDirectional.centerStart,
+      },
+      widthFactor: 1,
+      heightFactor: 1,
+      child: reveal,
+    );
+  }
 
   static ArchiveMotionScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ArchiveMotionScope>();
 
   @override
   bool updateShouldNotify(ArchiveMotionScope oldWidget) =>
-      animation != oldWidget.animation || enabled != oldWidget.enabled;
+      animation != oldWidget.animation ||
+      enabled != oldWidget.enabled ||
+      labels != oldWidget.labels ||
+      start != oldWidget.start ||
+      end != oldWidget.end;
+}
+
+/// A committed tab change or a new result starts one finite clock. Keep the
+/// same subtree and listen at paint time, including for cached, nested lists.
+class ArchiveBatch extends StatefulWidget {
+  const ArchiveBatch({
+    super.key,
+    required this.child,
+    this.revision,
+    this.scene = MotionScene.pages,
+    this.playOnMount,
+    this.active = true,
+  });
+
+  final Widget child;
+  final Object? revision;
+  final MotionScene scene;
+  // Nested, lazily mounted rows normally just inherit the existing clock.
+  // Explicitly opt in only for a page whose initial request can finish late.
+  final bool? playOnMount;
+  final bool active;
+
+  @override
+  State<ArchiveBatch> createState() => _ArchiveBatchState();
+}
+
+class _ArchiveBatchState extends State<ArchiveBatch>
+    with SingleTickerProviderStateMixin {
+  late final clock = AnimationController(vsync: this, value: 1);
+  Animation<double>? parent, combined;
+  bool first = true;
+  bool changed = false;
+
+  @override
+  void didUpdateWidget(ArchiveBatch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    changed =
+        oldWidget.revision != widget.revision ||
+        !oldWidget.active && widget.active;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final design = context.design;
+    final scope = ArchiveMotionScope.maybeOf(context);
+    final allowed =
+        !MediaQuery.disableAnimationsOf(context) &&
+        design.motion != MotionChoice.off;
+    final inherited = allowed && scope != null && scope.labels && scope.enabled
+        ? scope.animation
+        : null;
+    final enabled =
+        allowed && design.transitions.forScene(widget.scene) != PageEffect.none;
+    final visible = widget.active && TickerMode.valuesOf(context).enabled;
+    final calm = design.motion == MotionChoice.calm;
+    final initial =
+        widget.playOnMount != false &&
+        (scope?.labels != true ||
+            widget.playOnMount == true && inherited?.value == 1);
+    if (!enabled || !visible) {
+      if (clock.value != 1 || clock.isAnimating) clock.value = 1;
+    } else if (changed || first && initial) {
+      clock.duration = design.transitions.duration(
+        Duration(milliseconds: calm ? 240 : 410),
+      );
+      // Fast successive responses share the beginning of the current sweep.
+      if (!clock.isAnimating || clock.value > .35) clock.forward(from: 0);
+    }
+    first = changed = false;
+    if (parent != inherited) {
+      parent = inherited;
+      combined = inherited == null
+          ? null
+          : AnimationMin<double>(inherited, clock);
+    }
+    return ArchiveMotionScope(
+      animation: combined ?? clock,
+      labels: true,
+      enabled: enabled || inherited != null,
+      child: widget.child,
+    );
+  }
+
+  @override
+  void dispose() {
+    clock.dispose();
+    super.dispose();
+  }
+}
+
+/// Keep Text's layout, selection and accessibility behavior. Only opt in
+/// read-only labels, never the editable text of a search field or PIN pad.
+class ArchiveText extends StatelessWidget {
+  const ArchiveText(
+    this.data, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.softWrap,
+    this.overflow,
+    this.textScaler,
+    this.maxLines,
+    this.semanticsLabel,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final TextScaler? textScaler;
+  final int? maxLines;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) => ArchiveMotionScope.label(
+    context,
+    Text(
+      data,
+      style: style,
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      softWrap: softWrap,
+      overflow: overflow,
+      textScaler: textScaler,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+    ),
+  );
+}
+
+/// Opt in plain text, fitted values or selectable fields without animating
+/// their surrounding card, touch target, scroll view or input controls.
+class ArchiveLabel extends StatelessWidget {
+  const ArchiveLabel({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      ArchiveMotionScope.label(context, child);
 }
 
 enum ArchiveRevealAxis { horizontal, vertical }
@@ -60,6 +243,15 @@ class ArchivePart extends StatelessWidget {
         MediaQuery.disableAnimationsOf(context)) {
       return child;
     }
+    if (rise && scope.labels) {
+      return ArchiveMotionScope(
+        animation: scope.animation,
+        labels: true,
+        start: start * .55,
+        end: .40 + end * .60,
+        child: child,
+      );
+    }
     if (rise) {
       return AnimatedBuilder(
         animation: scope.animation,
@@ -84,13 +276,15 @@ class ArchivePart extends StatelessWidget {
       end: end,
       axis: axis,
       travel: travel,
-      child: child,
+      child: scope.labels
+          ? ArchiveMotionScope(animation: scope.animation, child: child)
+          : child,
     );
   }
 }
 
-/// A paint-only rectangular reveal. The static child owns one retained layer;
-/// an entire loaded batch shares a clock rather than rebuilding every row.
+/// Headers retain a layer. Inline text uses the surrounding row's layer
+/// and keeps its original touch target and accessibility label throughout.
 class ArchiveReveal extends SingleChildRenderObjectWidget {
   ArchiveReveal({
     super.key,
@@ -100,24 +294,27 @@ class ArchiveReveal extends SingleChildRenderObjectWidget {
     this.end = 1,
     this.axis = ArchiveRevealAxis.vertical,
     this.travel = const Offset(-8, -6),
+    this.inline = false,
   }) : assert(start >= 0 && start < end && end <= 1),
-       super(child: RepaintBoundary(child: child));
+       assert(!inline || travel == Offset.zero),
+       super(child: inline ? child : RepaintBoundary(child: child));
 
   final Animation<double> animation;
   final double start;
   final double end;
   final ArchiveRevealAxis axis;
   final Offset travel;
+  final bool inline;
 
   @override
   ArchiveRevealRender createRenderObject(BuildContext context) =>
-      ArchiveRevealRender(animation, start, end, axis, travel);
+      ArchiveRevealRender(animation, start, end, axis, travel, inline);
 
   @override
   void updateRenderObject(
     BuildContext context,
     ArchiveRevealRender renderObject,
-  ) => renderObject.update(animation, start, end, axis, travel);
+  ) => renderObject.update(animation, start, end, axis, travel, inline);
 }
 
 abstract class _ArchiveAnimatedRender extends RenderProxyBox {
@@ -176,7 +373,10 @@ class ArchiveRevealRender extends _ArchiveAnimatedRender {
     this._end,
     this._axis,
     this._travel,
+    this._inline,
   );
+
+  bool _inline;
 
   double _start;
   double _end;
@@ -196,7 +396,7 @@ class ArchiveRevealRender extends _ArchiveAnimatedRender {
     // A batch clock continues after its early rows have landed. Those rows
     // need neither another paint nor a fresh accessibility tree every frame.
     // Keep listening: reversing the shared clock must reveal the same path.
-    if (previous == null || (previous >= .05) != (next >= .05)) {
+    if (!_inline && (previous == null || (previous >= .05) != (next >= .05))) {
       markNeedsSemanticsUpdate();
     }
   }
@@ -225,8 +425,17 @@ class ArchiveRevealRender extends _ArchiveAnimatedRender {
     double end,
     ArchiveRevealAxis axis,
     Offset travel,
+    bool inline,
   ) {
+    if (animation == value &&
+        _start == start &&
+        _end == end &&
+        _axis == axis &&
+        _travel == travel &&
+        _inline == inline)
+      return;
     updateAnimation(value);
+    _inline = inline;
     _start = start;
     _end = end;
     _axis = axis;
@@ -248,21 +457,28 @@ class ArchiveRevealRender extends _ArchiveAnimatedRender {
       super.paint(context, offset);
       return;
     }
+    if (_travel == Offset.zero) {
+      _transformLayer.layer = null;
+      _paintClip(context, offset);
+      return;
+    }
     _transformLayer.layer = context.pushTransform(
       needsCompositing,
       offset,
       _transform,
-      (context, offset) {
-        _clipLayer.layer = context.pushClipRect(
-          needsCompositing,
-          offset,
-          viewport,
-          super.paint,
-          clipBehavior: Clip.hardEdge,
-          oldLayer: _clipLayer.layer,
-        );
-      },
+      _paintClip,
       oldLayer: _transformLayer.layer,
+    );
+  }
+
+  void _paintClip(PaintingContext context, Offset offset) {
+    _clipLayer.layer = context.pushClipRect(
+      needsCompositing,
+      offset,
+      viewport,
+      super.paint,
+      clipBehavior: Clip.hardEdge,
+      oldLayer: _clipLayer.layer,
     );
   }
 
@@ -272,6 +488,7 @@ class ArchiveRevealRender extends _ArchiveAnimatedRender {
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (_inline) return super.hitTest(result, position: position);
     if (progress < .05 || !viewport.shift(displacement).contains(position)) {
       return false;
     }
@@ -284,7 +501,7 @@ class ArchiveRevealRender extends _ArchiveAnimatedRender {
 
   @override
   void visitChildrenForSemantics(RenderObjectVisitor visitor) {
-    if (progress >= .05) super.visitChildrenForSemantics(visitor);
+    if (_inline || progress >= .05) super.visitChildrenForSemantics(visitor);
   }
 
   @override
@@ -371,10 +588,12 @@ class ArchivePlaneRender extends _ArchiveAnimatedRender {
     ),
   };
 
-  Path get viewport {
+  Path get viewport => turnViewport(size, progress, _direction);
+
+  static Path turnViewport(Size size, double progress, double direction) {
     final slant = math.min(180.0, size.width * .46);
     final edge = (size.width + slant) * progress;
-    double x(double value) => _direction >= 0 ? value : size.width - value;
+    double x(double value) => direction >= 0 ? value : size.width - value;
     return Path()
       ..moveTo(x(0), 0)
       ..lineTo(x(edge), 0)

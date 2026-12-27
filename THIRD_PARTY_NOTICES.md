@@ -1,5 +1,13 @@
 # 第三方来源
 
+## 独立一卡通查询与验证码
+
+`mobile/lib/campus_card/` 为独立业务实现，协议参考用户提供的一卡通接口文档与 [WUSTFoundation e7c7cce](https://github.com/xiaoka520/WUSTFoundation/tree/e7c7ccef2ac64e27579c840595f3352aec943f13/Sources/WUSTFoundation/CampusCard)。没有复制其 Swift 密码原语或原 `foundation/` 查询代码；现有学校身份与安全存储通过边界适配接入。
+
+验证码直接分发 [ddddocr](https://github.com/sml2h3/ddddocr) 提交 `db75d4ac99166d81f0bf0b94554f9c44c069e6f5` 的默认 `common_old.onnx` 模型和对应字符表，本地资源名为 `assets/campus-card/common.onnx`。MIT 许可保存在 [模型许可](assets/campus-card/LICENSE-ddddocr.txt)，精确摘要、模型来源、字符表和验证状态见 [manifest](assets/campus-card/manifest.json)。图片预处理与CTC解码为跨平台必要适配，采用该版本的输入合同；不承诺上游通用模型对学校验证码的未经测量准确率。
+
+安卓使用 [Microsoft ONNX Runtime 1.23.2](mobile/licenses/onnxruntime-LICENSE.txt) 和 [Bouncy Castle 1.83](mobile/licenses/BouncyCastle-LICENSE.html)。模型、字符表及其许可随包分发，接入范围见[安卓发布说明](mobile/migration/release-0.6.35.md)。
+
 ## 正文组件：blog-v3
 
 来源：https://github.com/L33Z22L11/blog-v3

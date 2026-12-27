@@ -33,7 +33,10 @@ Future<void> _select(WidgetTester t, int index) async {
   expect(target, findsOneWidget);
   await t.tapAt(t.getCenter(target));
   await t.pumpAndSettle();
-  expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, index);
+  expect(
+    t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+    const DockOrder().indexOf(WikiTab.values[index]),
+  );
   expect(t.takeException(), isNull);
 }
 
@@ -171,13 +174,19 @@ void main() {
       await _tap(t, _glass);
       await _tap(t, find.text('启动时打开课表'));
       await _tap(t, find.byType(BackButton).last);
-      expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, 3);
+      expect(
+        t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+        const DockOrder().indexOf(WikiTab.values[3]),
+      );
       expect(restores, 1);
 
       await t.pumpWidget(const SizedBox.shrink());
       await start(t);
       expect(restores, 2);
-      expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, 1);
+      expect(
+        t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+        const DockOrder().indexOf(WikiTab.values[1]),
+      );
       expect(Theme.of(t.element(_dock)).brightness, Brightness.dark);
       await _openSettings(t);
       await _tap(t, _classic);
@@ -205,7 +214,10 @@ void main() {
       await _tap(t, find.text('设置'));
       await _tap(t, find.text('低性能模式'));
       await _tap(t, find.byType(BackButton).last);
-      expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, 3);
+      expect(
+        t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+        const DockOrder().indexOf(WikiTab.values[3]),
+      );
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -228,7 +240,10 @@ void main() {
         expect(find.byType(glass.GlassSegmentedControl), findsNothing);
         t.platformDispatcher.clearAccessibilityFeaturesTestValue();
         await t.pumpAndSettle();
-        expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, 2);
+        expect(
+          t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+          const DockOrder().indexOf(WikiTab.values[2]),
+        );
       }
       expect(restores, 1);
       await t.pumpWidget(const SizedBox.shrink());
@@ -332,7 +347,10 @@ void main() {
       }
       await drag.up();
       await t.pumpAndSettle();
-      expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, 2);
+      expect(
+        t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+        const DockOrder().indexOf(WikiTab.values[2]),
+      );
       final segments = find.byType(glass.GlassSegmentedControl);
       expect(segments, findsOneWidget);
       final rect = t.getRect(segments);
@@ -346,7 +364,10 @@ void main() {
       }
       await t.pumpAndSettle();
       expect(find.text('站点资料'), findsOneWidget);
-      expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, 2);
+      expect(
+        t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+        const DockOrder().indexOf(WikiTab.values[2]),
+      );
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox.shrink());
     },
@@ -429,7 +450,10 @@ void main() {
       await t.pumpAndSettle();
       expect(_classic, findsOneWidget);
       await _tap(t, find.byType(BackButton).last);
-      expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, 3);
+      expect(
+        t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+        const DockOrder().indexOf(WikiTab.values[3]),
+      );
       await _select(t, 0);
       expect(scroll.position.pixels, closeTo(offset, .1));
       await t.pumpWidget(const SizedBox.shrink());
@@ -452,7 +476,10 @@ void main() {
       expect(t.takeException(), isNull);
       await _tap(t, _classic);
       await _tap(t, find.byType(BackButton).last);
-      expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, 3);
+      expect(
+        t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+        const DockOrder().indexOf(WikiTab.values[3]),
+      );
       expect(restores, 1);
       await t.pumpWidget(const SizedBox.shrink());
     },
@@ -562,7 +589,10 @@ void main() {
       await t.pumpAndSettle();
       expect(menu, findsNothing);
       expect(find.text('青山校区作息'), findsNothing);
-      expect(t.widget<glass.GlassTabBar>(_dock).selectedIndex, 1);
+      expect(
+        t.widget<glass.GlassTabBar>(_dock).selectedIndex,
+        const DockOrder().indexOf(WikiTab.values[1]),
+      );
       await _tap(t, button);
       await _tap(t, find.text('青山校区作息').last);
       expect(menu, findsNothing);
@@ -584,6 +614,7 @@ void main() {
       for (final dense in [false, true]) {
         final slots = dense
             ? const DockOrder()
+                  .remove('wallet')
                   .remove('profile')
                   .add('/tools/times')
                   .add('/study/status')
@@ -633,7 +664,7 @@ void main() {
           );
           await t.pumpAndSettle();
           final bar = t.widget<glass.GlassTabBar>(_dock);
-          expect(bar.tabs.length, dense ? 6 : 4);
+          expect(bar.tabs.length, dense ? 6 : 5);
           expect(bar.tabs.every((tab) => tab.glowColor == null), isTrue);
           expect(bar.interactionGlowColor, Colors.transparent);
           final sampleBounds = t.getRect(find.byType(DockSample));

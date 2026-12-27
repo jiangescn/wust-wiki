@@ -2,6 +2,42 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+/// Only offer the term and category choices returned by the school. An
+/// empty category is the valid “全部” option on some semesters.
+class ExamFilter {
+  const ExamFilter(this.key, this.label, this.value, this.options);
+
+  final String key, label, value;
+  final Map<String, String> options;
+
+  static List<ExamFilter> read(Object? controls) {
+    if (controls is! List) return const [];
+    final result = <String, ExamFilter>{};
+    for (final item in controls.whereType<Map>()) {
+      final key = item['key'], options = item['options'];
+      if ((key != 'termID' && key != 'categoryID') || options is! List)
+        continue;
+      final value = item['value']?.toString();
+      final choices = <String, String>{
+        for (final option in options.whereType<Map>())
+          if (option['value'] != null &&
+              option['label'] != null &&
+              (key != 'termID' || option['value'].toString().isNotEmpty))
+            option['value'].toString(): option['label'].toString(),
+      };
+      if (value == null || !choices.containsKey(value)) continue;
+      final label = key == 'termID' ? '学年学期' : '考试类别';
+      result[key as String] = ExamFilter(
+        key,
+        label,
+        value,
+        Map.unmodifiable(choices),
+      );
+    }
+    return List.unmodifiable(result.values);
+  }
+}
+
 class ScheduledExam {
   ScheduledExam.fromRow(Map<String, dynamic> row)
     : _personalTime = null,
@@ -24,11 +60,20 @@ class ScheduledExam {
   final Map<String, String> fields;
   String get time => fields['时间'] ?? '';
 
-  String get room => [
+  String get venue => [
     if (fields['校区']?.isNotEmpty == true) fields['校区']!,
     if (fields['场地']?.isNotEmpty == true) fields['场地']!,
-    if (fields['座位号']?.isNotEmpty == true) '座位 ${fields['座位号']}',
   ].join(' · ');
+  String get seat =>
+      fields['座位号']?.isNotEmpty == true ? '座位 ${fields['座位号']}' : '';
+  String get room => [venue, seat].where((part) => part.isNotEmpty).join(' · ');
+
+  List<String> get details => [
+    if (fields['周次']?.isNotEmpty == true) '第 ${fields['周次']} 周',
+    if (fields['星期']?.isNotEmpty == true) '星期 ${fields['星期']}',
+    if (fields['节次']?.isNotEmpty == true) '${fields['节次']} 节',
+    if (fields['课程编号']?.isNotEmpty == true) '课程编号 ${fields['课程编号']}',
+  ];
 
   late final DateTime? startsAt = _personalTime ?? _startTime(time);
 

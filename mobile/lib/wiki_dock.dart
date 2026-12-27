@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show VelocityTracker, kTouchSlop;
 import 'package:flutter/physics.dart';
 
+import 'responsive_layout.dart';
 import 'navigation_catalog.dart';
 import 'wiki_glass.dart';
 import 'wiki_motion.dart';
@@ -39,6 +40,7 @@ class _WikiDockState extends State<WikiDock>
   bool draggingDock = false;
   double? releaseVelocity;
   int? pointer, pending;
+  int? pressedPage;
   VelocityTracker? tracker;
   Offset? origin;
   double? dragSlot;
@@ -126,12 +128,16 @@ class _WikiDockState extends State<WikiDock>
   }
 
   void select(int i, {double? velocity}) {
-    if (pointer != null) {
+    if (pointer != null && (dragSlot != null || order!.slots[i].tab == null)) {
+      // GlassTabBar reports real page taps on tap-down. Only a shortcut
+      // or a drag needs to wait for the final pointer position.
       pending = i;
       return;
     }
     releaseVelocity = velocity;
-    widget.onSelected(i);
+    if (i != widget.index || order!.slots[i].tab == null) {
+      widget.onSelected(i);
+    }
     // Pushing a shortcut or a sheet leaves the original tab selected.
     if (draggingDock) {
       settle(widget.index, velocity: velocity);
@@ -231,196 +237,218 @@ class _WikiDockState extends State<WikiDock>
       color: track.fill,
       child: SafeArea(
         top: false,
-        child: LayoutBuilder(
-          builder: (_, bounds) {
-            final cell = bounds.maxWidth / slots.length;
-            final reduced = WikiMotion.reduced(context);
-            // A platform cancellation after the horizontal recognizer has
-            // won may still emit a zero-velocity drag end. Cancel first.
-            return Listener(
-              onPointerCancel: (_) => cancelDrag(),
-              child: GestureDetector(
-                onHorizontalDragStart: reduced
-                    ? null
-                    : (event) {
-                        draggingDock = true;
-                        moveDock(event.localPosition.dx, cell);
-                      },
-                onHorizontalDragUpdate: reduced
-                    ? null
-                    : (event) {
-                        moveDock(event.localPosition.dx, cell);
-                      },
-                onHorizontalDragEnd: reduced
-                    ? null
-                    : (event) {
-                        if (draggingDock)
-                          finish(
-                            dock.value,
-                            (event.primaryVelocity ?? 0) / cell,
-                          );
-                      },
-                onHorizontalDragCancel: reduced ? null : cancelDrag,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: AnimatedBuilder(
-                          animation: dock,
-                          builder: (_, _) {
-                            final position = dock.value;
-                            final between = (position - position.round()).abs();
-                            final width = math.min(
-                              cell,
-                              classic
-                                  ? 50.0 + (draggingDock ? between * 20 : 0)
-                                  : 64.0 + between * (draggingDock ? 26 : 14),
+        child: WikiPageWidth(
+          maxWidth: !widget.preview && WikiPageWidth.wide(context)
+              ? WikiPageWidth.form
+              : double.infinity,
+          child: LayoutBuilder(
+            builder: (_, bounds) {
+              final cell = bounds.maxWidth / slots.length;
+              final reduced = WikiMotion.reduced(context);
+              // A platform cancellation after the horizontal recognizer has
+              // won may still emit a zero-velocity drag end. Cancel first.
+              return Listener(
+                onPointerCancel: (_) => cancelDrag(),
+                child: GestureDetector(
+                  onHorizontalDragStart: reduced
+                      ? null
+                      : (event) {
+                          draggingDock = true;
+                          moveDock(event.localPosition.dx, cell);
+                        },
+                  onHorizontalDragUpdate: reduced
+                      ? null
+                      : (event) {
+                          moveDock(event.localPosition.dx, cell);
+                        },
+                  onHorizontalDragEnd: reduced
+                      ? null
+                      : (event) {
+                          if (draggingDock)
+                            finish(
+                              dock.value,
+                              (event.primaryVelocity ?? 0) / cell,
                             );
-                            final left = (cell * (position + .5) - width / 2)
-                                .clamp(0.0, bounds.maxWidth - width);
-                            return Stack(
-                              children: [
-                                Positioned(
-                                  key: const ValueKey('wiki-dock-indicator'),
-                                  top: 8,
-                                  left: left,
-                                  width: width,
-                                  height: classic ? 28 : 34,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(
-                                        classic ? 14 : 18 - between * 14,
+                        },
+                  onHorizontalDragCancel: reduced ? null : cancelDrag,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: AnimatedBuilder(
+                            animation: dock,
+                            builder: (_, _) {
+                              final position = dock.value;
+                              final between = (position - position.round())
+                                  .abs();
+                              final width = math.min(
+                                cell,
+                                classic
+                                    ? 50.0 + (draggingDock ? between * 20 : 0)
+                                    : 64.0 + between * (draggingDock ? 26 : 14),
+                              );
+                              final left = (cell * (position + .5) - width / 2)
+                                  .clamp(0.0, bounds.maxWidth - width);
+                              return Stack(
+                                children: [
+                                  Positioned(
+                                    key: const ValueKey('wiki-dock-indicator'),
+                                    top: 8,
+                                    left: left,
+                                    width: width,
+                                    height: classic ? 28 : 34,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(
+                                          classic ? 14 : 18 - between * 14,
+                                        ),
+                                        color: selected.fill,
                                       ),
-                                      color: selected.fill,
                                     ),
                                   ),
-                                ),
-                              ],
-                            );
-                          },
+                                ],
+                              );
+                            },
+                          ),
                         ),
                       ),
-                    ),
-                    Row(
-                      children: [
-                        for (final (i, item) in slots.indexed)
-                          Expanded(
-                            child: Semantics(
-                              selected: i == widget.index,
-                              identifier: widget.preview
-                                  ? 'preview-slot-$i'
-                                  : item.identifier,
-                              label: item.label,
-                              excludeSemantics: true,
-                              onTap: () => select(i),
-                              button: true,
-                              child: InkWell(
+                      Row(
+                        children: [
+                          for (final (i, item) in slots.indexed)
+                            Expanded(
+                              child: Semantics(
+                                selected: i == widget.index,
+                                identifier: widget.preview
+                                    ? 'preview-slot-$i'
+                                    : item.identifier,
+                                label: item.label,
+                                excludeSemantics: true,
                                 onTap: () => select(i),
-                                splashFactory: NoSplash.splashFactory,
-                                highlightColor: Colors.transparent,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: slots.length > 4 ? 2 : 8,
-                                          vertical: classic ? 2 : 5,
-                                        ),
-                                        child: classic
-                                            ? Icon(
-                                                item.tab == WikiTab.campus
-                                                    ? Icons.newspaper_outlined
-                                                    : item.icon,
-                                                color: i == widget.index
-                                                    ? readableAccent(
-                                                        track.fill,
-                                                        selected.accent,
-                                                      )
-                                                    : track.muted,
-                                              )
-                                            : AnimatedBuilder(
-                                                animation: dock,
-                                                builder: (context, _) {
-                                                  final distance =
-                                                      (dock.value - i).abs();
-                                                  final covered =
-                                                      (1 - distance * 3).clamp(
-                                                        0.0,
-                                                        1.0,
-                                                      );
-                                                  return Icon(
-                                                    i == widget.index
-                                                        ? item.selectedIcon
-                                                        : item.icon,
-                                                    size: 24,
-                                                    color: Color.lerp(
-                                                      track.muted,
-                                                      selected.accentChanged
-                                                          ? selected.emphasis
-                                                          : selected.ink,
-                                                      covered,
-                                                    ),
-                                                  );
-                                                },
-                                              ),
-                                      ),
-                                      if (design.navLabels)
+                                button: true,
+                                child: InkWell(
+                                  onTapDown: item.tab == null
+                                      ? null
+                                      : (_) {
+                                          pressedPage = i;
+                                          select(i);
+                                        },
+                                  onTapCancel: () => pressedPage = null,
+                                  onTap: () {
+                                    // A pointer tap already selected the page.
+                                    // Keyboard activation has no preceding down.
+                                    if (pressedPage != i) select(i);
+                                    pressedPage = null;
+                                  },
+                                  splashFactory: NoSplash.splashFactory,
+                                  highlightColor: Colors.transparent,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
                                         Padding(
                                           padding: EdgeInsets.symmetric(
-                                            horizontal: 2,
-                                            vertical: classic ? 0 : 3,
+                                            horizontal: slots.length > 4
+                                                ? 2
+                                                : 8,
+                                            vertical: classic ? 2 : 5,
                                           ),
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              item.shortLabel,
-                                              maxLines: 1,
-                                              style: classic
-                                                  ? TextStyle(
-                                                      color: i == widget.index
-                                                          ? readableAccent(
-                                                              track.fill,
-                                                              selected.accent,
-                                                            )
-                                                          : track.muted,
-                                                    )
-                                                  : Theme.of(context)
-                                                        .textTheme
-                                                        .labelMedium
-                                                        ?.copyWith(
-                                                          fontWeight:
-                                                              i == widget.index
-                                                              ? FontWeight.w800
-                                                              : FontWeight.w500,
-                                                          color:
-                                                              i == widget.index
-                                                              ? readableAccent(
-                                                                  track.fill,
-                                                                  selected
-                                                                      .accent,
-                                                                )
-                                                              : track.muted,
-                                                        ),
+                                          child: classic
+                                              ? Icon(
+                                                  item.tab == WikiTab.campus
+                                                      ? Icons.newspaper_outlined
+                                                      : item.icon,
+                                                  color: i == widget.index
+                                                      ? readableAccent(
+                                                          track.fill,
+                                                          selected.accent,
+                                                        )
+                                                      : track.muted,
+                                                )
+                                              : AnimatedBuilder(
+                                                  animation: dock,
+                                                  builder: (context, _) {
+                                                    final distance =
+                                                        (dock.value - i).abs();
+                                                    final covered =
+                                                        (1 - distance * 3)
+                                                            .clamp(0.0, 1.0);
+                                                    return Icon(
+                                                      i == widget.index
+                                                          ? item.selectedIcon
+                                                          : item.icon,
+                                                      size: 24,
+                                                      color: Color.lerp(
+                                                        track.muted,
+                                                        selected.accentChanged
+                                                            ? selected.emphasis
+                                                            : selected.ink,
+                                                        covered,
+                                                      ),
+                                                    );
+                                                  },
+                                                ),
+                                        ),
+                                        if (design.navLabels)
+                                          Padding(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: 2,
+                                              vertical: classic ? 0 : 3,
+                                            ),
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                item.shortLabel,
+                                                maxLines: 1,
+                                                style: classic
+                                                    ? TextStyle(
+                                                        color: i == widget.index
+                                                            ? readableAccent(
+                                                                track.fill,
+                                                                selected.accent,
+                                                              )
+                                                            : track.muted,
+                                                      )
+                                                    : Theme.of(context)
+                                                          .textTheme
+                                                          .labelMedium
+                                                          ?.copyWith(
+                                                            fontWeight:
+                                                                i ==
+                                                                    widget.index
+                                                                ? FontWeight
+                                                                      .w800
+                                                                : FontWeight
+                                                                      .w500,
+                                                            color:
+                                                                i ==
+                                                                    widget.index
+                                                                ? readableAccent(
+                                                                    track.fill,
+                                                                    selected
+                                                                        .accent,
+                                                                  )
+                                                                : track.muted,
+                                                          ),
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderStack;
+import 'package:flutter/rendering.dart'
+    show ClipPathLayer, LayerHandle, RenderStack;
 
 import 'wiki_style.dart';
 
@@ -236,14 +237,21 @@ class WikiSwap extends StatelessWidget {
     required this.first,
     required this.second,
     this.keepFirst = true,
+    this.keepSecond = false,
+    this.editor = false,
     super.key,
   });
-  final bool showSecond, keepFirst;
+  final bool showSecond, keepFirst, keepSecond, editor;
   final Widget first, second;
 
   @override
   Widget build(BuildContext context) {
-    final effect = pageEffectOf(context, MotionScene.cards);
+    final selected = pageEffectOf(context, MotionScene.cards);
+    // Editing changes the tools on the current surface. Keep the original
+    // in-place spring even when other cards use a page turn.
+    final effect = editor && selected == PageEffect.turn
+        ? PageEffect.spring
+        : selected;
     final reduced = effect == PageEffect.none;
     final calm = context.design.motion == MotionChoice.calm;
     final direction = Directionality.of(context) == TextDirection.ltr
@@ -290,11 +298,56 @@ class WikiSwap extends StatelessWidget {
           clipBehavior: t == 0 || t == 1 ? Clip.none : Clip.hardEdge,
           child: _SwapStack(
             t,
+            effect == PageEffect.turn ? direction : null,
             layer(a, front: false, keep: keepFirst || !showSecond),
-            layer(b, front: true, keep: showSecond),
+            layer(b, front: true, keep: keepSecond || showSecond),
           ),
         );
       },
+    );
+  }
+}
+
+/// Interpolate only the panel height. The expanded rows retain their natural
+/// size and are exposed from the top, without applying a page transition.
+class WikiDisclosure extends StatelessWidget {
+  const WikiDisclosure({
+    super.key,
+    required this.progress,
+    required this.closedHeight,
+    required this.summary,
+    required this.details,
+  });
+
+  final double progress, closedHeight;
+  final Widget summary, details;
+
+  @override
+  Widget build(BuildContext context) {
+    final closed = progress == 0;
+    return ClipRect(
+      clipBehavior: closed || progress == 1 ? Clip.none : Clip.hardEdge,
+      child: _SwapStack(
+        progress,
+        null,
+        SizedBox(
+          height: closedHeight,
+          child: Offstage(
+            offstage: !closed,
+            child: ExcludeFocus(excluding: !closed, child: summary),
+          ),
+        ),
+        Offstage(
+          offstage: closed,
+          child: TickerMode(
+            enabled: !closed,
+            child: ExcludeFocus(
+              excluding: progress != 1,
+              child: IgnorePointer(ignoring: progress != 1, child: details),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -303,19 +356,23 @@ class WikiSwap extends StatelessWidget {
 // its reported height lets following rows reflow with the same spring as
 // the opacity. Children keep their constraints (no per-frame text layout).
 class _SwapStack extends MultiChildRenderObjectWidget {
-  _SwapStack(this.progress, Widget a, Widget b) : super(children: [a, b]);
+  _SwapStack(this.progress, this.turnDirection, Widget a, Widget b)
+    : super(children: [a, b]);
   final double progress;
+  final double? turnDirection;
   @override
   _SwapRenderStack createRenderObject(BuildContext context) =>
-      _SwapRenderStack(progress);
+      _SwapRenderStack(progress, turnDirection);
   @override
   void updateRenderObject(BuildContext context, _SwapRenderStack renderObject) {
-    renderObject.progress = progress;
+    renderObject
+      ..progress = progress
+      ..turnDirection = turnDirection;
   }
 }
 
 class _SwapRenderStack extends RenderStack {
-  _SwapRenderStack(this._progress)
+  _SwapRenderStack(this._progress, this._turnDirection)
     : super(
         alignment: Alignment.topLeft,
         fit: StackFit.passthrough,
@@ -326,6 +383,54 @@ class _SwapRenderStack extends RenderStack {
     if (_progress == value) return;
     _progress = value;
     markNeedsLayout();
+  }
+
+  double? _turnDirection;
+  set turnDirection(double? value) {
+    if (_turnDirection == value) return;
+    _turnDirection = value;
+    markNeedsPaint();
+  }
+
+  final _outgoingClip = LayerHandle<ClipPathLayer>();
+
+  @override
+  void paintStack(PaintingContext context, Offset offset) {
+    final direction = _turnDirection;
+    if (direction == null || _progress == 0 || _progress == 1) {
+      _outgoingClip.layer = null;
+      super.paintStack(context, offset);
+      return;
+    }
+
+    // Transparent cards share a surface. Clip the old text to the exact
+    // complement of the incoming page, measured at its own natural height.
+    final bounds = Offset.zero & size;
+    final incoming = ArchivePlaneRender.turnViewport(
+      lastChild!.size,
+      _progress,
+      direction,
+    );
+    final remaining = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(bounds)
+      ..addPath(incoming, Offset.zero);
+    _outgoingClip.layer = context.pushClipPath(
+      needsCompositing,
+      offset,
+      bounds,
+      remaining,
+      (c, o) => c.paintChild(firstChild!, o),
+      clipBehavior: Clip.hardEdge,
+      oldLayer: _outgoingClip.layer,
+    );
+    context.paintChild(lastChild!, offset);
+  }
+
+  @override
+  void dispose() {
+    _outgoingClip.layer = null;
+    super.dispose();
   }
 
   Size _blend(BoxConstraints limits, Size a, Size b) => limits.constrain(

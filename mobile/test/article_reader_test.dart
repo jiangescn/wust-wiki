@@ -87,6 +87,96 @@ void main() {
     return id;
   }
 
+  testWidgets('逐篇核对随包阅读入口，横屏、窄窗与放大字号共用同一个原生视图', (t) async {
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final data = await t.runAsync(() => nativeData);
+    // Dedicated pages and tabs are driven through their own route tests.
+    const dedicated = {
+      '/study/curriculum',
+      '/study/grades',
+      '/study/course-grade-stats',
+      '/study/status',
+      '/study/contest',
+      '/life/nearby',
+      '/navigation',
+    };
+    final paths = (data!['articles'] as Map).keys
+        .cast<String>()
+        .toSet()
+        .difference(dedicated);
+    expect(paths, isNotEmpty);
+    for (final path in paths) {
+      t.view.physicalSize = const Size(1280, 800);
+      t.platformDispatcher.textScaleFactorTestValue = 1;
+      final before = calls.length;
+      final id = await openPage(t, path);
+      await receive(id, 'prepared');
+      await receive(id, 'ready');
+      await t.pumpAndSettle();
+      final reader = find.byType(ArticleReader);
+      expect(t.widget<ArticleReader>(reader).path, path);
+      final state = t.state(reader);
+      for (final (size, scale) in [
+        (const Size(900, 620), 1.0),
+        (const Size(600, 960), 1.0),
+        (const Size(1280, 800), 2.0),
+        (const Size(1280, 800), 1.0),
+      ]) {
+        t.view.physicalSize = size;
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: path);
+        expect(
+          t.getSize(find.byType(AndroidView)).width,
+          inInclusiveRange(500, 864),
+          reason: path,
+        );
+        expect(t.state(reader), same(state), reason: path);
+      }
+      expect(calls.length, before + 1, reason: path);
+      expect(calls[id]!.map((c) => c.method), [
+        'start',
+        'playText',
+      ], reason: path);
+      await t.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('横屏阅读旁显示同栏文章，缩窄和还原只创建一次阅读器', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1280, 800);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    final id = await openPage(t, '/campus/anti-fraud');
+    await receive(id, 'prepared');
+    await receive(id, 'ready');
+    await t.pumpAndSettle();
+    final article = find.byType(AndroidView);
+    final link = find.text('学校简介');
+    expect(t.getRect(article).right, lessThan(t.getRect(link).left));
+    expect(t.getSize(article).width, lessThanOrEqualTo(864));
+    t.view.physicalSize = const Size(600, 960);
+    await t.pumpAndSettle();
+    expect(link, findsNothing);
+    t.view.physicalSize = const Size(1280, 800);
+    await t.pumpAndSettle();
+    expect(link, findsOneWidget);
+    expect(calls.keys, [id]);
+    expect(calls[id]!.where((c) => c.method == 'start'), hasLength(1));
+    await t.tap(link);
+    await t.pumpAndSettle();
+    expect(t.widget<ArticleReader>(find.byType(ArticleReader)).path, '/campus');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(
+      t.widget<ArticleReader>(find.byType(ArticleReader)).path,
+      '/campus/anti-fraud',
+    );
+  });
+
   testWidgets('正文就绪前一直遮盖且不可点击，重复回调只揭示一次', (tester) async {
     final id = await openPage(tester, '/campus/anti-fraud');
     final reader = find.byType(ArticleReader);

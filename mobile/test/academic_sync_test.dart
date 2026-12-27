@@ -12,9 +12,12 @@ import 'package:wust_wiki/local_academic.dart';
 import 'package:wust_wiki/home_agenda.dart';
 import 'package:wust_wiki/native_pages.dart';
 import 'package:wust_wiki/week.dart';
+import 'package:wust_wiki/wiki_design.dart';
+import 'package:wust_wiki/navigation_catalog.dart';
 
 class _School implements FoundationApi {
   final actions = <String>[];
+  final examRequests = <Json>[];
   Future<Json> Function(String)? respond;
 
   @override
@@ -29,6 +32,7 @@ class _School implements FoundationApi {
       _ => input['action'] as String,
     };
     actions.add(key);
+    if (key == 'exams') examRequests.add(input['options'] as Json);
     return respond?.call(key) ?? success(key);
   }
 
@@ -661,7 +665,144 @@ void main() {
     expect(find.text('正在同步考试安排…'), findsOneWidget);
   });
 
-  testWidgets('真机逻辑宽度下连续点受保护的考试入口只打开一次登录，返回不再弹', (t) async {
+  test('旧考试入口和配色合并到倒计时，保留位置，优先保留已设的倒计时配色', () {
+    final design = WikiDesign.restore("""{
+      "dock": ["home","/study/exams","wallet","/tools/countdown","profile"],
+      "areas": {
+        "dock:/study/exams": {"accent": 123456},
+        "tool:/study/exams": {"accent": 654321},
+        "tool:/tools/countdown": {"accent": 112233}
+      }
+    }""");
+    expect(design.dock.ids, ['home', '/tools/countdown', 'wallet', 'profile']);
+    expect(DockOrder.catalog, isNot(contains('/study/exams')));
+    expect(design.style('dock:/tools/countdown').accent, 123456);
+    expect(design.style('tool:/tools/countdown').accent, 112233);
+  });
+
+  testWidgets('提醒读取异常仍可查看和刷新教务考试，修复后不会覆盖个人提醒', (t) async {
+    var corrupt = true;
+    messenger.setMockMethodCallHandler(platform, (call) async {
+      if (call.method == 'restore') return saved;
+      if (call.method == 'loadCountdowns') {
+        return corrupt
+            ? 'broken'
+            : '[{"name":"个人提醒","startsAt":1900000000000,"note":""}]';
+      }
+      return null;
+    });
+    await store.init();
+    await t.pumpWidget(MaterialApp(home: CountdownPage(store: store)));
+    await t.pumpAndSettle();
+    expect(find.text('合成的期末考试'), findsOneWidget);
+    expect(find.text('重新读取倒计时'), findsOneWidget);
+    expect(find.byTooltip('添加倒计时'), findsNothing);
+    corrupt = false;
+    await t.tap(find.byTooltip('刷新考试'));
+    await t.pumpAndSettle();
+    expect(find.text('个人提醒'), findsOneWidget);
+    expect(find.text('合成的期末考试'), findsOneWidget);
+    expect(school.examRequests, hasLength(2));
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('倒计时切换学期和类别，保留默认首页、失败时的记录和已选条件，退出清空', (t) async {
+    t.view.physicalSize = const Size(320, 820);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    const term = '2026-2027-1', old = '2025-2026-2';
+    var fail = false;
+    final hold = Completer<void>();
+    school.respond = (key) async {
+      if (key != 'exams') return school.success(key);
+      final options = school.examRequests.last;
+      if (fail) throw const FoundationException('network_error', '网络超时');
+      final semester = options['termID'] ?? term;
+      final category = options['categoryID'] ?? '';
+      if (category == 'final') await hold.future;
+      return <String, dynamic>{
+        'state': 'complete',
+        'result': {
+          'controls': [
+            {
+              'key': 'termID',
+              'value': semester,
+              'options': [
+                for (final s in [term, old]) {'value': s, 'label': s},
+              ],
+            },
+            {
+              'key': 'categoryID',
+              'value': category,
+              'options': [
+                {'value': '', 'label': '全部类别'},
+                {'value': 'final', 'label': '期末考试'},
+              ],
+            },
+          ],
+          'rows': [
+            {
+              'title': semester == term
+                  ? '默认课程'
+                  : category == ''
+                  ? '上学期考试'
+                  : '筛选后的考试',
+              'fields': [
+                {'name': '场地', 'value': '合成教室'},
+                {'name': '周次', 'value': '17'},
+                {'name': '星期', 'value': '三'},
+                {'name': '节次', 'value': '3-4'},
+                {'name': '课程编号', 'value': 'CS-101'},
+              ],
+            },
+          ],
+        },
+      };
+    };
+    await store.init();
+    await t.pumpWidget(MaterialApp(home: CountdownPage(store: store)));
+    await t.pumpAndSettle();
+    expect(find.text('默认课程'), findsOneWidget);
+    expect(find.text('第 17 周'), findsOneWidget);
+    expect(find.text('星期 三'), findsOneWidget);
+    expect(find.text('3-4 节'), findsOneWidget);
+    expect(find.text('课程编号 CS-101'), findsOneWidget);
+    Future<void> choose(String key, String value) async {
+      await t.tap(find.byKey(ValueKey('exam-filter-$key')));
+      await t.pumpAndSettle();
+      await t.tap(find.text(value).last);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump();
+    }
+
+    await choose('termID', old);
+    await t.pumpAndSettle();
+    expect(find.text('上学期考试'), findsOneWidget);
+    expect(store.examSchedule!.single.name, '默认课程');
+    await choose('categoryID', '期末考试');
+    expect(find.text('上学期考试'), findsOneWidget);
+    expect(school.examRequests.last, {'termID': old, 'categoryID': 'final'});
+    await t.tap(find.byTooltip('刷新考试'));
+    expect(school.examRequests, hasLength(3));
+    hold.complete();
+    await t.pumpAndSettle();
+    expect(find.text('筛选后的考试'), findsOneWidget);
+    fail = true;
+    await t.tap(find.byTooltip('刷新考试'));
+    await t.pumpAndSettle();
+    expect(find.text('考试查询失败，请重试'), findsOneWidget);
+    expect(find.text('筛选后的考试'), findsOneWidget);
+    expect(school.examRequests.last, {'termID': old, 'categoryID': 'final'});
+    expect(store.examSchedule!.single.name, '默认课程');
+    await store.logout();
+    await t.pumpAndSettle();
+    expect(find.text('筛选后的考试'), findsNothing);
+    expect(find.text(old), findsNothing);
+    expect(find.text('登录同步教务考试'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('旧考试链接连点仅打开一份倒计时，游客可用提醒，主动同步才登录', (t) async {
     t.view.physicalSize = const Size(1080, 2376);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
@@ -692,24 +833,36 @@ void main() {
     tap();
     tap();
     await t.pumpAndSettle();
+    expect(find.byType(CountdownPage), findsOneWidget);
+    expect(find.byType(LocalAcademicLogin), findsNothing);
+    expect(find.text('添加倒计时'), findsOneWidget);
+    final login = t
+        .widget<TextButton>(find.widgetWithText(TextButton, '登录同步教务考试'))
+        .onPressed!;
+    login();
+    login();
+    await t.pumpAndSettle();
     expect(find.byType(LocalAcademicLogin), findsOneWidget);
     expect(find.byType(FoundationResourcePage), findsNothing);
     expect(school.actions, ['passkey-status']);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.byType(LocalAcademicLogin), findsNothing);
-    expect(find.text('查看考试'), findsOneWidget);
-    await t.tap(find.text('查看考试'));
+    expect(find.text('登录同步教务考试'), findsOneWidget);
+    await t.tap(find.text('登录同步教务考试'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).first, 'demo');
     await t.enterText(find.byType(TextField).last, 'synthetic');
     await t.tap(find.text('登录并保存'));
     await t.pumpAndSettle();
     expect(find.byType(LocalAcademicLogin), findsNothing);
-    expect(find.byType(FoundationResourcePage), findsOneWidget);
+    expect(find.byType(CountdownPage), findsOneWidget);
     expect(find.text('合成的期末考试'), findsOneWidget);
     expect(school.actions.where((key) => key == 'login'), hasLength(1));
     expect(school.actions.where((key) => key == 'exams'), hasLength(1));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('查看考试'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });
 }

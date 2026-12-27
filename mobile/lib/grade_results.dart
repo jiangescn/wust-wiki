@@ -1,4 +1,6 @@
+import 'responsive_layout.dart';
 import 'wiki_style.dart';
+
 import 'package:flutter/material.dart';
 
 import 'academic.dart';
@@ -48,151 +50,148 @@ class _GradeResultsState extends State<GradeResults> {
       (groups[term] ??= []).add(course);
       count++;
     }
-    return Column(
-      children: [
-        Padding(
+    return ContentReveal.sequence(
+      WikiSearchView(
+        filter: (query, selectedTerm),
+        header: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Column(
-            children: [
-              TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  labelText: '搜索课程或编号',
-                  prefixIcon:
-                      MediaQuery.sizeOf(context).width - 102 <
-                          MediaQuery.textScalerOf(context).scale(16) * 7
-                      ? null
-                      : const Icon(Icons.search_rounded),
-                  suffixIcon: _search.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: '清空搜索',
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => setState(_search.clear),
+          child: WikiSections(
+            searchFilters: true,
+            compactGap: 0,
+            first: TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                labelText: '搜索课程或编号',
+                prefixIcon:
+                    MediaQuery.sizeOf(context).width - 102 <
+                        MediaQuery.textScalerOf(context).scale(16) * 7
+                    ? null
+                    : const Icon(Icons.search_rounded),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: '清空搜索',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => setState(_search.clear),
+                      ),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            second: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: selectedTerm,
+                      isExpanded: true,
+                      borderRadius: BorderRadius.circular(14),
+                      icon: const Icon(Icons.expand_more_rounded),
+                      items: [
+                        for (final term in ['', ...terms])
+                          DropdownMenuItem(
+                            value: term,
+                            child: FittedBox(
+                              alignment: Alignment.centerLeft,
+                              fit: BoxFit.scaleDown,
+                              child: ArchiveText(term.isEmpty ? '全部学期' : term),
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _selectedTerm = value ?? ''),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 24),
+                ArchiveText(
+                  '$count 门课程',
+                  style: WikiStyle.classic(context)
+                      ? TextStyle(color: colors.onSurfaceVariant)
+                      : theme.textTheme.labelLarge?.copyWith(
+                          color: colors.primary,
                         ),
                 ),
-                onChanged: (_) => setState(() {}),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: selectedTerm,
-                        isExpanded: true,
-                        borderRadius: BorderRadius.circular(14),
-                        icon: const Icon(Icons.expand_more_rounded),
-                        items: [
-                          for (final term in ['', ...terms])
-                            DropdownMenuItem(
-                              value: term,
-                              child: FittedBox(
-                                alignment: Alignment.centerLeft,
-                                fit: BoxFit.scaleDown,
-                                child: Text(term.isEmpty ? '全部学期' : term),
-                              ),
-                            ),
-                        ],
-                        onChanged: (value) =>
-                            setState(() => _selectedTerm = value ?? ''),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                  Text(
-                    '$count 门课程',
-                    style: WikiStyle.classic(context)
-                        ? TextStyle(color: colors.onSurfaceVariant)
-                        : theme.textTheme.labelLarge?.copyWith(
-                            color: colors.primary,
-                          ),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-        Expanded(
-          child: ContentReveal.sequence(
-            groups.isEmpty
-                ? Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            query.isNotEmpty
-                                ? otherMatches > 0
-                                      ? '当前学期筛选下没有匹配课程'
-                                      : '没有符合条件的成绩'
-                                : selectedTerm == widget.currentTerm
-                                ? '本学期暂无成绩'
-                                : '暂无成绩',
-                          ),
-                          if (otherMatches > 0)
-                            TextButton(
-                              onPressed: () {
-                                FocusScope.of(context).unfocus();
-                                setState(() => _selectedTerm = '');
-                              },
-                              child: Text('在全部学期查看（$otherMatches 门）'),
-                            ),
-                        ],
+        slivers: [
+          if (groups.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ArchiveText(
+                        query.isNotEmpty
+                            ? otherMatches > 0
+                                  ? '当前学期筛选下没有匹配课程'
+                                  : '没有符合条件的成绩'
+                            : selectedTerm == widget.currentTerm
+                            ? '本学期暂无成绩'
+                            : '暂无成绩',
                       ),
-                    ),
-                  )
-                : CustomScrollView(
-                    key: ValueKey(selectedTerm),
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    slivers: [
-                      for (final group in groups.entries) ...[
-                        if (selectedTerm.isEmpty && group.key.isNotEmpty)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                              child: Semantics(
-                                header: true,
-                                child: Text(
-                                  group.key,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          sliver: SliverList.builder(
-                            itemCount: group.value.length,
-                            itemBuilder: (_, index) => ArchivePart.staggered(
-                              index,
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  bottom: WikiStyle.classic(context) ? 8 : 3,
-                                ),
-                                child: KeyedSubtree(
-                                  key: ObjectKey(group.value[index]),
-                                  child: _GradeCard(
-                                    group.value[index],
-                                    segmentCorners(index, group.value.length),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                      if (otherMatches > 0)
+                        TextButton(
+                          onPressed: () {
+                            FocusScope.of(context).unfocus();
+                            setState(() => _selectedTerm = '');
+                          },
+                          child: ArchiveText('在全部学期查看（$otherMatches 门）'),
                         ),
-                      ],
                     ],
                   ),
-            revision: selectedTerm,
-          ),
-        ),
-      ],
+                ),
+              ),
+            )
+          else
+            for (final group in groups.entries) ...[
+              if (selectedTerm.isEmpty && group.key.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                    child: Semantics(
+                      header: true,
+                      child: ArchiveText(
+                        group.key,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                sliver: WikiResultRows(context, group.value.length).sliver(
+                  (_, index) => ArchivePart.staggered(
+                    index,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        bottom: WikiStyle.classic(context) ? 8 : 3,
+                      ),
+                      child: KeyedSubtree(
+                        key: ObjectKey(group.value[index]),
+                        child: _GradeCard(
+                          group.value[index],
+                          WikiPageWidth.tablet(context)
+                              ? BorderRadius.circular(18)
+                              : segmentCorners(index, group.value.length),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+        ],
+      ),
+      revision: (selectedTerm, widget.courses),
     );
   }
 }
@@ -272,7 +271,10 @@ class _GradeCard extends StatelessWidget {
               title: header,
               children: [
                 const Divider(height: 16),
-                Text(details.join(' · '), style: TextStyle(color: tone.muted)),
+                ArchiveText(
+                  details.join(' · '),
+                  style: TextStyle(color: tone.muted),
+                ),
               ],
             ),
     );

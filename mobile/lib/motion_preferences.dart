@@ -1,7 +1,7 @@
 part of 'wiki_design.dart';
 
 /// Persist names, not enum indices. A missing scene follows the global choice.
-/// Automatic keeps the installed interface's original motion on upgrade.
+/// Follow-interface remains available as an explicit choice.
 enum PageEffect {
   automatic('跟随界面', Icons.auto_awesome_outlined),
   turn('经典翻页', Icons.auto_stories_outlined),
@@ -47,7 +47,7 @@ enum GlassArea {
 
 class MotionPreferences {
   const MotionPreferences({
-    this.effect = PageEffect.automatic,
+    this.effect = PageEffect.turn,
     this.scenes = const {},
     this.menu = MenuEffect.inherit,
     this.speed = 1,
@@ -115,6 +115,8 @@ class MotionPreferences {
 
   Map<String, Object> toJson() => {
     'effect': effect.name,
+    // Earlier versions wrote "automatic" even when only a color was saved.
+    if (effect == PageEffect.automatic) 'followInterface': true,
     'scenes': {for (final e in scenes.entries) e.key.name: e.value.name},
     'menu': menu.name,
     'speed': speed,
@@ -144,8 +146,13 @@ class MotionPreferences {
         }
       }
     }
+    final effect = parse(raw['effect']);
     return MotionPreferences(
-      effect: parse(raw['effect']) ?? PageEffect.automatic,
+      effect:
+          effect == null ||
+              effect == PageEffect.automatic && raw['followInterface'] != true
+          ? PageEffect.turn
+          : effect,
       scenes: Map.unmodifiable(scenes),
       menu:
           MenuEffect.values.where((m) => m.name == raw['menu']).firstOrNull ??

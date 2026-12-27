@@ -8,7 +8,8 @@ enum WikiTab {
   home('首页', Icons.home_outlined),
   schedule('课表', Icons.calendar_month_outlined),
   campus('校园', Icons.explore_outlined),
-  profile('个人', Icons.person_outline);
+  profile('个人', Icons.person_outline),
+  wallet('钱包', Icons.account_balance_wallet_outlined);
 
   const WikiTab(this.title, this.icon);
 
@@ -17,6 +18,7 @@ enum WikiTab {
     schedule => Icons.calendar_month_rounded,
     campus => Icons.explore_rounded,
     profile => Icons.person_rounded,
+    wallet => Icons.account_balance_wallet_rounded,
   };
   final String title;
   final IconData icon;
@@ -47,6 +49,11 @@ const homeTools = <HomePanel, List<Entry>>{
     ),
   ],
   HomePanel.life: [
+    (
+      label: '一卡通',
+      path: '/services/campus-card',
+      icon: Icons.credit_card_rounded,
+    ),
     (label: '查宿舍', path: '/tools/dorm', icon: Icons.apartment_outlined),
     (
       label: '洗衣机',
@@ -66,10 +73,10 @@ const homeTools = <HomePanel, List<Entry>>{
   ],
 };
 
-const agendaExamsEntry = (
-  label: '考试安排',
-  path: '/study/exams',
-  icon: Icons.assignment_outlined,
+const countdownEntry = (
+  label: '考试倒计时',
+  path: '/tools/countdown',
+  icon: Icons.timer_outlined,
 );
 const settingsEntry = (
   label: '设置',
@@ -77,8 +84,7 @@ const settingsEntry = (
   icon: Icons.settings_outlined,
 );
 const extraTools = <Entry>[
-  agendaExamsEntry,
-  (label: '考试倒计时', path: '/tools/countdown', icon: Icons.timer_outlined),
+  countdownEntry,
   (label: '武科大导航', path: '/navigation', icon: Icons.explore_outlined),
   settingsEntry,
 ];
@@ -107,7 +113,6 @@ class DockItem {
         '/tools/dorm' => '宿舍',
         '/services/laundry' => '洗衣',
         '/services/notices' => '通知',
-        '/study/exams' => '考试',
         '/tools/countdown' => '倒计时',
         '/navigation' => '导航',
         null => '切换',
@@ -120,7 +125,9 @@ class DockItem {
 }
 
 class DockOrder {
-  const DockOrder() : ids = const ['home', 'schedule', 'campus', 'profile'];
+  const DockOrder()
+    : ids = const ['home', 'wallet', 'schedule', 'campus', 'profile'];
+  static const _oldDefault = ['home', 'schedule', 'campus', 'profile'];
   DockOrder._(Iterable<String> ordered) : ids = List.unmodifiable(ordered);
   final List<String> ids;
   static const limit = 5;
@@ -130,18 +137,26 @@ class DockOrder {
       tool.path: DockItem.shortcut(tool),
   });
 
-  factory DockOrder.restore(Object? value) {
+  factory DockOrder.restore(Object? value, {bool legacy = false}) {
     if (value is! List) return const DockOrder();
+    // Upgrade only an untouched four-tab layout. A saved removal in the new
+    // editor is intentional and must survive restarting the app.
+    if (legacy &&
+        value.length == _oldDefault.length &&
+        _oldDefault.indexed.every((e) => value[e.$1] == e.$2))
+      return const DockOrder();
     final first = value
         .whereType<String>()
+        .map(currentToolPath)
         .where(catalog.containsKey)
         .toSet()
         .take(limit);
     return first.isEmpty ? const DockOrder() : DockOrder._(first);
   }
+  // The four core pages need a fallback. Wallet can be removed completely.
   List<WikiTab> get hidden => [
     for (final t in WikiTab.values)
-      if (!ids.contains(t.name)) t,
+      if (t != WikiTab.wallet && !ids.contains(t.name)) t,
   ];
   List<DockItem> get slots => [
     for (final id in ids) catalog[id]!,
@@ -153,10 +168,14 @@ class DockOrder {
     return i < 0 ? ids.length : i;
   }
 
-  DockOrder add(String id) =>
-      ids.length >= limit || ids.contains(id) || !catalog.containsKey(id)
-      ? this
-      : DockOrder._([...ids, id]);
+  DockOrder add(String id) {
+    if (ids.length >= limit || ids.contains(id) || !catalog.containsKey(id))
+      return this;
+    final next = ids.toList()
+      ..insert(id == WikiTab.wallet.name ? 1 : ids.length, id);
+    return DockOrder._(next);
+  }
+
   DockOrder remove(String id) =>
       ids.length <= 1 ? this : DockOrder._(ids.where((s) => s != id));
   DockOrder move(int from, int to) {

@@ -1,5 +1,8 @@
+import 'responsive_layout.dart';
 import 'delayed_loading.dart';
 import 'course_editor.dart';
+import 'design_editor.dart';
+import 'campus_card/page.dart';
 import 'countdown.dart';
 import 'balanced_text.dart';
 import 'home_editor.dart';
@@ -16,6 +19,7 @@ import 'school_operation_status.dart';
 import 'wiki_dock.dart';
 import 'tab_deck.dart';
 import 'wiki_motion.dart';
+import 'page_effect.dart';
 import 'wiki_settings.dart';
 import 'school_key_page.dart';
 import 'school_key_reminder.dart';
@@ -185,10 +189,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   final deck = GlobalKey<WikiTabDeckState>();
   static const tabs = WikiTab.values;
   late WikiTab tab = widget.initialTab;
-  final editingHome = ValueNotifier(false);
+  final editingDashboard = ValueNotifier(false);
   WikiTab? returnTab;
   int todayRequest = 0;
   bool refreshingToday = false;
+  ({DateTime anchor, DateTime date})? _agendaSelection;
   List<ScheduledExam> _personalExams = const [];
   List<ScheduledExam> get homeExams =>
       mergeHomeExams(store.examSchedule ?? const [], _personalExams);
@@ -204,12 +209,26 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openReminders() async {
+  WikiPageMark get _examMark => WikiPageMark(
+    countdownEntry.path,
+    Icons.assignment_outlined,
+    hue: colors.brightness == Brightness.dark ? 220 : 32,
+  );
+
+  Future<void> _openReminders({
+    bool fromHome = false,
+    bool signIn = false,
+  }) async {
+    if (signIn &&
+        (!await requestAcademicLogin(context, store, localOnly: true) ||
+            !mounted))
+      return;
     await openNative(
       context,
       store,
-      '/tools/countdown',
-      '考试倒计时',
+      countdownEntry.path,
+      countdownEntry.label,
+      mark: fromHome ? _examMark : null,
       selectTab: followLink,
     );
     if (mounted) await _loadReminders();
@@ -237,6 +256,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   }
 
   final store = AcademicStore();
+  final _cardMemory = CardViewMemory();
   final updater = WikiUpdater();
   bool _foreground = true;
   Timer? timer;
@@ -278,6 +298,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   void refresh() {
     if (!mounted) return;
+    _cardMemory.bind(store);
     if (_foreground) unawaited(store.ensureExamSchedule());
     setState(() => _dirtyTabs.addAll(tabs));
   }
@@ -315,7 +336,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     store.removeListener(refresh);
     timer?.cancel();
     updater.dispose();
-    editingHome.dispose();
+    editingDashboard.dispose();
 
     for (final c in scroll) {
       c.dispose();
@@ -329,11 +350,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     entry.icon,
     hue: switch (entry.path) {
       '/tools/dorm' ||
+      '/services/campus-card' ||
       '/life/nearby' ||
       '/services/library' ||
       '/study/credits' => 177,
-      '/tools/countdown' ||
-      '/study/exams' => colors.brightness == Brightness.dark ? 220 : 32,
+      '/tools/countdown' => colors.brightness == Brightness.dark ? 220 : 32,
       '/tools/contests' || '/services/notices' => 32,
       '/tools/gpa' || '/study/status' || '/services/laundry' => 266,
       _ => 220,
@@ -346,9 +367,41 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     entry.label,
     selectTab: followLink,
     mark: source ?? mark(entry),
+    cardMemory: _cardMemory,
   );
   void login() => changePage(WikiTab.profile, () => loggingIn = true);
   String? _openingSlot;
+
+  Future<void> _editDesign(WikiAppearance appearance) async {
+    final original = appearance.design;
+    final courses =
+        store.displayedLessons
+            .map((l) => l.name)
+            .where((n) => n.trim().isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    final result = await Navigator.of(context).push<WikiDesign>(
+      MaterialPageRoute(
+        builder: (context) => DesignEditor(
+          initial: original,
+          lowPerformance: appearance.lowPerformance,
+          layout: store.homeLayout,
+          systemSeed: appearance.seed,
+          systemColor:
+              !appearance.classicStyle &&
+              appearance.systemColor &&
+              appearance.hasSystemColor,
+          courses: courses,
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    await appearance.change(
+      design: result,
+      systemColor: result.seed != original.seed ? false : null,
+    );
+  }
 
   Future<void> _settings(
     WikiAppearance appearance, {
@@ -359,14 +412,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         WikiSettingsPage(
           appearance,
           mark: fromProfile ? mark(settingsEntry) : null,
-          layout: store.homeLayout,
-          courses:
-              store.displayedLessons
-                  .map((l) => l.name)
-                  .where((n) => n.trim().isNotEmpty)
-                  .toSet()
-                  .toList()
-                ..sort(),
         ),
         WikiMotion.reduced(context),
         hasSticker: fromProfile,
@@ -423,6 +468,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             entry.path,
             entry.label,
             selectTab: followLink,
+            cardMemory: _cardMemory,
           );
         }
       }
@@ -523,30 +569,43 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Widget homeContent(Widget appBar) {
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 22;
     final now = beijingNow;
-    final week = store.courseWeekOn(chinaDay());
+    final anchor = DateTime.utc(now.year, now.month, now.day);
     final lessons = store.displayedLessons;
-    final todaysLessons =
-        lessons
-            .where(
-              (l) =>
-                  l.placed && l.day == now.weekday && l.weeks!.contains(week),
-            )
-            .toList()
-          ..sort((a, b) => a.sections!.first.compareTo(b.sections!.first));
-    final slots = <({Lesson lesson, int start, int end})>[];
-    for (final lesson in todaysLessons) {
-      final periods = lesson.sections!;
-      var start = periods.first, end = start;
-      for (final section in periods.skip(1)) {
-        if (section != end + 1) {
-          slots.add((lesson: lesson, start: start, end: end));
-          start = section;
-        }
-        end = section;
-      }
-      slots.add((lesson: lesson, start: start, end: end));
+    final design = context.design;
+    final tablet = WikiPageWidth.tablet(context);
+    final showWeek =
+        tablet &&
+        design.showDate &&
+        !store.homeLayout.hiddenPanels.contains(HomePanel.schedule) &&
+        (store.schedule != null || lessons.isNotEmpty) &&
+        store.courseWeekOn(anchor) != null;
+    final days = <AgendaDay>[];
+    for (var i = 0; i < (showWeek ? 7 : 1); i++) {
+      final date = anchor.add(Duration(days: i));
+      final week = store.courseWeekOn(date);
+      if (i > 0 && week == null) break;
+      days.add(AgendaDay(date, week, lessons));
     }
-    slots.sort((a, b) => a.start.compareTo(b.start));
+    final selection = _agendaSelection;
+    final selected = selection != null && selection.anchor == anchor
+        ? days.firstWhere(
+            (day) => day.date == selection.date,
+            orElse: () => days.first,
+          )
+        : days.first;
+    final isToday = selected == days.first;
+    final week = selected.week;
+    final slots = selected.slots;
+    final showStrip = days.length > 1;
+    final title = isToday
+        ? '今日课表'
+        : selected.date.difference(anchor).inDays == 1
+        ? '明日课表'
+        : '${selected.weekday}课表';
+    final visibleCourses = {
+      for (final day in days)
+        for (final slot in day.slots) slot.lesson.name,
+    };
     final courseNames =
         lessons
             .where((l) => classic || l.placed)
@@ -554,15 +613,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             .toSet()
             .toList()
           ..sort();
-    final design = context.design;
-    final agenda = design.resolve(
-      ColorZone.agenda,
-      colors,
-      fill: classic ? colors.surface : colors.panel,
-    );
+
     final courseAccents = {
       for (final (i, name) in courseNames.indexed)
-        if (todaysLessons.any((lesson) => lesson.name == name))
+        if (visibleCourses.contains(name))
           name: design
               .resolve(
                 WikiDesign.course(name),
@@ -585,57 +639,75 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               )
               .accent,
     };
-    final today = {
-      'status': !store.initialized
-          ? 'loading'
-          : store.schedule == null && lessons.isEmpty
-          ? 'missing'
-          : week == null
-          ? 'unknown'
-          : 'ready',
-      'uncertain': lessons.any(
-        (l) => !l.placed && (l.day == 0 || l.day == now.weekday),
-      ),
-    };
-    final status = today['status'];
+    final status = !store.initialized
+        ? 'loading'
+        : store.schedule == null && lessons.isEmpty
+        ? 'missing'
+        : week == null
+        ? 'unknown'
+        : 'ready';
+    final uncertain = lessons.any(
+      (l) => !l.placed && (l.day == 0 || l.day == selected.date.weekday),
+    );
     final syncingToday = refreshingToday || store.syncingSchedule;
     final message = switch (status) {
       'missing' => syncingToday ? '正在同步课表…' : '课表尚未同步',
       'loading' => '正在读取课表',
       'unknown' => '当前教学周待确认',
-      _ => today['uncertain'] == true ? '部分排课时间待确认' : '今日无课',
+      _ =>
+        uncertain
+            ? '部分排课时间待确认'
+            : isToday
+            ? '今日无课'
+            : '当天无课',
     };
     return FutureBuilder<Json>(
       future: nativeData,
       builder: (_, snapshot) {
         final times = snapshot.data?['times']?[store.campus] as List? ?? [];
         final nowMinute = now.hour * 60 + now.minute;
-        final periods = [
-          for (final slot in slots)
-            (
-              lesson: slot.lesson,
-              sections: slot.start == slot.end
-                  ? '第 ${slot.start} 节'
-                  : '第 ${slot.start}–${slot.end} 节',
-              start: slot.start <= times.length
-                  ? times[slot.start - 1][0] as String?
-                  : null,
-              end: slot.end <= times.length
-                  ? times[slot.end - 1][1] as String?
-                  : null,
-              accent: courseAccents[slot.lesson.name] ?? colors.primary,
-            ),
-        ];
-        final segments = <DailySegment>[];
-        for (final period in periods) {
-          final start = clockMinutes(period.start),
-              end = clockMinutes(period.end);
-          if (start != null && end != null && start < end) {
-            segments.add((start: start, end: end, color: period.accent));
+        final byDay = {
+          for (final day in {selected, days.first})
+            day: [
+              for (final slot in day.slots)
+                (
+                  lesson: slot.lesson,
+                  sections: slot.start == slot.end
+                      ? '第 ${slot.start} 节'
+                      : '第 ${slot.start}–${slot.end} 节',
+                  start: slot.start <= times.length
+                      ? times[slot.start - 1][0] as String?
+                      : null,
+                  end: slot.end <= times.length
+                      ? times[slot.end - 1][1] as String?
+                      : null,
+                  accent: courseAccents[slot.lesson.name] ?? colors.primary,
+                ),
+            ],
+        };
+        final periods = byDay[selected]!;
+        List<DailySegment> segmentsFor(AgendaDay day) {
+          final segments = <DailySegment>[];
+          for (final period in byDay[day]!) {
+            final start = clockMinutes(period.start),
+                end = clockMinutes(period.end);
+            if (start != null && end != null && start < end) {
+              segments.add((start: start, end: end, color: period.accent));
+            }
           }
+          return segments;
         }
+
+        final segments = segmentsFor(selected);
+        // The clock and the editor preview always describe the actual day.
+        final todaySegments = isToday ? segments : segmentsFor(days.first);
         final timing = dailyTiming(segments, nowMinute);
-        Widget timetable() {
+        Widget timetable(HomeLayout layout, WikiDesign style) {
+          final agenda = style.resolve(
+            ColorZone.agenda,
+            colors,
+            fill: classic ? colors.surface : colors.panel,
+          );
           final upcoming = periods.indexWhere(
             (p) => (clockMinutes(p.end) ?? 1440) > nowMinute,
           );
@@ -673,7 +745,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                         },
                         lessons: [period.lesson],
                         week: week!,
-                        day: now.weekday,
+                        day: selected.date.weekday,
                         from: slots[i].start,
                         to: slots[i].end,
                         times: times,
@@ -691,14 +763,16 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                         sections: period.sections,
                         start: period.start,
                         end: period.end,
-                        now: nowMinute,
+                        now: isToday ? nowMinute : null,
                         accent: agenda.accentChanged
                             ? agenda.emphasis
                             : period.accent,
                         next:
+                            isToday &&
                             timing.nextStart != null &&
                             clockMinutes(period.start) == timing.nextStart,
-                        inClass: timing.inClass,
+                        inClass: isToday && timing.inClass,
+                        compact: tablet && slots.length > 1,
                       ),
                     ),
                   ),
@@ -707,24 +781,75 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             );
           }
 
-          final timeline = AreaContent(
-            agenda,
+          final dayBody = ArchiveBatch(
+            revision: selected.date,
+            scene: MotionScene.cards,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (store.homeLayout.timeline)
-                  DailyTimeline(segments: segments, now: nowMinute),
-                if (compact.length < periods.length)
+                if (layout.timeline && slots.isNotEmpty)
+                  DailyTimeline(
+                    segments: segments,
+                    now: isToday ? nowMinute : null,
+                  ),
+                if (isToday && compact.length < periods.length)
                   TodayAgenda(
                     count: periods.length,
                     compact: rowsFor(false),
                     full: rowsFor(true),
                     largeText: largeText,
+                    openByDefault:
+                        tablet &&
+                        periods.length <= 3 &&
+                        MediaQuery.sizeOf(context).height >= 740 &&
+                        MediaQuery.textScalerOf(context).scale(16) <= 19,
                   )
                 else
-                  rowsFor(false),
+                  rowsFor(true),
+                if (showStrip && slots.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: ArchiveText(message)),
+                  ),
               ],
             ),
+          );
+          final timeline = AreaContent(
+            agenda,
+            child: !showStrip
+                ? dayBody
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AgendaDates(
+                        days: days,
+                        selected: selected,
+                        accents: courseAccents,
+                        onSelect: (date) {
+                          if (date == selected.date) return;
+                          changePage(
+                            WikiTab.home,
+                            () =>
+                                _agendaSelection = (anchor: anchor, date: date),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 5),
+                      AnimatedSize(
+                        alignment: Alignment.topCenter,
+                        duration:
+                            WikiMotion.reduced(context) ||
+                                pageEffectOf(context, MotionScene.cards) ==
+                                    PageEffect.none
+                            ? Duration.zero
+                            : design.transitions.duration(
+                                const Duration(milliseconds: 220),
+                              ),
+                        curve: WikiMotion.ease,
+                        child: dayBody,
+                      ),
+                    ],
+                  ),
           );
           final syncAction = TextButton.icon(
             onPressed: syncingToday ? null : syncToday,
@@ -740,17 +865,19 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           if (classic) {
             return _classicPanel(
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                padding: tablet
+                    ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
+                    : const EdgeInsets.fromLTRB(16, 12, 16, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ArchivePart(
-                      start: 0,
-                      end: .68,
-                      travel: const Offset(-9, 0),
+                    ArchivePart.staggered(
+                      0,
                       child: ScheduleHeader(
-                        segments: segments,
-                        layout: store.homeLayout,
+                        title: title,
+                        date: selected.date,
+                        segments: todaySegments,
+                        layout: layout,
                         now: now,
                         week: week,
                         onOpen: fullSchedule,
@@ -758,19 +885,19 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     ),
                     if (status == 'missing') syncAction,
                     const SizedBox(height: 9),
-                    if (slots.isNotEmpty)
+                    if (showStrip || slots.isNotEmpty)
                       ColoredBox(
                         color: agenda.fillChanged
                             ? agenda.fill
                             : Colors.transparent,
                         child: timeline,
                       ),
-                    if (slots.isEmpty || today['uncertain'] == true)
+                    if (!showStrip && slots.isEmpty ||
+                        slots.isNotEmpty && uncertain)
                       ArchivePart(
                         start: .32,
                         end: 1,
-                        axis: ArchiveRevealAxis.vertical,
-                        travel: const Offset(0, 5),
+                        travel: const Offset(-5, 0),
                         child: Text(
                           message,
                           style: TextStyle(color: colors.onSurfaceVariant),
@@ -788,21 +915,21 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ArchivePart(
-                start: 0,
-                end: .68,
-                travel: const Offset(-9, 0),
+              ArchivePart.staggered(
+                0,
                 child: ScheduleHeader(
-                  segments: segments,
-                  layout: store.homeLayout,
+                  title: title,
+                  date: selected.date,
+                  segments: todaySegments,
+                  layout: layout,
                   week: week,
                   now: now,
-                  message: slots.isEmpty ? message : null,
+                  message: !showStrip && slots.isEmpty ? message : null,
                   onOpen: fullSchedule,
                 ),
               ),
               if (status == 'missing') syncAction,
-              if (slots.isNotEmpty)
+              if (showStrip || slots.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Material(
@@ -822,10 +949,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-              if (slots.isNotEmpty && today['uncertain'] == true)
+              if (slots.isNotEmpty && uncertain)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Text(
+                  child: ArchiveText(
                     message,
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
@@ -834,38 +961,52 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           );
         }
 
-        final layout = store.homeLayout;
-        final order = layout.panels.where(
-          (panel) =>
-              !layout.hiddenPanels.contains(panel) &&
-              HomeToolGroup.visible(panel, layout),
-        );
-        final panels = <HomePanel, Widget>{};
-        for (final (index, panel) in order.indexed) {
-          panels[panel] = Padding(
-            padding: EdgeInsets.only(
-              top: index > 0 && panel == HomePanel.schedule ? 14 : 0,
-            ),
-            child: homePanel(panel, timetable),
+        Map<HomePanel, Widget> buildPanels(
+          HomeLayout layout,
+          WikiDesign style,
+        ) {
+          final order = layout.panels.where(
+            (panel) =>
+                !layout.hiddenPanels.contains(panel) &&
+                HomeToolGroup.visible(panel, layout),
           );
+          final panels = <HomePanel, Widget>{};
+          for (final (index, panel) in order.indexed) {
+            panels[panel] = Padding(
+              padding: EdgeInsets.only(
+                top: index > 0 && panel == HomePanel.schedule ? 14 : 0,
+              ),
+              child: homePanel(
+                panel,
+                layout,
+                style,
+                () => timetable(layout, style),
+              ),
+            );
+          }
+          return panels;
         }
+
+        final layout = store.homeLayout;
+        final panels = buildPanels(layout, design);
         final inset = _bottomSpace;
         return ValueListenableBuilder<bool>(
-          valueListenable: editingHome,
+          valueListenable: editingDashboard,
           child: SchoolOperationStatus(store.foundation),
           builder: (context, editing, status) => HomeEditor(
-            editing: editing,
+            editing: editing && tab == WikiTab.home,
             controller: scroll[WikiTab.home.index],
             appBar: appBar,
             status: status!,
             panels: panels,
+            buildPreview: buildPanels,
             bottomSpace: inset,
             layout: layout,
             now: now,
-            week: week,
+            week: days.first.week,
             exams: editing ? homeExams : const [],
             design: design,
-            segments: segments,
+            segments: todaySegments,
             onSave: (layout, style) async {
               await store.saveHomeLayout(
                 layout,
@@ -873,17 +1014,17 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               );
               if (mounted) widget.appearance?.appliedHomeDesign(style);
             },
-            onClose: () => editingHome.value = false,
+            onClose: () => editingDashboard.value = false,
           ),
         );
       },
     );
   }
 
-  Widget examsCard() {
+  Widget examsCard(HomeLayout layout, WikiDesign style) {
     final now = DateTime.now();
-    final filter = store.homeLayout.exams;
-    final examColors = context.design.resolve(
+    final filter = layout.exams;
+    final examColors = style.resolve(
       ColorZone.exams,
       colors,
       fill: classic ? colors.surface : colors.panel,
@@ -891,14 +1032,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final records = store.canSyncExams ? store.examSchedule : null;
     final retry = store.canSyncExams && store.examFailed && !store.syncingExams;
     final needsLogin = !store.canSyncExams;
-    final action = needsLogin
-        ? (store.needsVerification ? '继续验证' : '登录查看')
-        : retry
-        ? '重试同步'
-        : '考试安排';
     final compactHeader =
         MediaQuery.sizeOf(context).width <
-        MediaQuery.textScalerOf(context).scale(16) * 10 + 138;
+        MediaQuery.textScalerOf(context).scale(255);
     final all = mergeHomeExams(records ?? const [], _personalExams);
     final hasPersonal = filter.visible(_personalExams, now).isNotEmpty;
     final theme = Theme.of(context);
@@ -913,12 +1049,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 Expanded(
                   child: Semantics(
                     button: true,
-                    hint: action,
+                    hint: countdownEntry.label,
                     child: WikiPress(
                       key: const ValueKey('exams-link'),
-                      onTap: () => retry && compactHeader
-                          ? unawaited(store.ensureExamSchedule(force: true))
-                          : unawaited(open(agendaExamsEntry)),
+                      onTap: () => _openReminders(fromHome: true),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
                         child: LayoutBuilder(
@@ -931,7 +1065,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (room >= 82) ...[
-                                  mark(agendaExamsEntry),
+                                  _examMark,
                                   const SizedBox(width: 10),
                                 ],
                                 Flexible(
@@ -961,31 +1095,15 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                   TextButton(
                     onPressed: retry
                         ? () => unawaited(store.ensureExamSchedule(force: true))
-                        : () => open(agendaExamsEntry),
-                    child: Text(action),
+                        : () => _openReminders(fromHome: true, signIn: true),
+                    child: ArchiveText(
+                      retry
+                          ? '重试同步'
+                          : store.needsVerification
+                          ? '继续验证'
+                          : '登录查看',
+                    ),
                   ),
-                IconButton(
-                  style: classic
-                      ? null
-                      : IconButton.styleFrom(
-                          foregroundColor: examColors.accentChanged
-                              ? examColors.onTint
-                              : ColorZone.onExamAccent(
-                                  colors,
-                                  classic: classic,
-                                ),
-                          backgroundColor: examColors.accentChanged
-                              ? examColors.tint
-                              : ColorZone.defaultAccent(
-                                  ColorZone.exams,
-                                  colors,
-                                  classic: classic,
-                                ),
-                        ),
-                  tooltip: '考试倒计时',
-                  onPressed: _openReminders,
-                  icon: const Icon(Icons.timer_outlined),
-                ),
               ],
             ),
             if (!needsLogin || hasPersonal || filter.manual)
@@ -1037,14 +1155,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     Widget status(String label, TextStyle? style) => FittedBox(
       fit: BoxFit.scaleDown,
       alignment: classic ? Alignment.centerLeft : Alignment.center,
-      child: Text(label, maxLines: 1, style: style),
+      child: ArchiveText(label, maxLines: 1, style: style),
     );
     final actions = <Widget>[
       if (store.localAvailable && store.loggedIn)
         TextButton.icon(
           onPressed: login,
           icon: const Icon(Icons.manage_accounts_outlined),
-          label: Text(store.needsLogin ? '学校统一认证' : '登录设置'),
+          label: ArchiveText(store.needsLogin ? '学校统一认证' : '登录设置'),
         ),
       const SizedBox(height: 16),
       ArchivePart.staggered(
@@ -1053,7 +1171,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             ? FilledButton.icon(
                 onPressed: login,
                 icon: const Icon(Icons.login),
-                label: const Text('学校统一认证'),
+                label: const ArchiveText('学校统一认证'),
               )
             : OutlinedButton(
                 onPressed: () async {
@@ -1066,7 +1184,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       );
                   }
                 },
-                child: const Text('退出学校账号'),
+                child: const ArchiveText('退出学校账号'),
               ),
       ),
     ];
@@ -1159,23 +1277,27 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void openDirectory() =>
       open((label: '武科大导航', path: '/navigation', icon: Icons.explore_outlined));
 
-  Widget homePanel(HomePanel panel, Widget Function() timetable) =>
-      switch (panel) {
-        HomePanel.schedule => ContentReveal.grouped(
-          timetable(),
-          revision: (store.initialized, store.schedule),
-        ),
-        HomePanel.exams => ContentReveal.sequence(
-          examsCard(),
-          revision: store.examSchedule,
-        ),
-        HomePanel.study || HomePanel.life => HomeToolGroup(
-          group: panel,
-          layout: store.homeLayout,
-          open: (entry, source) => open(entry, source: source),
-          mark: mark,
-        ),
-      };
+  Widget homePanel(
+    HomePanel panel,
+    HomeLayout layout,
+    WikiDesign style,
+    Widget Function() timetable,
+  ) => switch (panel) {
+    HomePanel.schedule => ContentReveal.grouped(
+      timetable(),
+      revision: (store.initialized, store.schedule),
+    ),
+    HomePanel.exams => ContentReveal.sequence(
+      examsCard(layout, style),
+      revision: store.examSchedule,
+    ),
+    HomePanel.study || HomePanel.life => HomeToolGroup(
+      group: panel,
+      layout: layout,
+      open: (entry, source) => open(entry, source: source),
+      mark: mark,
+    ),
+  };
 
   Widget body(WikiTab page) {
     if (page == WikiTab.schedule)
@@ -1186,10 +1308,14 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           child: WeekPage(
             store,
             todayRequest: todayRequest,
-            onDesign: widget.appearance?.saveCourseDesign,
+            onDesign: widget.appearance?.saveDesign,
           ),
         ),
       );
+    final profileSettings =
+        page == WikiTab.profile && WikiPageWidth.tablet(context)
+        ? widget.appearance
+        : null;
     final children = <Widget>[];
     if (page == WikiTab.home && !store.initialized) {
       children.add(
@@ -1215,8 +1341,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               ],
               if (const bool.fromEnvironment('WIKI_UX_PREVIEW'))
                 const ListTile(
-                  title: Text('Wiki 体验版'),
-                  subtitle: Text('独立安装，不接收正式版更新'),
+                  title: ArchiveText('Wiki 体验版'),
+                  subtitle: ArchiveText('独立安装，不接收正式版更新'),
                 )
               else
                 AppUpdateTile(updater),
@@ -1234,11 +1360,27 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 ),
               ],
               if (widget.appearance case final appearance?) ...[
-                WikiMenuTile(
-                  leading: mark(settingsEntry),
-                  label: '设置',
-                  onTap: () => _settings(appearance, fromProfile: true),
-                ),
+                if (profileSettings == null) ...[
+                  WikiMenuTile(
+                    key: const ValueKey('open-design'),
+                    leading: const BlogIcon(Icons.palette_outlined, hue: 266),
+                    label: '配色与样式',
+                    onTap: () => _editDesign(appearance),
+                  ),
+                  WikiMenuTile(
+                    leading: mark(settingsEntry),
+                    label: '设置',
+                    onTap: () => _settings(appearance, fromProfile: true),
+                  ),
+                ] else
+                  ListTile(
+                    key: const ValueKey('open-design'),
+                    leading: const BlogIcon(Icons.palette_outlined, hue: 266),
+                    title: const ArchiveText('配色与样式'),
+                    subtitle: WikiDesignSummary(appearance),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _editDesign(appearance),
+                  ),
               ],
             ],
           ),
@@ -1250,12 +1392,30 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         WikiTab.campus => ColorZone.campusBar,
         WikiTab.profile => ColorZone.profileBar,
         WikiTab.schedule => ColorZone.weekBar,
+        WikiTab.wallet => ColorZone.life,
       },
       colors,
       parent: ColorZone.appBar,
       fill: Theme.of(context).scaffoldBackgroundColor,
     );
+    final side =
+        (MediaQuery.sizeOf(context).width - WikiPageWidth.dashboard) / 2;
+    final campusPanes = page == WikiTab.campus && WikiPageWidth.tablet(context);
+    Widget pageHeading(String label) => Text(
+      label,
+      style: classic
+          ? TextStyle(color: bar.ink)
+          : Theme.of(context).textTheme.headlineLarge?.copyWith(color: bar.ink),
+    );
     final appBar = AppBar(
+      titleSpacing: campusPanes
+          ? 0
+          : side > 0
+          ? side + 16
+          : null,
+      actionsPadding: !campusPanes && side > 0
+          ? EdgeInsetsDirectional.only(end: side)
+          : null,
       backgroundColor: bar.fillChanged
           ? bar.fill
           : _liquid
@@ -1277,15 +1437,23 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         start: .20,
         end: .94,
         travel: const Offset(-10, 0),
-        child: classic
-            ? Text(page.title, style: TextStyle(color: bar.ink))
-            : page == WikiTab.home
+        child: campusPanes
+            ? WikiPageWidth(
+                maxWidth: WikiPageWidth.dashboard,
+                child: CampusDirectory.panes(
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: pageHeading(page.title),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: pageHeading('武科大导航'),
+                  ),
+                ),
+              )
+            : !classic && page == WikiTab.home
             ? homeTitle(bar)
-            : Text(
-                page.title,
-                style: Theme.of(context).textTheme.headlineLarge
-                    ?.copyWith(color: bar.ink),
-              ),
+            : pageHeading(page.title),
       ),
       actions: [
         if (page == WikiTab.home)
@@ -1294,12 +1462,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             child: IconButton(
               tooltip: '编辑首页',
               onPressed: store.initialized
-                  ? () => editingHome.value = true
+                  ? () => editingDashboard.value = true
                   : null,
               icon: const Icon(Icons.edit_outlined),
             ),
           ),
-        if (page == WikiTab.campus)
+        if (page == WikiTab.campus && !campusPanes)
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: classic
@@ -1331,19 +1499,64 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           child: SchoolOperationStatus(store.foundation),
         ),
         Expanded(
-          child: page == WikiTab.campus
-              ? CampusDirectory(
-                  controller: scroll[page.index],
-                  onOpen: open,
-                  bottomSpace: _bottomSpace,
-                )
-              : ListView(
-                  controller: scroll[page.index],
-                  padding: classic
-                      ? const EdgeInsets.fromLTRB(16, 12, 16, 22)
-                      : EdgeInsets.fromLTRB(16, 4, 16, 24 + _bottomSpace),
-                  children: children,
-                ),
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: WikiPageWidth(
+              maxWidth: page == WikiTab.profile && !WikiPageWidth.split(context)
+                  ? WikiPageWidth.reading
+                  : WikiPageWidth.dashboard,
+              child: page == WikiTab.campus
+                  ? CampusDirectory(
+                      controller: scroll[page.index],
+                      onOpen: open,
+                      onNavigate: (path, title) => openNative(
+                        context,
+                        store,
+                        path,
+                        title,
+                        selectTab: followLink,
+                        cardMemory: _cardMemory,
+                      ),
+                      bottomSpace: _bottomSpace,
+                    )
+                  : ListView(
+                      controller: scroll[page.index],
+                      padding: classic
+                          ? const EdgeInsets.fromLTRB(16, 12, 16, 22)
+                          : EdgeInsets.fromLTRB(16, 4, 16, 24 + _bottomSpace),
+                      children:
+                          page == WikiTab.profile &&
+                              WikiPageWidth.split(context)
+                          ? [
+                              WikiColumns(
+                                key: const ValueKey('profile-columns'),
+                                leadingFlex: 2,
+                                trailingFlex: 3,
+                                children: profileSettings == null
+                                    ? [children.first, children.last]
+                                    : [
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: children,
+                                        ),
+                                        ContentReveal.grouped(
+                                          WikiSettingsPanel(
+                                            profileSettings,
+                                            embedded: true,
+                                            key: const ValueKey(
+                                              'profile-settings',
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                              ),
+                            ]
+                          : children,
+                    ),
+            ),
+          ),
         ),
       ],
     );
@@ -1361,6 +1574,21 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   }
 
   Widget tabBody(WikiTab page) {
+    // Drag previews can expose an unselected tab. Only an actual selection
+    // should start the wallet's identity check and read-only card queries.
+    if (page == WikiTab.wallet) {
+      if (!context.design.dock.ids.contains(page.name))
+        return const SizedBox.shrink();
+      return CampusCardQueryPage(
+        key: ValueKey(_cardMemory.revision),
+        store: store,
+        wallet: true,
+        onDesign: widget.appearance?.saveDesign,
+        onEditing: (value) => editingDashboard.value = value,
+        memory: _cardMemory,
+        active: tab == page && _openingSlot != '/services/campus-card',
+      );
+    }
     if (!_tabBodies.containsKey(page) ||
         (page == tab && _dirtyTabs.contains(page))) {
       _dirtyTabs.remove(page);
@@ -1380,7 +1608,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           tab == WikiTab.home ||
           (ModalRoute.of(context)?.willHandlePopInternally ?? false),
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || editingHome.value) return;
+        if (didPop || editingDashboard.value) return;
         if (tab == WikiTab.profile && loggingIn) {
           changePage(WikiTab.profile, () => loggingIn = false);
         } else {
@@ -1390,7 +1618,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       child: Scaffold(
         extendBody: _liquid,
         body: ValueListenableBuilder<bool>(
-          valueListenable: editingHome,
+          valueListenable: editingDashboard,
           child: WikiTabDeck(key: deck, selected: tab, page: tabBody),
           builder: (_, editing, child) => SchoolKeyReminder(
             store,
@@ -1399,7 +1627,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           ),
         ),
         bottomNavigationBar: ValueListenableBuilder<bool>(
-          valueListenable: editingHome,
+          valueListenable: editingDashboard,
           child: WikiDock(
             index: activeSlot < 0 ? order.indexOf(tab) : activeSlot,
             onSelected: _selectSlot,

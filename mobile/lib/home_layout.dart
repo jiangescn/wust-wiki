@@ -1,5 +1,13 @@
 import 'exam_schedule.dart';
+
 import 'dart:convert';
+
+// Routes, saved shortcuts and their colors must migrate together.
+const toolRedirects = {
+  '/services/electricity': '/services/campus-card',
+  '/study/exams': '/tools/countdown',
+};
+String currentToolPath(String path) => toolRedirects[path] ?? path;
 
 enum HomePanel {
   schedule('今日课表'),
@@ -86,7 +94,9 @@ class HomeLayout {
         for (final id in strings(data['hidden']))
           if (byName[id] case final panel?) panel,
       }),
-      hiddenTools: Set.unmodifiable(strings(data['hiddenTools'])),
+      hiddenTools: Set.unmodifiable(
+        strings(data['hiddenTools']).map(currentToolPath),
+      ),
       columns: Map.unmodifiable({
         if (columns is Map)
           for (final panel in [HomePanel.study, HomePanel.life])
@@ -101,8 +111,9 @@ class HomeLayout {
       }),
       // Import old pinned items first, once. They can now move freely.
       toolOrder: List.unmodifiable(<String>{
-        ...strings(pins is String ? pins.split('\n') : null),
-        ...strings(data['tools']),
+        ...strings(pins is String ? pins.split('\n') : null)
+            .map(currentToolPath),
+        ...strings(data['tools']).map(currentToolPath),
       }),
     );
   }

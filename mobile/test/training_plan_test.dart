@@ -539,6 +539,62 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('平板阅读正文时可随时看附表，单栏恢复原文顺序和滚动位置', (t) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final example = TrainingPlan.fromResult(planFixture());
+    final plan = TrainingPlan(example.courses, [
+      ...example.notes,
+      for (var i = 0; i < 60; i++) PlanPart.text('说明段落 $i'),
+      const PlanPart.text('实践教学附表'),
+      example.notes.firstWhere((part) => part.table != null),
+    ]);
+    await t.pumpWidget(
+      MaterialApp(home: Scaffold(body: TrainingPlanReader(plan))),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('方案正文'));
+    await t.pumpAndSettle();
+    final list = find.byKey(const PageStorageKey('plan-prose'));
+    final side = find.byKey(const PageStorageKey('plan-attachments'));
+    final table = find.text('附表 1');
+    expect(t.getRect(list).right, lessThanOrEqualTo(t.getRect(side).left));
+    expect(find.text('实践教学附表'), findsOneWidget);
+    expect(
+      find.descendant(of: side, matching: find.text('实践课程')),
+      findsNWidgets(2),
+    );
+    final offset = t.widget<ListView>(list).controller!;
+    await t.drag(list, const Offset(0, -360));
+    await t.pumpAndSettle();
+    final saved = offset.offset;
+    expect(saved, greaterThan(0));
+    expect(table.hitTestable(), findsOneWidget);
+    await t.tap(table);
+    await t.pumpAndSettle();
+    expect(find.text('学分要求'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(offset.offset, saved);
+    t.view.physicalSize = const Size(600, 960);
+    await t.pumpAndSettle();
+    expect(side, findsNothing);
+    expect(offset.offset, saved);
+    offset.jumpTo(0);
+    await t.pumpAndSettle();
+    expect(
+      t.getCenter(table).dy,
+      greaterThan(t.getCenter(find.text('一、培养目标')).dy),
+    );
+    expect(
+      t.getCenter(table).dy,
+      lessThan(t.getCenter(find.text('四、毕业要求')).dy),
+    );
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('长中英文段落共享一个滚动区域，能滑到底、返回和连续切换', (t) async {
     t.view.physicalSize = const Size(1080, 2376);
     t.view.devicePixelRatio = 3;

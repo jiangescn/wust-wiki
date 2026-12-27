@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'archive_motion.dart';
 import 'academic.dart';
 import 'balanced_text.dart';
 import 'expressive.dart';
@@ -260,8 +261,10 @@ class CourseTile extends StatelessWidget {
                 );
                 final pad = alternate || extra > 0 ? 7.0 : 4.0;
                 const gap = 4.0;
+                final spacious =
+                    bounds.maxWidth >= 118 && bounds.maxHeight >= 76;
                 final nameStyle = TextStyle(
-                  fontSize: 12.5,
+                  fontSize: spacious ? 15 : 12.5,
                   height: 1.18,
                   color: labelInk,
                   fontWeight: grey
@@ -271,7 +274,7 @@ class CourseTile extends StatelessWidget {
                       : FontWeight.w700,
                 );
                 final placeStyle = TextStyle(
-                  fontSize: 11.5,
+                  fontSize: spacious ? 13 : 11.5,
                   height: 1.18,
                   color: fg,
                   fontWeight: FontWeight.w400,
@@ -340,7 +343,7 @@ class CourseTile extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: SizedBox(
                         width: cellScaler.scale(style.fontSize!) * 3.15,
-                        child: Text(
+                        child: ArchiveText(
                           text,
                           style: style,
                           textScaler: cellScaler,
@@ -356,7 +359,7 @@ class CourseTile extends StatelessWidget {
                       !text.contains('\n')) {
                     return FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
+                      child: ArchiveText(
                         text,
                         style: style,
                         textScaler: cellScaler,
@@ -424,7 +427,7 @@ class CourseTile extends StatelessWidget {
                       Positioned(
                         left: 2,
                         top: 1,
-                        child: Text(
+                        child: ArchiveText(
                           '+$extra',
                           textScaler: TextScaler.noScaling,
                           style: TextStyle(

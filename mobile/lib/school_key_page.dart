@@ -1,6 +1,10 @@
+import 'responsive_layout.dart';
 import 'wiki_glass.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'academic.dart';
 import 'blog_surface.dart';
 import 'school_operation_status.dart';
@@ -122,120 +126,131 @@ class _SchoolKeyPageState extends State<SchoolKeyPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const WikiPageTitle('本机免密登录')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        SchoolOperationStatus(
-          widget.store.foundation,
-          resources: const {'passkey'},
-        ),
-        BlogPanel(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.key_outlined),
-                title: Text(
-                  data['registered'] == true
-                      ? data['enabled'] == true
-                            ? '已启用本机免密登录'
-                            : '本机密钥已登记'
-                      : data['pending'] == true
-                      ? '登记结果待确认'
-                      : '登记本机密钥',
-                ),
-                subtitle: data['label'] is String ? Text(data['label']) : null,
-              ),
-              if (data['state'] != 'verification' &&
-                  data['registered'] != true &&
-                  data['pending'] != true) ...[
-                const Text('加快后续登录，登记可能需要再输入一次验证码。'),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: busy ? null : () => command('register'),
-                  child: const Text('启用本机免密登录'),
-                ),
-              ],
-              if (data['registered'] == true &&
-                  data['state'] != 'verification') ...[
-                wikiSwitchTile(
-                  context,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('自动登录'),
-                  value: data['enabled'] == true,
-                  onChanged: busy
-                      ? null
-                      : (enabled) => command(enabled ? 'enable' : 'disable'),
-                ),
-                TextButton(
-                  onPressed: busy ? null : () => command('remove'),
-                  child: const Text('移除学校登录密钥'),
-                ),
-              ],
-              if (data['pending'] == true && data['state'] != 'verification')
-                OutlinedButton(
-                  onPressed: busy ? null : () => command('recover'),
-                  child: const Text('核对登记结果'),
-                ),
-              if (data['state'] == 'verification') ...[
-                if ((data['methods'] as List).isEmpty)
-                  const Text('请到学校个人中心完成身份复核')
-                else ...[
-                  const Text('学校需要验证身份，完成后自动继续'),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final value
-                          in (data['methods'] as List).cast<String>())
-                        ChoiceChip(
-                          label: Text(methodLabel(value)),
-                          selected: method == value,
-                          onSelected: busy
-                              ? null
-                              : (_) => setState(() {
-                                  method = value;
-                                  code.clear();
-                                }),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: code,
-                    keyboardType: TextInputType.number,
-                    autofillHints: const [AutofillHints.oneTimeCode],
-                    decoration: InputDecoration(labelText: methodLabel(method)),
-                  ),
-                  const SizedBox(height: 16),
-                  if (method == 'phone' || method == 'email')
-                    OutlinedButton(
-                      onPressed: busy || retryAfter > 0
-                          ? null
-                          : () => command('send'),
-                      child: Text(
-                        retryAfter > 0 ? '$retryAfter 秒后重发' : '获取验证码',
-                      ),
-                    ),
-                  FilledButton(
-                    onPressed: busy ? null : () => command('verify'),
-                    child: const Text('验证并继续'),
-                  ),
-                ],
-              ],
-            ],
-          ),
-        ),
-        if (error.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text(
-              error,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+    body: SafeArea(
+      child: WikiPageWidth(
+        maxWidth: WikiPageWidth.form,
+        child: WikiFormList(
+          padding: const EdgeInsets.all(20),
+          children: [
+            SchoolOperationStatus(
+              widget.store.foundation,
+              resources: const {'passkey'},
             ),
-          ),
-      ],
+            BlogPanel(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.key_outlined),
+                    title: Text(
+                      data['registered'] == true
+                          ? data['enabled'] == true
+                                ? '已启用本机免密登录'
+                                : '本机密钥已登记'
+                          : data['pending'] == true
+                          ? '登记结果待确认'
+                          : '登记本机密钥',
+                    ),
+                    subtitle: data['label'] is String
+                        ? Text(data['label'])
+                        : null,
+                  ),
+                  if (data['state'] != 'verification' &&
+                      data['registered'] != true &&
+                      data['pending'] != true) ...[
+                    const Text('加快后续登录，登记可能需要再输入一次验证码。'),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: busy ? null : () => command('register'),
+                      child: const Text('启用本机免密登录'),
+                    ),
+                  ],
+                  if (data['registered'] == true &&
+                      data['state'] != 'verification') ...[
+                    wikiSwitchTile(
+                      context,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('自动登录'),
+                      value: data['enabled'] == true,
+                      onChanged: busy
+                          ? null
+                          : (enabled) =>
+                                command(enabled ? 'enable' : 'disable'),
+                    ),
+                    TextButton(
+                      onPressed: busy ? null : () => command('remove'),
+                      child: const Text('移除学校登录密钥'),
+                    ),
+                  ],
+                  if (data['pending'] == true &&
+                      data['state'] != 'verification')
+                    OutlinedButton(
+                      onPressed: busy ? null : () => command('recover'),
+                      child: const Text('核对登记结果'),
+                    ),
+                  if (data['state'] == 'verification') ...[
+                    if ((data['methods'] as List).isEmpty)
+                      const Text('请到学校个人中心完成身份复核')
+                    else ...[
+                      const Text('学校需要验证身份，完成后自动继续'),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final value
+                              in (data['methods'] as List).cast<String>())
+                            ChoiceChip(
+                              label: Text(methodLabel(value)),
+                              selected: method == value,
+                              onSelected: busy
+                                  ? null
+                                  : (_) => setState(() {
+                                      method = value;
+                                      code.clear();
+                                    }),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: code,
+                        keyboardType: TextInputType.number,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        decoration: InputDecoration(
+                          labelText: methodLabel(method),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (method == 'phone' || method == 'email')
+                        OutlinedButton(
+                          onPressed: busy || retryAfter > 0
+                              ? null
+                              : () => command('send'),
+                          child: Text(
+                            retryAfter > 0 ? '$retryAfter 秒后重发' : '获取验证码',
+                          ),
+                        ),
+                      FilledButton(
+                        onPressed: busy ? null : () => command('verify'),
+                        child: const Text('验证并继续'),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+            if (error.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
     ),
   );
 }

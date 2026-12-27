@@ -1,7 +1,10 @@
+import 'responsive_layout.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'archive_motion.dart';
 import 'academic.dart';
 import 'blog_surface.dart' show WikiPageMark, WikiPageTitle;
 import 'course_grade_stats_service.dart';
@@ -358,7 +361,7 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
                   semanticsLabel: '正在查找课程',
                 ),
               )
-            : const Text('查找课程'),
+            : const ArchiveText('查找课程'),
       ),
     );
     return Column(
@@ -386,11 +389,10 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
           },
         ),
         const SizedBox(height: 6),
-        Text(
+        ArchiveText(
           '用空格分隔教师姓名和课程名，顺序不限。',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: colors.onSurfaceVariant),
         ),
       ],
     );
@@ -406,7 +408,7 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
     final colors = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Text(label),
+        ArchiveText(label),
         const SizedBox(width: 8),
         Flexible(
           child: Container(
@@ -422,11 +424,11 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
                 isExpanded: true,
                 style: Theme.of(context).textTheme.bodyMedium,
                 items: [
-                  DropdownMenuItem(value: '', child: Text(defaultLabel)),
+                  DropdownMenuItem(value: '', child: ArchiveText(defaultLabel)),
                   for (final term in terms)
                     DropdownMenuItem(
                       value: term,
-                      child: Text(
+                      child: ArchiveText(
                         term.isEmpty ? '学期未标注' : courseGradeTermLabel(term),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -450,7 +452,7 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Semantics(
         liveRegion: true,
-        child: Text(
+        child: ArchiveText(
           text,
           style: theme.textTheme.bodySmall?.copyWith(
             color: error
@@ -462,59 +464,61 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
     );
   }
 
-  Widget _filters(bool personal, Map<String, List<CourseGradeRow>> timeline) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!personal) ...[
-            _searchForm(context),
-            if (_searchError.isNotEmpty) _notice(_searchError, error: true),
-            if (_results?.isEmpty == true) _notice('没有查到匹配的课程。'),
-          ] else if (widget.store.needsLogin) ...[
-            _notice('登录后可按我的课表和成绩查统计。'),
-            FilledButton(
-              onPressed: () => requestAcademicLogin(context, widget.store),
-              child: const Text('学校统一认证'),
-            ),
-          ] else ...[
-            if (timeline.isNotEmpty)
-              _termFilter(
-                label: '课表学期',
-                value: timeline.containsKey(_scheduleTerm) ? _scheduleTerm : '',
-                defaultLabel: '全部学期',
-                terms: timeline.keys.where((term) => term.isNotEmpty),
-                onChanged: (term) => setState(() {
-                  _scheduleTerm = term;
-                  _cancelLookup();
-                }),
-              ),
-            if (_loadingMine.isNotEmpty) _notice(_loadingMine),
-            if (_gradeError.isNotEmpty) _notice(_gradeError, error: true),
-            if (_scheduleError.isNotEmpty) _notice(_scheduleError, error: true),
-            if (_mineOpened &&
-                _mineRequest == null &&
-                timeline.isEmpty &&
-                _gradeError.isEmpty &&
-                _scheduleError.isEmpty)
-              _notice('没有查到课程或成绩记录。'),
-          ],
-          if (personal
-              ? timeline.isNotEmpty
-              : _results?.isNotEmpty == true) ...[
-            const SizedBox(height: 10),
+  Widget _filters(
+    bool personal,
+    Map<String, List<CourseGradeRow>> timeline,
+  ) => WikiSections(
+    compactGap: 10,
+    first: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!personal) ...[
+          _searchForm(context),
+          if (_searchError.isNotEmpty) _notice(_searchError, error: true),
+          if (_results?.isEmpty == true) _notice('没有查到匹配的课程。'),
+        ] else if (widget.store.needsLogin) ...[
+          _notice('登录后可按我的课表和成绩查统计。'),
+          FilledButton(
+            onPressed: () => requestAcademicLogin(context, widget.store),
+            child: const ArchiveText('学校统一认证'),
+          ),
+        ] else ...[
+          if (timeline.isNotEmpty)
             _termFilter(
-              label: '统计学期',
-              value: personal ? _personalStatsTerm : _searchTerm,
-              defaultLabel: '历年汇总',
-              terms: _statsTerms({
-                ...timeline.keys,
-                personal ? _personalStatsTerm : _searchTerm,
+              label: '课表学期',
+              value: timeline.containsKey(_scheduleTerm) ? _scheduleTerm : '',
+              defaultLabel: '全部学期',
+              terms: timeline.keys.where((term) => term.isNotEmpty),
+              onChanged: (term) => setState(() {
+                _scheduleTerm = term;
+                _cancelLookup();
               }),
-              onChanged: _selectStatsTerm,
             ),
-          ],
+          if (_loadingMine.isNotEmpty) _notice(_loadingMine),
+          if (_gradeError.isNotEmpty) _notice(_gradeError, error: true),
+          if (_scheduleError.isNotEmpty) _notice(_scheduleError, error: true),
+          if (_mineOpened &&
+              _mineRequest == null &&
+              timeline.isEmpty &&
+              _gradeError.isEmpty &&
+              _scheduleError.isEmpty)
+            _notice('没有查到课程或成绩记录。'),
         ],
-      );
+      ],
+    ),
+    second: (personal ? timeline.isNotEmpty : _results?.isNotEmpty == true)
+        ? _termFilter(
+            label: '统计学期',
+            value: personal ? _personalStatsTerm : _searchTerm,
+            defaultLabel: '历年汇总',
+            terms: _statsTerms({
+              ...timeline.keys,
+              personal ? _personalStatsTerm : _searchTerm,
+            }),
+            onChanged: _selectStatsTerm,
+          )
+        : null,
+  );
 
   Widget _row(CourseGradeRow row, String term, {bool personal = false}) {
     final course = row.target;
@@ -540,7 +544,9 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
+            constraints: BoxConstraints(
+              maxWidth: WikiPageWidth.results(context, compact: 680),
+            ),
             child: Column(
               children: [
                 TabBar(
@@ -574,74 +580,78 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
     final timeline = personal
         ? courseGradeTimeline(_grades, _schedules)
         : const <String, List<CourseGradeRow>>{};
-    return CustomScrollView(
-      key: PageStorageKey(personal ? 'personalCourses' : 'courseSearch'),
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          sliver: SliverToBoxAdapter(child: _filters(personal, timeline)),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          sliver: SliverMainAxisGroup(
-            slivers: [
-              if (!personal && results != null)
-                SliverList.builder(
-                  itemCount: results.length,
-                  itemBuilder: (context, index) => _row(
-                    CourseGradeRow(
-                      results[index].courseName,
-                      results[index].teacherName,
+    return ArchiveBatch(
+      active: _mine == personal,
+      revision: personal
+          ? (_grades, _scheduleTerm, _personalStatsTerm, _schedules.length)
+          : (results, _searchTerm),
+      child: CustomScrollView(
+        key: PageStorageKey(personal ? 'personalCourses' : 'courseSearch'),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            sliver: SliverToBoxAdapter(child: _filters(personal, timeline)),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                if (!personal && results != null)
+                  WikiResultRows(context, results.length).sliver(
+                    (context, index) => _row(
+                      CourseGradeRow(
+                        results[index].courseName,
+                        results[index].teacherName,
+                      ),
+                      _searchTerm,
                     ),
-                    _searchTerm,
                   ),
-                ),
-              if (personal)
-                for (final MapEntry(:key, :value) in timeline.entries)
-                  if (_scheduleTerm.isEmpty ||
-                      !timeline.containsKey(_scheduleTerm) ||
-                      _scheduleTerm == key) ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 8, bottom: 6),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
+                if (personal)
+                  for (final MapEntry(:key, :value) in timeline.entries)
+                    if (_scheduleTerm.isEmpty ||
+                        !timeline.containsKey(_scheduleTerm) ||
+                        _scheduleTerm == key) ...[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8, bottom: 6),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: colors.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                key.isEmpty
-                                    ? '学期未标注'
-                                    : courseGradeTermLabel(key),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              child: Semantics(
+                                header: true,
+                                child: ArchiveText(
+                                  key.isEmpty
+                                      ? '学期未标注'
+                                      : courseGradeTermLabel(key),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    SliverList.builder(
-                      itemCount: value.length,
-                      itemBuilder: (context, index) => _row(
-                        value[index],
-                        _personalStatsTerm,
-                        personal: true,
+                      WikiResultRows(context, value.length).sliver(
+                        (context, index) => _row(
+                          value[index],
+                          _personalStatsTerm,
+                          personal: true,
+                        ),
                       ),
-                    ),
-                  ],
-            ],
+                    ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -676,7 +686,7 @@ class _CourseGradeCard extends StatelessWidget {
     Widget metric(String label, Widget value) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: muted),
+        ArchiveText(label, style: muted),
         const SizedBox(height: 2),
         value,
       ],
@@ -690,14 +700,14 @@ class _CourseGradeCard extends StatelessWidget {
           : value.toStringAsFixed(2);
       return metric(
         label,
-        Text(text, style: value == null ? muted : scoreStyle),
+        ArchiveText(text, style: value == null ? muted : scoreStyle),
       );
     }
 
     Widget scores() => metric(
       '我的成绩',
       row.scores.isEmpty
-          ? Text('--', style: muted)
+          ? ArchiveText('--', style: muted)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -705,14 +715,14 @@ class _CourseGradeCard extends StatelessWidget {
                   Wrap(
                     spacing: 4,
                     children: [
-                      Text(
+                      ArchiveText(
                         grade.score,
                         style: grade.score == '--'
                             ? muted
                             : scoreStyle?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       if (grade.attempt.isNotEmpty)
-                        Text(grade.attempt, style: muted),
+                        ArchiveText(grade.attempt, style: muted),
                     ],
                   ),
               ],
@@ -752,19 +762,19 @@ class _CourseGradeCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      ArchiveText(
                         row.courseName,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       if (row.teacherName.isNotEmpty)
-                        Text(row.teacherName, style: muted),
+                        ArchiveText(row.teacherName, style: muted),
                       if (row.group.isNotEmpty)
-                        Text('分组 ${row.group}', style: muted),
+                        ArchiveText('分组 ${row.group}', style: muted),
                     ],
                   ),
                 ),
               ),
-              if (status.isNotEmpty) Text(status, style: muted),
+              if (status.isNotEmpty) ArchiveText(status, style: muted),
               if (row.teacherName.isNotEmpty && stats == null)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
@@ -785,7 +795,7 @@ class _CourseGradeCard extends StatelessWidget {
                               semanticsLabel: '正在查询',
                             ),
                           )
-                        : const Text('查询'),
+                        : const ArchiveText('查询'),
                   ),
                 ),
             ],
@@ -802,7 +812,10 @@ class _CourseGradeCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6),
               child: Semantics(
                 liveRegion: true,
-                child: Text(text, style: muted?.copyWith(color: colors.error)),
+                child: ArchiveText(
+                  text,
+                  style: muted?.copyWith(color: colors.error),
+                ),
               ),
             ),
         ],

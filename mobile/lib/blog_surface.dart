@@ -31,13 +31,17 @@ class BlogPanel extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.quiet = false,
     this.zone,
+    this.tones,
     super.key,
-  });
+  }) : assert(tones == null || zone == null);
   final Widget child;
   final double hue;
   final EdgeInsetsGeometry padding;
   final bool quiet;
   final ColorZone? zone;
+
+  /// Use the same resolved foreground and surface as a per-tool entry.
+  final AreaColors? tones;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +59,8 @@ class BlogPanel extends StatelessWidget {
         ? colors.panel
         : Color.lerp(colors.panel, colors.tone(hue), .72)!;
     final area = zone == null ? const AreaStyle() : design.style(zone!);
-    final tones = area.resolve(colors, fill: fill, fallbackAccent: accent);
+    final tones =
+        this.tones ?? area.resolve(colors, fill: fill, fallbackAccent: accent);
     return Material(
       color: tones.fill,
       shape: RoundedRectangleBorder(
@@ -309,9 +314,10 @@ class StickerRipplePainter extends CustomPainter {
 }
 
 class WikiPageTitle extends StatelessWidget {
-  const WikiPageTitle(this.title, {this.mark, super.key});
+  const WikiPageTitle(this.title, {this.mark, this.markColors, super.key});
   final String title;
   final WikiPageMark? mark;
+  final AreaColors? markColors;
 
   @override
   Widget build(BuildContext context) {
@@ -325,7 +331,7 @@ class WikiPageTitle extends StatelessWidget {
             )
           : label,
       revision: title,
-      revealFromEdge: mark != null,
+      revealFromEdge: true,
       axis: ArchiveRevealAxis.horizontal,
     );
     if (mark == null) return text;
@@ -336,6 +342,12 @@ class WikiPageTitle extends StatelessWidget {
             mark!.path,
             mark!.icon,
             hue: mark!.hue,
+            face: markColors?.accentChanged == true
+                ? AreaContent(
+                    markColors!,
+                    child: BlogIcon(mark!.icon, hue: mark!.hue),
+                  )
+                : null,
             inTitle: true,
           ),
         ),
@@ -386,6 +398,8 @@ class _ContentRevealState extends State<ContentReveal>
     duration: WikiMotion.enter,
   );
   late final rise = clock.drive(CurveTween(curve: WikiMotion.ease));
+  bool get labelsOnly =>
+      widget.grouped && !widget.lift && !widget.revealFromEdge;
   bool? reduced;
   bool settle = false, gentle = false;
   Animation<double>? arrival;
@@ -414,6 +428,7 @@ class _ContentRevealState extends State<ContentReveal>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (labelsOnly) return;
     final next =
         WikiMotion.reduced(context) ||
         context.design.transitions.forScene(MotionScene.pages) ==
@@ -458,7 +473,8 @@ class _ContentRevealState extends State<ContentReveal>
   @override
   void didUpdateWidget(ContentReveal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.revision != widget.revision &&
+    if (!labelsOnly &&
+        oldWidget.revision != widget.revision &&
         reduced == false &&
         arrival == null) {
       if (settle) {
@@ -471,14 +487,13 @@ class _ContentRevealState extends State<ContentReveal>
 
   @override
   Widget build(BuildContext context) {
+    if (labelsOnly) {
+      return ArchiveBatch(revision: widget.revision, child: widget.child);
+    }
     if (reduced == true) return widget.child;
     if (settle) {
       final surface = widget.grouped
-          ? ArchiveMotionScope(
-              animation: kAlwaysCompleteAnimation,
-              enabled: false,
-              child: widget.child,
-            )
+          ? ArchiveBatch(revision: widget.revision, child: widget.child)
           : widget.child;
       return AnimatedBuilder(
         animation: clock,
@@ -497,7 +512,9 @@ class _ContentRevealState extends State<ContentReveal>
       );
     }
     if (widget.grouped) {
-      final parts = ArchiveMotionScope(animation: clock, child: widget.child);
+      final parts = widget.revealFromEdge
+          ? ArchiveMotionScope(animation: clock, child: widget.child)
+          : ArchiveBatch(revision: widget.revision, child: widget.child);
       if (!widget.lift) return parts;
       return AnimatedBuilder(
         animation: rise,

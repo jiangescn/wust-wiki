@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ClipPathLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/archive_motion.dart';
 import 'package:wust_wiki/page_effect.dart';
@@ -70,7 +71,127 @@ Future<void> show(
 }
 
 void main() {
+  testWidgets('经典翻页的两层透明卡片只在交接边缘相接，不叠印文字', (t) async {
+    final expanded = ValueNotifier(false);
+    addTearDown(expanded.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: RepaintBoundary(
+            child: ValueListenableBuilder(
+              valueListenable: expanded,
+              builder: (_, open, _) => WikiSwap(
+                showSecond: open,
+                first: const SizedBox(
+                  width: 340,
+                  height: 80,
+                  child: Text('考试摘要'),
+                ),
+                second: const SizedBox(
+                  width: 340,
+                  height: 300,
+                  child: Text('考试详情'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final next in [true, false]) {
+      expanded.value = next;
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 62));
+      final masks = t
+          .layerListOf(find.byType(WikiSwap))
+          .whereType<ClipPathLayer>()
+          .map((layer) => layer.clipPath!)
+          .toList();
+      expect(masks, hasLength(2));
+      for (final y in [1.0, 30.0, 75.0]) {
+        for (var x = 5.0; x < 340; x += 10) {
+          final point = Offset(x, y);
+          expect(masks[0].contains(point), isNot(masks[1].contains(point)));
+        }
+      }
+      await t.pumpAndSettle();
+      expect(
+        t.layerListOf(find.byType(WikiSwap)).whereType<ClipPathLayer>(),
+        isEmpty,
+      );
+    }
+  });
+
   for (final look in WikiLook.values) {
+    testWidgets('$look 从首页按住校园不动就切换，松手不重复，仍能继续拖动', (t) async {
+      await show(t, const WikiDesign(), look: look);
+      final host = t.state<_HostState>(find.byType(_Host));
+      final campus = t.getCenter(slot(2));
+      final home = t.getCenter(slot(0));
+      final index = host.widget.design.dock.indexOf(WikiTab.campus);
+      final hand = await t.startGesture(campus);
+      await t.pump(const Duration(milliseconds: 115));
+      expect(host.selected, WikiTab.campus);
+      expect(host.choices, [index]);
+      await t.pump(const Duration(milliseconds: 65));
+      expect(plane(t, WikiTab.campus).effect, PageEffect.turn);
+      expect(plane(t, WikiTab.campus).enter, greaterThan(0));
+      await t.pump(const Duration(milliseconds: 700));
+      await hand.up();
+      await t.pumpAndSettle();
+      expect(host.choices, [index]);
+      expect(page(WikiTab.campus), findsOneWidget);
+      await t.tapAt(home);
+      await t.pumpAndSettle();
+      expect(host.choices, [index, 0]);
+      final drag = await t.startGesture(campus);
+      await t.pump(const Duration(milliseconds: 140));
+      await drag.moveTo(Offset.lerp(campus, home, .4)!);
+      await t.pump();
+      await drag.moveTo(home);
+      await drag.up();
+      await t.pumpAndSettle();
+      expect(host.choices, [index, 0, index, 0]);
+      expect(host.selected, WikiTab.home);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('$look 只提前选中页面，快捷入口与切换菜单仍等松手，取消不误开', (t) async {
+      final order = DockOrder.restore([
+        'home',
+        '/tools/times',
+        'campus',
+        'schedule',
+      ]);
+      await show(t, WikiDesign(dock: order), look: look);
+      final host = t.state<_HostState>(find.byType(_Host));
+      final shortcut = find.bySemanticsIdentifier('wiki-entry-/tools/times');
+      final switcher = find.bySemanticsIdentifier('wiki-entry-pages');
+      for (final item in [shortcut, switcher]) {
+        final hold = await t.startGesture(t.getCenter(item));
+        await t.pump(const Duration(milliseconds: 600));
+        expect(host.choices, isEmpty);
+        await hold.cancel();
+        await t.pumpAndSettle();
+        expect(host.choices, isEmpty);
+      }
+      final activate = await t.startGesture(t.getCenter(shortcut));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(host.choices, isEmpty);
+      await activate.up();
+      await t.pumpAndSettle();
+      expect(host.choices, [1]);
+      final toCampus = await t.startGesture(t.getCenter(shortcut));
+      await t.pump(const Duration(milliseconds: 500));
+      await toCampus.moveBy(const Offset(24, 0));
+      await toCampus.moveTo(t.getCenter(slot(2)));
+      await toCampus.up();
+      await t.pumpAndSettle();
+      expect(host.choices, [1, 2]);
+      expect(host.selected, WikiTab.campus);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('真实底栏 $look 拖动翻页、松开、取消和保留滚动位置', (t) async {
       await show(
         t,
@@ -89,45 +210,45 @@ void main() {
       await t.drag(page(WikiTab.home), const Offset(0, -310));
       await t.pumpAndSettle();
       final offset = scroll.position.pixels;
-      final home = t.getCenter(slot(0)), week = t.getCenter(slot(1));
+      final home = t.getCenter(slot(0)), wallet = t.getCenter(slot(4));
       final g = await t.startGesture(home);
-      await g.moveTo(Offset.lerp(home, week, .33)!);
+      await g.moveTo(Offset.lerp(home, wallet, .33)!);
       await t.pump();
-      await g.moveTo(Offset.lerp(home, week, .58)!);
+      await g.moveTo(Offset.lerp(home, wallet, .58)!);
       await t.pump();
       expect(host.choices, isEmpty);
       expect(host.selected, WikiTab.home);
-      expect(plane(t, WikiTab.schedule).enter, closeTo(.58, .02));
+      expect(plane(t, WikiTab.wallet).enter, closeTo(.58, .02));
       final render = t.renderObject<ArchivePlaneRender>(
         find
             .ancestor(
-              of: page(WikiTab.schedule),
+              of: page(WikiTab.wallet),
               matching: find.byType(ArchivePlaneTransition),
             )
             .first,
       );
       expect(render.progress, closeTo(.58, .02));
-      await g.moveTo(Offset.lerp(home, week, .24)!);
+      await g.moveTo(Offset.lerp(home, wallet, .24)!);
       await t.pump(const Duration(milliseconds: 20));
       expect(render.progress, closeTo(.24, .02));
       await g.cancel();
       await t.pumpAndSettle();
       expect(host.choices, isEmpty);
-      expect(page(WikiTab.schedule), findsNothing);
+      expect(page(WikiTab.wallet), findsNothing);
       expect(scroll.position.pixels, offset);
 
       final forward = await t.startGesture(home);
-      await forward.moveTo(Offset.lerp(home, week, .45)!);
+      await forward.moveTo(Offset.lerp(home, wallet, .45)!);
       await t.pump(const Duration(milliseconds: 35));
-      await forward.moveTo(Offset.lerp(home, week, .77)!);
+      await forward.moveTo(Offset.lerp(home, wallet, .77)!);
       await t.pump(const Duration(milliseconds: 35));
-      final before = plane(t, WikiTab.schedule).enter;
+      final before = plane(t, WikiTab.wallet).enter;
       await forward.up();
       await t.pump();
-      expect(plane(t, WikiTab.schedule).enter, closeTo(before, .02));
+      expect(plane(t, WikiTab.wallet).enter, closeTo(before, .02));
       await t.pumpAndSettle();
       expect(host.choices, [1]);
-      expect(host.selected, WikiTab.schedule);
+      expect(host.selected, WikiTab.wallet);
       await t.tapAt(home);
       await t.pumpAndSettle();
       expect(scroll.mounted, isTrue);

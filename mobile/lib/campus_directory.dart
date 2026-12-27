@@ -3,6 +3,8 @@ import 'balanced_text.dart';
 import 'package:flutter/material.dart';
 
 import 'academic.dart';
+import 'navigation_directory.dart';
+import 'responsive_layout.dart';
 import 'delayed_loading.dart';
 import 'archive_motion.dart';
 import 'blog_surface.dart';
@@ -31,12 +33,21 @@ class CampusDirectory extends StatefulWidget {
     required this.controller,
     this.bottomSpace = 0,
     required this.onOpen,
+    this.onNavigate,
     super.key,
   });
 
   final ScrollController controller;
   final double bottomSpace;
   final ValueChanged<Entry> onOpen;
+  final void Function(String path, String title)? onNavigate;
+
+  static Widget panes(Widget directory, Widget? navigation) => Row(
+    children: [
+      Expanded(flex: 3, child: directory),
+      if (navigation != null) Expanded(flex: 2, child: navigation),
+    ],
+  );
 
   @override
   State<CampusDirectory> createState() => _CampusDirectoryState();
@@ -44,6 +55,13 @@ class CampusDirectory extends StatefulWidget {
 
 class _CampusDirectoryState extends State<CampusDirectory> {
   _Topic? selected;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Entry entry(String path, String title) => (
     path: path,
@@ -83,43 +101,35 @@ class _CampusDirectoryState extends State<CampusDirectory> {
 
   Widget cards(List<Json> items) => LayoutBuilder(
     builder: (context, bounds) {
-      if (WikiStyle.classic(context)) {
-        const gap = 10.0;
-        final leading = context.design.showCampusLeading(true);
-        final columns =
-            bounds.maxWidth < (leading ? 430 : 290) ||
-                MediaQuery.textScalerOf(context).scale(16) > 22
+      final sideBySide =
+          widget.onNavigate != null && WikiPageWidth.tablet(context);
+      final classic = WikiStyle.classic(context);
+      final gap = classic ? 10.0 : 6.0;
+      final em = MediaQuery.textScalerOf(context).scale(16);
+      final leading = context.design.showCampusLeading(classic);
+      final int capacity;
+      if (sideBySide) {
+        final minPair = classic ? (leading ? 28 : 25) : 31;
+        capacity = bounds.maxWidth >= minPair * em + gap ? 2 : 1;
+      } else if (bounds.maxWidth >= 880) {
+        final measure = classic ? (leading ? 16 : 14) : 18;
+        capacity = ((bounds.maxWidth + gap) / (em.clamp(16, 36) * measure))
+            .floor()
+            .clamp(1, 4);
+      } else if (classic) {
+        capacity = bounds.maxWidth < (leading ? 430 : 290) || em > 22
             ? 1
             : bounds.maxWidth >= (leading ? 720 : 620)
             ? 3
             : 2;
-        final width = (bounds.maxWidth - gap * (columns - 1)) / columns;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final (index, item) in items.indexed)
-              SizedBox(
-                width: width,
-                child: ArchivePart.staggered(
-                  index,
-                  child: CampusArticleCard(
-                    entry: entry(item['to'], item['title']),
-                    description: context.design.showCampusDescriptions
-                        ? description(item)
-                        : '',
-                    illustration: item['icon'],
-                    onTap: () =>
-                        widget.onOpen(entry(item['to'], item['title'])),
-                  ),
-                ),
-              ),
-          ],
-        );
+      } else {
+        capacity = bounds.maxWidth >= 680 && em <= 22 ? 2 : 1;
       }
-      final wide =
-          bounds.maxWidth >= 680 &&
-          MediaQuery.textScalerOf(context).scale(16) <= 22;
+      final columns = classic && !sideBySide
+          ? capacity
+          : capacity == 3 && items.length == 4
+          ? 2
+          : items.length.clamp(1, capacity);
       Widget item(int index) {
         final data = items[index];
         final destination = entry(data['to'], data['title']);
@@ -136,30 +146,51 @@ class _CampusDirectoryState extends State<CampusDirectory> {
         );
       }
 
+      if (!classic && columns == 1) {
+        return ExpressiveList(
+          zone: ColorZone.campusCards,
+          children: List.generate(items.length, item),
+        );
+      }
       final c = Theme.of(context).colorScheme;
       final paper = context.design.resolve(
         ColorZone.campusCards,
         c,
         fill: c.panel,
       );
-      if (!wide)
-        return ExpressiveList(
-          zone: ColorZone.campusCards,
-          children: List.generate(items.length, item),
+      Widget tile(int index) => classic
+          ? item(index)
+          : Material(
+              color: paper.fill,
+              borderRadius: BorderRadius.circular(context.design.corner(22)),
+              clipBehavior: Clip.antiAlias,
+              child: AreaContent(paper, child: item(index)),
+            );
+
+      if (sideBySide && columns == 2) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: gap,
+          children: [
+            for (var i = 0; i < items.length; i += 2)
+              i + 1 == items.length
+                  ? tile(i)
+                  : WikiPanelPair(
+                      first: tile(i),
+                      second: tile(i + 1),
+                      gap: gap,
+                    ),
+          ],
         );
+      }
       return Wrap(
-        spacing: 6,
-        runSpacing: 6,
+        spacing: gap,
+        runSpacing: gap,
         children: [
           for (var index = 0; index < items.length; index++)
             SizedBox(
-              width: (bounds.maxWidth - 6) / 2,
-              child: Material(
-                color: paper.fill,
-                borderRadius: BorderRadius.circular(22),
-                clipBehavior: Clip.antiAlias,
-                child: AreaContent(paper, child: item(index)),
-              ),
+              width: (bounds.maxWidth - gap * (columns - 1)) / columns,
+              child: tile(index),
             ),
         ],
       );
@@ -186,7 +217,8 @@ class _CampusDirectoryState extends State<CampusDirectory> {
             (topic) => topic != _Topic.about && topic != _Topic.study,
           )
         : [selected!];
-    return Column(
+    final navigate = widget.onNavigate;
+    final directory = Column(
       children: [
         if (classic)
           Padding(
@@ -217,7 +249,10 @@ class _CampusDirectoryState extends State<CampusDirectory> {
                               width: double.infinity,
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
-                                child: Text(topic?.label ?? '概览', maxLines: 1),
+                                child: ArchiveText(
+                                  topic?.label ?? '概览',
+                                  maxLines: 1,
+                                ),
                               ),
                             ),
                             selected: selected == topic,
@@ -281,7 +316,7 @@ class _CampusDirectoryState extends State<CampusDirectory> {
                         ChoiceChip(
                           label: SizedBox(
                             width: width - 8,
-                            child: Text(
+                            child: ArchiveText(
                               topic?.label ?? '概览',
                               textAlign: TextAlign.center,
                               maxLines: 1,
@@ -329,7 +364,7 @@ class _CampusDirectoryState extends State<CampusDirectory> {
               if (!snapshot.hasData) {
                 return Center(
                   child: snapshot.hasError
-                      ? const Text('校园目录暂时无法读取')
+                      ? const ArchiveText('校园目录暂时无法读取')
                       : const DelayedLoading(child: ExpressiveLoader()),
                 );
               }
@@ -355,8 +390,10 @@ class _CampusDirectoryState extends State<CampusDirectory> {
                           article.key != '/navigation' &&
                           article.key != '/study/clubs';
                     });
-              return ContentReveal.sequence(
-                ListView(
+              return ArchiveBatch(
+                playOnMount: true,
+                revision: selected,
+                child: ListView(
                   controller: widget.controller,
                   padding: EdgeInsets.fromLTRB(
                     16,
@@ -405,12 +442,32 @@ class _CampusDirectoryState extends State<CampusDirectory> {
                     ],
                   ],
                 ),
-                revision: selected,
               );
             },
           ),
         ),
       ],
+    );
+    return CampusDirectory.panes(
+      directory,
+      navigate == null || !WikiPageWidth.tablet(context)
+          ? null
+          : FutureBuilder<Json>(
+              future: nativeData,
+              builder: (context, snapshot) => snapshot.hasData
+                  ? ArchiveBatch(
+                      playOnMount: true,
+                      child: WikiNavigationDirectory(
+                        key: const ValueKey('campus-navigation'),
+                        data: snapshot.data!,
+                        controller: _search,
+                        onOpen: navigate,
+                        embedded: true,
+                        bottomSpace: widget.bottomSpace,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
     );
   }
 }
@@ -523,7 +580,7 @@ class CampusArticleCard extends StatelessWidget {
           ? .13
           : .18,
       child: illustration?.trim().isNotEmpty == true
-          ? Text(
+          ? ArchiveText(
               illustration!,
               textScaler: TextScaler.noScaling,
               style: TextStyle(
@@ -560,7 +617,13 @@ class CampusArticleCard extends StatelessWidget {
       ],
     );
     final content = ConstrainedBox(
-      constraints: BoxConstraints(minHeight: tile ? 96 : 56),
+      constraints: BoxConstraints(
+        minHeight: tile
+            ? 96
+            : !compact && onTap != null && WikiPageWidth.tablet(context)
+            ? 88
+            : 56,
+      ),
       child: Stack(
         alignment: AlignmentDirectional.centerStart,
         children: [
@@ -616,6 +679,79 @@ class CampusArticleCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: body,
+    );
+  }
+}
+
+/// The same topic boundaries and visibility rules as the campus directory.
+/// Keep the reader in the first slot when the window changes size so a
+/// platform view doesn't navigate away or lose its scroll position.
+class CampusArticleLayout extends StatelessWidget {
+  const CampusArticleLayout({
+    required this.path,
+    required this.articles,
+    required this.onOpen,
+    required this.reader,
+    super.key,
+  });
+  final String path;
+  final Json articles;
+  final void Function(String, String) onOpen;
+  final Widget reader;
+
+  @override
+  Widget build(BuildContext context) {
+    final topic = _Topic.values.firstWhere((t) => t.includes(path));
+    final links = [
+      for (final entry in articles.entries)
+        if (topic.includes(entry.key) &&
+            entry.value['unlisted'] != true &&
+            entry.key != '/navigation' &&
+            entry.key != '/study/clubs')
+          entry,
+    ];
+    final showLinks = WikiPageWidth.tablet(context) && links.length > 1;
+    return Row(
+      children: [
+        Expanded(flex: 7, child: WikiPageWidth(child: reader)),
+        if (showLinks)
+          Expanded(
+            flex: 3,
+            child: ListView(
+              key: const PageStorageKey('reader-topics'),
+              primary: false,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                _Heading(topic.heading),
+                ExpressiveList(
+                  zone: ColorZone.campusCards,
+                  children: [
+                    for (final link in links)
+                      ListTile(
+                        selected: path == link.key,
+                        selectedTileColor: Theme.of(context)
+                            .colorScheme
+                            .primaryContainer,
+                        selectedColor: Theme.of(context)
+                            .colorScheme
+                            .onPrimaryContainer,
+                        title: BalancedText(link.value['title'] as String),
+                        trailing: path == link.key
+                            ? const Icon(Icons.bookmark_rounded)
+                            : const Icon(Icons.chevron_right_rounded),
+                        onTap: path == link.key
+                            ? null
+                            : () => onOpen(
+                                link.key,
+                                link.value['title'] as String,
+                              ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

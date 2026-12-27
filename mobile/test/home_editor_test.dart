@@ -7,11 +7,13 @@ import 'package:wust_wiki/academic.dart';
 import 'package:wust_wiki/daily_timeline.dart';
 import 'package:wust_wiki/exam_schedule.dart';
 import 'package:wust_wiki/home_clock.dart';
+import 'package:wust_wiki/home_agenda.dart';
 import 'package:wust_wiki/home_editor.dart';
 import 'package:wust_wiki/home_layout.dart';
 import 'package:wust_wiki/home_tools.dart';
 import 'package:wust_wiki/main.dart';
 import 'package:wust_wiki/wiki_style.dart';
+import 'package:wust_wiki/page_effect.dart';
 
 Finder key(String name) => find.byKey(ValueKey(name));
 Future<void> tap(WidgetTester t, Finder target) async {
@@ -58,6 +60,8 @@ void main() {
           return {'theme': 'light', 'liquidGlass': true, ...prefs};
         case 'restore':
           return prefs;
+        case 'loadPersonalSchedule':
+          return prefs['localWeek'];
         case 'loadCountdowns':
           return jsonEncode([
             for (final n in [2, 9, 28])
@@ -136,9 +140,26 @@ void main() {
       final all = [
         for (final p in HomePanel.values) ...HomeToolGroup.entries(p),
       ];
-      expect(all.map((e) => e.path).toSet(), hasLength(13));
-      expect(all.map((e) => e.label).toSet(), hasLength(13));
-      expect(all.length, 13);
+      expect(all, hasLength(14));
+      expect(all.map((e) => e.path).toSet(), hasLength(all.length));
+      expect(all.map((e) => e.label).toSet(), hasLength(all.length));
+      expect(
+        all.singleWhere((e) => e.label == '一卡通').path,
+        '/services/campus-card',
+      );
+      final meter = HomeLayout.restore(
+        jsonEncode({
+          'hiddenTools': ['/services/electricity'],
+          'tools': [
+            '/tools/dorm',
+            '/services/electricity',
+            '/services/campus-card',
+          ],
+        }),
+        null,
+      );
+      expect(meter.toolOrder, ['/tools/dorm', '/services/campus-card']);
+      expect(meter.hiddenTools, {'/services/campus-card'});
     },
   );
 
@@ -453,6 +474,171 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+  void localSchedule() {
+    final today = chinaDay();
+    final tomorrow = today.add(const Duration(days: 1));
+    final monday = today.subtract(Duration(days: today.weekday - 1 + 16 * 7));
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final week = tomorrow.weekday == 1 ? 18 : 17;
+    prefs['localWeek'] = jsonEncode({
+      'mondays': {'2026-2027-1': monday.toIso8601String()},
+    });
+    prefs['snapshot'] = jsonEncode({
+      'fetchedAt': stamp,
+      'expiresAt': stamp + 604800000,
+      'result': {
+        'provider': 'wust',
+        'schoolYear': '2026-2027',
+        'semester': 1,
+        'lessons': [
+          for (final (name, date, sections, weeks) in [
+            ('当日课程', today, '1-2,5-6,9-10', '17'),
+            ('次日课程', tomorrow, '3-4', '$week'),
+            ('其他周', tomorrow, '3-4', '${week + 1}'),
+          ])
+            {
+              'name': name,
+              'location': '教一楼 201',
+              'day': date.weekday,
+              'sections': sections,
+              'weeks': weeks,
+            },
+        ],
+      },
+    });
+  }
+
+  testWidgets('平板按日期和教学周切课，未来课程无当前高亮，详情指向选择的日期', (t) async {
+    localSchedule();
+    final today = chinaDay();
+    final tomorrow = today.add(const Duration(days: 1));
+    final later = today.add(const Duration(days: 2));
+    await start(t, size: const Size(1280, 800));
+    expect(key('home-week-strip'), findsOneWidget);
+    expect(find.byType(TodayPeriodRow), findsNWidgets(3));
+    final clock = t.widget<HomeClock>(find.byType(HomeClock).first);
+    expect(clock.segments, hasLength(3));
+    await tap(t, key('home-day-${tomorrow.weekday}'));
+    expect(find.text('明日课表'), findsOneWidget);
+    expect(find.text('其他周'), findsNothing);
+    expect(find.text('次日课程'), findsOneWidget);
+    expect(t.widget<DailyTimeline>(find.byType(DailyTimeline)).now, isNull);
+    final row = t.widget<TodayPeriodRow>(find.byType(TodayPeriodRow));
+    expect(row.now, isNull);
+    expect(row.next, isFalse);
+    expect(
+      t.widget<HomeClock>(find.byType(HomeClock).first).segments,
+      clock.segments,
+    );
+    await tap(t, find.text('次日课程'));
+    expect(
+      find.text('周${'一二三四五六日'[tomorrow.weekday - 1]} · 第 3–4 节'),
+      findsOneWidget,
+    );
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await tap(t, key('home-day-${later.weekday}'));
+    expect(find.text('当天无课'), findsOneWidget);
+    expect(find.byType(TodayPeriodRow), findsNothing);
+    t.view.physicalSize = const Size(640, 960);
+    await t.pumpAndSettle();
+    expect(key('home-week-strip'), findsNothing);
+    expect(find.text('今日课表'), findsOneWidget);
+    expect(t.widget<DailyTimeline>(find.byType(DailyTimeline)).now, isNotNull);
+    t.view.physicalSize = const Size(1280, 800);
+    await t.pumpAndSettle();
+    expect(find.text('当天无课'), findsOneWidget);
+    await tap(t, key('home-day-${today.weekday}'));
+    expect(find.text('今日课表'), findsOneWidget);
+    expect(saves, 0);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('横屏首页遵循日期偏好，手机横向与分屏保留原入口', (t) async {
+    localSchedule();
+    await start(t, size: const Size(844, 390));
+    expect(key('home-week-strip'), findsNothing);
+    t.view.physicalSize = const Size(1024, 768);
+    await t.pumpAndSettle();
+    expect(key('home-week-strip'), findsOneWidget);
+    prefs['wikiDesign'] = const WikiDesign(showDate: false).encode();
+    await start(t, size: const Size(1024, 768));
+    expect(key('home-week-strip'), findsNothing);
+    expect(find.text('今日课表'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('横屏编辑右侧复用草稿，隐藏板块与关闭时间轴可预览，取消不写入', (t) async {
+    localSchedule();
+    await start(t, size: const Size(1280, 800));
+    await tap(t, find.byTooltip('编辑首页'));
+    final preview = key('home-draft-preview');
+    expect(t.getRect(preview).left, greaterThanOrEqualTo(640));
+    expect(t.getRect(key('toggle-schedule')).right, lessThan(640));
+    expect(key('draft-exams'), findsOneWidget);
+    final timeline = find.descendant(
+      of: preview,
+      matching: find.byType(DailyTimeline),
+    );
+    expect(timeline, findsOneWidget);
+    await tap(t, find.text('课程时间轴'));
+    expect(timeline, findsNothing);
+    await tap(t, key('toggle-exams'));
+    expect(key('draft-exams'), findsNothing);
+    await tap(t, find.byTooltip('取消'));
+    expect(saves, 0);
+    expect(find.text('近两周考试'), findsOneWidget);
+    expect(find.byType(DailyTimeline), findsOneWidget);
+    expect(preview, findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('平板横屏两列按面板顺序排列，旋转和编辑保留同一个滚动控制器与草稿', (t) async {
+    await start(t, size: const Size(1280, 800));
+    final wide = key('home-columns');
+    final list = key('home-scroll');
+    final original = t.widget<ReorderableListView>(list).scrollController;
+    expect(wide, findsOneWidget);
+    expect(t.getCenter(find.text('今日课表')).dx, lessThan(640));
+    expect(t.getCenter(key('tool-/study/grades')).dx, greaterThan(640));
+    await tap(t, find.byTooltip('编辑首页'));
+    await t.ensureVisible(key('drag-schedule'));
+    await t.pumpAndSettle();
+    await slide(
+      t,
+      key('drag-schedule'),
+      t.getCenter(key('drag-exams')) + const Offset(0, 32),
+    );
+    t.view.physicalSize = const Size(600, 920);
+    await t.pumpAndSettle();
+    expect(
+      t.widget<ReorderableListView>(list).scrollController,
+      same(original),
+    );
+    expect(t.widget<HomeEditor>(find.byType(HomeEditor)).editing, isTrue);
+    await tap(t, find.text('完成'));
+    expect(saved().panels.first, HomePanel.exams);
+    expect(wide, findsNothing);
+    t.view.physicalSize = const Size(1024, 768);
+    await t.pumpAndSettle();
+    expect(wide, findsOneWidget);
+    final panels = saved().panels;
+    final rects = [for (final panel in panels) t.getRect(key(panel.name))];
+    // Follow the actual drop target. A shorter editor card can pass two
+    // neighbours during a drag, depending on its measured height.
+    for (var i = 0; i < rects.length; i++) {
+      final left = i < 2;
+      expect(rects[i].center.dx, left ? lessThan(512) : greaterThan(512));
+      if (i.isOdd)
+        expect(rects[i].top, greaterThanOrEqualTo(rects[i - 1].bottom));
+    }
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    await t.pumpAndSettle();
+    expect(wide, findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('编辑和返回原位交接，快速取消保持首页的 ScrollPosition 和草稿边界', (t) async {
     await start(t, size: const Size(392, 712));
     final scroll = key('home-scroll');
@@ -473,6 +659,18 @@ void main() {
     expect(height(), resting);
     await t.pump(const Duration(milliseconds: 52));
     final middle = height();
+    void checkHandoff() {
+      final planes = t.widgetList<PagePlane>(
+        find.descendant(of: bar, matching: find.byType(PagePlane)),
+      );
+      expect(planes.map((plane) => plane.effect), [
+        PageEffect.spring,
+        PageEffect.spring,
+      ]);
+      expect(planes.last.enter, inExclusiveRange(0, 1));
+    }
+
+    checkHandoff();
     expect(find.text('编辑首页'), findsOneWidget);
     expect(find.byTooltip('编辑首页'), findsOneWidget);
     expect(position(), same(original));
@@ -483,6 +681,7 @@ void main() {
     await t.tap(find.byTooltip('取消'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 55));
+    checkHandoff();
     expect(height(), lessThan(resting));
     await t.pumpAndSettle();
     expect(position(), same(original));
@@ -499,7 +698,25 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('考试列表连续展开、途中收回，卡片下面的工具同步移动', (t) async {
+  testWidgets('首页只保留一个考试标题入口，打开倒计时后返回仍是已展开的首页', (t) async {
+    await start(t);
+    expect(find.byTooltip('考试倒计时'), findsNothing);
+    await tap(t, find.text('共 2 场'));
+    expect(find.text('收起考试安排'), findsOneWidget);
+    await tap(t, key('exams-link'));
+    expect(find.text('考试倒计时'), findsOneWidget);
+    expect(find.byTooltip('刷新考试'), findsOneWidget);
+    expect(find.text('登录同步教务考试'), findsOneWidget);
+    expect(find.text('考试2'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byTooltip('刷新考试'), findsNothing);
+    expect(find.text('收起考试安排'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('考试列表连续展开、只用底部按钮收回，卡片下面的工具同步移动', (t) async {
     await start(t);
     final scope = key('home-exam-content');
     double height() => t.getSize(scope).height;
@@ -527,6 +744,9 @@ void main() {
     await t.tapAt(t.getTopLeft(scope) + const Offset(16, 25));
     await t.pump();
     expect(height(), closeTo(before, .01));
+    await t.pumpAndSettle();
+    expect(height(), closeTo(full, .01));
+    await t.tap(find.text('收起考试安排'));
     await t.pumpAndSettle();
     expect(height(), closeTo(folded, .01));
     expect(t.takeException(), isNull);

@@ -27,13 +27,14 @@ class StyleExample extends StatelessWidget {
     this.area,
     this.title,
     this.showLayout = false,
+    this.overview = false,
   });
   final WikiDesign design;
   final ThemeData theme;
   final HomeLayout layout;
   final Object? area;
   final String? title;
-  final bool showLayout;
+  final bool showLayout, overview;
 
   Widget course(BuildContext context) {
     final c = Theme.of(context).colorScheme;
@@ -88,6 +89,23 @@ class StyleExample extends StatelessWidget {
         : ExpressiveList(zone: ColorZone.campusCards, children: [card]);
   }
 
+  Widget examSample({bool countdown = false}) {
+    final sample = ScheduledExam.fromRow({
+      'title': '大学英语',
+      'fields': [
+        {'name': '时间', 'value': '2026-12-27 09:00'},
+        {'name': '场地', 'value': '教三楼 206'},
+      ],
+    });
+    final now = DateTime.utc(2026, 12, 24, 1);
+    if (countdown) return SchoolExamRow(sample, now: now);
+    return BlogPanel(
+      HomeExamRow(exam: sample, now: now),
+      quiet: true,
+      zone: ColorZone.exams,
+    );
+  }
+
   Widget content(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -96,7 +114,7 @@ class StyleExample extends StatelessWidget {
     final visibleLayout = key == ColorZone.clock && clock == ClockFace.hidden
         ? layout.copyWith(face: ClockFace.flower)
         : layout;
-    if (showLayout) {
+    if (showLayout && !overview) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -137,7 +155,15 @@ class StyleExample extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (glass && box.hasBoundedHeight)
+            if (overview && design.showDate && !WikiStyle.classic(context))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: Text(
+                  '12月24日  星期四',
+                  style: text.labelLarge?.copyWith(color: c.primary),
+                ),
+              ),
+            if (glass && box.hasBoundedHeight && !overview)
               Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -146,6 +172,14 @@ class StyleExample extends StatelessWidget {
               )
             else
               card,
+            if (overview) ...[
+              SizedBox(height: design.spacing(6)),
+              course(context),
+              SizedBox(height: design.spacing(10)),
+              examSample(),
+              SizedBox(height: design.spacing(10)),
+              campusSample(context),
+            ],
             if (glass)
               const DockSample()
             else ...[
@@ -169,19 +203,54 @@ class StyleExample extends StatelessWidget {
       return course(context);
     }
     if (key == ColorZone.exams || key == ColorZone.countdown) {
-      final sample = ScheduledExam.fromRow({
-        'title': '大学英语',
-        'fields': [
-          {'name': '时间', 'value': '2026-12-27 09:00'},
-          {'name': '场地', 'value': '教三楼 206'},
-        ],
-      });
-      final now = DateTime.utc(2026, 12, 24, 1);
-      if (key == ColorZone.countdown) return SchoolExamRow(sample, now: now);
+      return examSample(countdown: key == ColorZone.countdown);
+    }
+    for (final panel in WalletPanel.values) {
+      if (panel.area != key) continue;
+      final tones = panel.colors(
+        design,
+        c,
+        WikiStyle.classic(context) ? c.surface : c.panel,
+      );
+      final (icon, sample) = switch (panel) {
+        WalletPanel.balance => (
+          Icons.account_balance_wallet_rounded,
+          '86.50 元',
+        ),
+        WalletPanel.electricity => (Icons.bolt_rounded, '插座  25.99 元'),
+        WalletPanel.report => (Icons.insights_rounded, '支出  ¥128.00'),
+      };
       return BlogPanel(
-        HomeExamRow(exam: sample, now: now),
         quiet: true,
-        zone: ColorZone.exams,
+        tones: tones,
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  BalancedText(
+                    panel.title,
+                    style: text.titleMedium?.copyWith(color: tones.ink),
+                  ),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      sample,
+                      style: text.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: tones.emphasis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(icon, color: tones.emphasis, size: 36),
+          ],
+        ),
       );
     }
     if (key == ColorZone.filters) return const _SampleFilters();
@@ -262,7 +331,7 @@ class StyleExample extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final liveDock =
-        !showLayout &&
+        (!showLayout || overview) &&
         WikiStyle.glass(context) &&
         !design.transitions.disabledGlass.contains(GlassArea.dock) &&
         (area == null ||

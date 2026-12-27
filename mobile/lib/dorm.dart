@@ -1,12 +1,16 @@
+import 'responsive_layout.dart';
 import 'wiki_style.dart';
 import 'blog_surface.dart';
 import 'archive_motion.dart';
 import 'dorm_service.dart';
 import 'geetest_verification.dart';
+
 import 'package:flutter/material.dart';
 
-typedef DormVerifier =
-    Future<GeeTestProof?> Function(BuildContext, GeeTestChallenge);
+typedef DormVerifier = Future<GeeTestProof?> Function(
+  BuildContext,
+  GeeTestChallenge,
+);
 
 class DormPage extends StatefulWidget {
   const DormPage({this.serviceFactory, this.verify, super.key});
@@ -99,7 +103,7 @@ class _DormState extends State<DormPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) => WikiFormList(
     padding: const EdgeInsets.all(16),
     children: [
       ContentReveal.grouped(
@@ -107,78 +111,84 @@ class _DormState extends State<DormPage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ArchivePart.staggered(
-                0,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '宿舍区域',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        for (final option in ['A', 'B', 'C', 'D'])
-                          ChoiceChip(
-                            label: Text('$option 区'),
-                            showCheckmark: WikiStyle.classic(context),
-                            selected: area == option,
-                            shape: WikiStyle.classic(context)
-                                ? null
-                                : RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      area == option ? 24 : 10,
+              WikiSections(
+                first: ArchivePart.staggered(
+                  0,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ArchiveText(
+                        '宿舍区域',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final option in ['A', 'B', 'C', 'D'])
+                            ChoiceChip(
+                              label: ArchiveText('$option 区'),
+                              showCheckmark: WikiStyle.classic(context),
+                              selected: area == option,
+                              shape: WikiStyle.classic(context)
+                                  ? null
+                                  : RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        area == option ? 24 : 10,
+                                      ),
                                     ),
-                                  ),
-                            onSelected: active
-                                ? null
-                                : (_) => setState(() {
-                                    area = option;
-                                    message = '';
-                                  }),
-                          ),
-                      ],
+                              onSelected: active
+                                  ? null
+                                  : (_) => setState(() {
+                                      area = option;
+                                      message = '';
+                                    }),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                second: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ArchivePart.staggered(
+                      1,
+                      child: TextField(
+                        enabled: !active,
+                        keyboardType: TextInputType.number,
+                        maxLength: 16,
+                        decoration: InputDecoration(
+                          labelText: '完整寝室号',
+                          counterText: '',
+                          prefixIcon: const Icon(Icons.meeting_room_outlined),
+                          errorText: invalidRoom ? '请输入 3 至 16 位数字寝室号。' : null,
+                        ),
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => submit(),
+                        onChanged: (v) {
+                          room = v.trim();
+                          if (invalidRoom || message.isNotEmpty)
+                            setState(() {
+                              invalidRoom = false;
+                              message = '';
+                            });
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ArchivePart.staggered(
+                      2,
+                      child: FilledButton.icon(
+                        onPressed: active ? null : submit,
+                        icon: Icon(
+                          active ? Icons.verified_user_outlined : Icons.search,
+                        ),
+                        label: Text(active ? phase : '查询寝室'),
+                      ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              ArchivePart.staggered(
-                1,
-                child: TextField(
-                  enabled: !active,
-                  keyboardType: TextInputType.number,
-                  maxLength: 16,
-                  decoration: InputDecoration(
-                    labelText: '完整寝室号',
-                    counterText: '',
-                    prefixIcon: const Icon(Icons.meeting_room_outlined),
-                    errorText: invalidRoom ? '请输入 3 至 16 位数字寝室号。' : null,
-                  ),
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => submit(),
-                  onChanged: (v) {
-                    room = v.trim();
-                    if (invalidRoom || message.isNotEmpty)
-                      setState(() {
-                        invalidRoom = false;
-                        message = '';
-                      });
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-              ArchivePart.staggered(
-                2,
-                child: FilledButton.icon(
-                  onPressed: active ? null : submit,
-                  icon: Icon(
-                    active ? Icons.verified_user_outlined : Icons.search,
-                  ),
-                  label: Text(active ? phase : '查询寝室'),
                 ),
               ),
             ],
@@ -208,8 +218,7 @@ class _DormState extends State<DormPage> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ArchivePart(
-                        axis: ArchiveRevealAxis.vertical,
-                        travel: const Offset(0, 4),
+                        travel: const Offset(-4, 0),
                         child: SelectableText(message),
                       ),
                     ),

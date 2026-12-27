@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import json
+import re
 import sys
 import zipfile
 
@@ -26,6 +27,26 @@ def payload_size(archive, total):
     return sizes
 
 
+def verify_card_runtime(archive, native, dex):
+    """Check the release APK, including names referenced only by native code."""
+    assets = 'assets/campus-card/'
+    if not any('onnxruntime' in name for name in native) and not any(
+            name.startswith(assets) for name in archive.namelist()):
+        return
+    manifest = json.loads(archive.read(assets + 'manifest.json'))
+    for filename, key in (('common.onnx', 'sha256'), ('charset.json', 'charsetSha256')):
+        blob = archive.read(assets + filename)
+        assert hashlib.sha256(blob).hexdigest() == manifest[key], f'Damaged card asset: {filename}'
+    assert archive.read(assets + 'LICENSE-ddddocr.txt'), 'Missing card model license'
+    for abi in {name.split('/')[1] for name in native if name.endswith('/libapp.so')}:
+        assert f'lib/{abi}/libonnxruntime.so' in native, 'Card runtime missing for ' + abi
+        jni = archive.read(f'lib/{abi}/libonnxruntime4j_jni.so')
+        classes = set(re.findall(rb'ai/onnxruntime/[A-Za-z0-9_$]+', jni))
+        assert b'ai/onnxruntime/TensorInfo' in classes, 'Unexpected card runtime'
+        missing = sorted(name for name in classes if b'L' + name + b';' not in dex)
+        assert not missing, f'R8 removed card runtime names used by {abi} JNI: {missing!r}'
+
+
 for argument in sys.argv[1:]:
     path = Path(argument)
     with zipfile.ZipFile(path) as archive:
@@ -35,9 +56,9 @@ for argument in sys.argv[1:]:
         assert not any(any(word in Path(name).name.lower() for word in forbidden)
                        for name in native), 'Swift payload still packaged'
         assert all(name.split('/')[1] in {'arm64-v8a', 'x86_64'} for name in native)
-        for name in archive.namelist():
-            if name.endswith('.dex'):
-                assert b'Lcn/edu/wust/foundation/' not in archive.read(name), 'Legacy business bridge in DEX'
+        dex = b''.join(archive.read(name) for name in archive.namelist() if name.endswith('.dex'))
+        assert b'Lcn/edu/wust/foundation/' not in dex, 'Legacy business bridge in DEX'
+        verify_card_runtime(archive, native, dex)
         print(json.dumps({'file':path.name,'bytes':path.stat().st_size,
                           'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
                           'compressedBytes':payload_size(archive, path.stat().st_size),

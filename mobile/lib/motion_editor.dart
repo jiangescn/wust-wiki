@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'archive_motion.dart';
 import 'balanced_text.dart';
 import 'expressive.dart';
 import 'motion_preview.dart';
+import 'responsive_layout.dart';
 import 'week_menu.dart';
 import 'wiki_glass.dart';
 import 'wiki_motion.dart';
@@ -154,7 +156,7 @@ class _MotionEditorState extends State<MotionEditor> {
                       const SizedBox(height: 7),
                       FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
+                        child: ArchiveText(
                           effect.label,
                           maxLines: 1,
                           style: TextStyle(
@@ -202,8 +204,8 @@ class _MotionEditorState extends State<MotionEditor> {
       children: [
         Row(
           children: [
-            Expanded(child: Text(title)),
-            Text(
+            Expanded(child: ArchiveText(title)),
+            ArchiveText(
               label,
               style: TextStyle(color: Theme.of(context).colorScheme.primary),
             ),
@@ -234,12 +236,12 @@ class _MotionEditorState extends State<MotionEditor> {
     return ListTile(
       key: ValueKey(key),
       title: BalancedText(title),
-      subtitle: large ? Text(value) : null,
+      subtitle: large ? ArchiveText(value) : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (!large)
-            Text(
+            ArchiveText(
               value,
               style: TextStyle(color: Theme.of(context).colorScheme.primary),
             ),
@@ -250,7 +252,7 @@ class _MotionEditorState extends State<MotionEditor> {
     );
   }
 
-  Widget controls() => WikiStyle(
+  Widget controls({Widget? preview}) => WikiStyle(
     look: WikiStyle.of(context),
     design: widget.design,
     child: MediaQuery(
@@ -258,105 +260,117 @@ class _MotionEditorState extends State<MotionEditor> {
         disableAnimations:
             restricted || widget.design.motion == MotionChoice.off,
       ),
-      child: Builder(builder: controlList),
+      child: Builder(builder: (c) => controlList(c, preview)),
     ),
   );
 
-  Widget controlList(BuildContext context) {
+  Widget controlList(BuildContext context, Widget? preview) {
     final p = preferences;
     final look = WikiStyle.of(context);
     final motion = widget.design.motion;
     final glass =
         look == WikiLook.liquid && !MediaQuery.highContrastOf(context);
-    return ListView(
+    final general = <Widget>[
+      heading(
+        '全局转场',
+        trailing: FilterChip(
+          key: const ValueKey('effect-automatic'),
+          selected: p.effect == PageEffect.automatic,
+          selectedColor: Theme.of(context).colorScheme.primary,
+          checkmarkColor: Theme.of(context).colorScheme.onPrimary,
+          label: ArchiveText(
+            '跟随界面',
+            style: TextStyle(
+              color: p.effect == PageEffect.automatic
+                  ? Theme.of(context).colorScheme.onPrimary
+                  : null,
+            ),
+          ),
+          onSelected: (_) => choose(PageEffect.automatic),
+        ),
+      ),
+      styles(),
+      if (restricted || motion == MotionChoice.off)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
+          child: BalancedText(
+            widget.lowPerformance
+                ? '低性能模式下暂停动画'
+                : restricted
+                ? '系统已开启减少动态效果'
+                : '动画强度已关闭，选择完整或轻柔可恢复',
+          ),
+        ),
+      heading('速度与手感'),
+      group([
+        slider(
+          'motion-speed',
+          '切换速度',
+          '${p.speed.toStringAsFixed(1)}×',
+          p.speed,
+          .5,
+          2,
+          15,
+          (v) => update(p.copyWith(speed: v)),
+        ),
+        slider(
+          'motion-bounce',
+          '弹性强度',
+          '${(p.bounce * 100).round()}%',
+          p.bounce,
+          0,
+          1,
+          20,
+          (v) => update(p.copyWith(bounce: v)),
+        ),
+        wikiSwitchTile(
+          context,
+          key: const ValueKey('motion-scrub'),
+          title: const BalancedText('拖动底栏时页面跟手'),
+          value: p.followDrag,
+          onChanged: (v) {
+            update(p.copyWith(followDrag: v));
+            setState(() => scene = MotionScene.tabs);
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const ArchiveText('动画强度'),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final m in MotionChoice.values)
+                    ChoiceChip(
+                      key: ValueKey('intensity-${m.name}'),
+                      selected: motion == m,
+                      showCheckmark: false,
+                      label: ArchiveText(m.label),
+                      onSelected: (_) {
+                        widget.onChanged(widget.design.copyWith(motion: m));
+                        demonstrate(scene);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              BalancedText(
+                '轻柔会减少回弹，关闭会同时停用玻璃动效。',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ]),
+    ];
+    final settings = ListView(
       key: const PageStorageKey('design-motion'),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
       children: [
-        heading(
-          '全局转场',
-          trailing: FilterChip(
-            key: const ValueKey('effect-automatic'),
-            selected: p.effect == PageEffect.automatic,
-            label: const Text('跟随界面'),
-            onSelected: (_) => choose(PageEffect.automatic),
-          ),
-        ),
-        styles(),
-        if (restricted || motion == MotionChoice.off)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
-            child: BalancedText(
-              widget.lowPerformance
-                  ? '低性能模式下暂停动画'
-                  : restricted
-                  ? '系统已开启减少动态效果'
-                  : '动画强度已关闭，选择完整或轻柔可恢复',
-            ),
-          ),
-        heading('速度与手感'),
-        group([
-          slider(
-            'motion-speed',
-            '切换速度',
-            '${p.speed.toStringAsFixed(1)}×',
-            p.speed,
-            .5,
-            2,
-            15,
-            (v) => update(p.copyWith(speed: v)),
-          ),
-          slider(
-            'motion-bounce',
-            '弹性强度',
-            '${(p.bounce * 100).round()}%',
-            p.bounce,
-            0,
-            1,
-            20,
-            (v) => update(p.copyWith(bounce: v)),
-          ),
-          wikiSwitchTile(
-            context,
-            key: const ValueKey('motion-scrub'),
-            title: const BalancedText('拖动底栏时页面跟手'),
-            value: p.followDrag,
-            onChanged: (v) {
-              update(p.copyWith(followDrag: v));
-              setState(() => scene = MotionScene.tabs);
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('动画强度'),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final m in MotionChoice.values)
-                      ChoiceChip(
-                        key: ValueKey('intensity-${m.name}'),
-                        selected: motion == m,
-                        showCheckmark: false,
-                        label: Text(m.label),
-                        onSelected: (_) {
-                          widget.onChanged(widget.design.copyWith(motion: m));
-                          demonstrate(scene);
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                BalancedText(
-                  '轻柔会减少回弹，关闭会同时停用玻璃动效。',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-        ]),
+        if (preview == null) ...general,
         heading('分场景设置'),
         group([
           for (final target in MotionScene.values)
@@ -391,7 +405,7 @@ class _MotionEditorState extends State<MotionEditor> {
             wikiSwitchTile(
               context,
               key: ValueKey('glass-${area.name}'),
-              title: Text(area.label),
+              title: ArchiveText(area.label),
               value: !p.disabledGlass.contains(area),
               onChanged: (v) => update(p.withGlass(area, v)),
             ),
@@ -400,7 +414,7 @@ class _MotionEditorState extends State<MotionEditor> {
         OutlinedButton.icon(
           key: const ValueKey('restore-classic-motion'),
           icon: const Icon(Icons.auto_stories_outlined),
-          label: const Text('恢复经典动效'),
+          label: const ArchiveText('恢复经典动效'),
           onPressed: () {
             widget.onChanged(
               widget.design.copyWith(
@@ -414,6 +428,28 @@ class _MotionEditorState extends State<MotionEditor> {
             demonstrate(null);
           },
         ),
+      ],
+    );
+    if (preview == null) return settings;
+    return Row(
+      key: const ValueKey('motion-panes'),
+      children: [
+        Expanded(
+          child: Column(
+            children: [
+              preview,
+              Expanded(
+                child: ListView(
+                  primary: false,
+                  key: const PageStorageKey('design-motion-general'),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  children: general,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: settings),
       ],
     );
   }
@@ -472,6 +508,9 @@ class _MotionEditorState extends State<MotionEditor> {
             ),
         ],
       );
+      if (WikiPageWidth.tablet(context) && bounds.maxHeight >= 390) {
+        return controls(preview: preview);
+      }
       if (sideBySide && open) {
         return Row(
           children: [

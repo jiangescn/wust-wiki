@@ -1,6 +1,10 @@
+import 'archive_motion.dart';
+import 'blog_surface.dart' show ContentReveal;
+import 'responsive_layout.dart';
 import 'wiki_glass.dart';
 import 'color_picker.dart';
 import 'daily_timeline.dart';
+import 'dashboard_edit.dart';
 import 'balanced_text.dart';
 import 'clock_picker.dart';
 import 'exam_schedule.dart';
@@ -24,6 +28,7 @@ class HomeEditor extends StatefulWidget {
     required this.appBar,
     required this.status,
     required this.panels,
+    required this.buildPreview,
     required this.bottomSpace,
     required this.layout,
     required this.now,
@@ -40,6 +45,7 @@ class HomeEditor extends StatefulWidget {
   final ScrollController controller;
   final Widget appBar, status;
   final Map<HomePanel, Widget> panels;
+  final Map<HomePanel, Widget> Function(HomeLayout, WikiDesign) buildPreview;
   final double bottomSpace;
   final HomeLayout layout;
   final DateTime now;
@@ -167,172 +173,145 @@ class _HomeEditorState extends State<HomeEditor>
     );
     final reduced =
         WikiMotion.reduced(context) || style.motion != MotionChoice.full;
-    final card = Material(
-      color: tones.fill,
-      borderRadius: BorderRadius.circular(WikiStyle.classic(context) ? 14 : 24),
-      clipBehavior: Clip.antiAlias,
-      child: AreaContent(
-        tones,
+    return dashboardEditSection(
+      context,
+      name: panel.name,
+      title: panel.title,
+      index: index,
+      seed: panel.index,
+      hidden: hidden,
+      reduced: reduced,
+      tones: tones,
+      sway: sway,
+      phase: phase,
+      onPaint: () => paintArea(zone, panel.title),
+      onToggle: () => edit(draft.togglePanel(panel)),
+      extra: !hidden && tools
+          ? PopupMenuButton<int>(
+              popUpAnimationStyle: WikiMotion.menuStyle(context),
+              tooltip: '${panel.title}工具列数',
+              initialValue: columns ?? 0,
+              onSelected: (n) =>
+                  edit(draft.withColumns(panel, n == 0 ? null : n)),
+              itemBuilder: (context) => [
+                for (int n = 0; n <= 4; n++)
+                  CheckedPopupMenuItem(
+                    value: n,
+                    checked: (columns ?? 0) == n,
+                    child: Text(n == 0 ? '自动列数' : '$n 列'),
+                  ),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 4,
+                ),
+                child: compact
+                    ? const Icon(Icons.view_column_outlined, size: 22)
+                    : Row(
+                        children: [
+                          ArchiveText(
+                            columns == null ? '自动' : '$columns 列',
+                            style: theme.textTheme.labelMedium,
+                          ),
+                          const Icon(Icons.arrow_drop_down_rounded, size: 18),
+                        ],
+                      ),
+              ),
+            )
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (panel == HomePanel.schedule) ...[
+            _ClockEditor(
+              layout: draft,
+              now: widget.now,
+              onEdit: edit,
+              week: widget.week,
+              segments: widget.segments,
+              onStyle: setDesign,
+            ),
+            wikiSwitchTile(
+              context,
+              title: const BalancedText('课程时间轴'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              value: draft.timeline,
+              onChanged: (show) => edit(draft.copyWith(timeline: show)),
+            ),
+          ],
+          if (panel == HomePanel.exams)
+            ListTile(
+              key: const ValueKey('edit-exams'),
+              leading: const Icon(Icons.event_available_rounded),
+              title: BalancedText(draft.exams.label),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () async {
+                final value = await pickHomeExams(
+                  context,
+                  draft.exams,
+                  widget.exams,
+                );
+                if (value != null) edit(draft.copyWith(exams: value));
+              },
+            ),
+          if (tools)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: HomeToolGroup.edit(
+                group: panel,
+                onColor: (entry) =>
+                    paintArea(WikiDesign.tool(entry.path), entry.label),
+                layout: draft,
+                onEdit: edit,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _preview() {
+    final panels = widget.buildPreview(draft, style);
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: WikiStyle(
+        look: WikiStyle.of(context),
+        design: style,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                children: [
-                  ReorderableDragStartListener(
-                    index: index,
-                    key: ValueKey('drag-${panel.name}'),
-                    child: Semantics(
-                      label: '拖动${panel.title}',
-                      child: SizedBox.square(
-                        dimension: 40,
-                        child: Icon(
-                          Icons.drag_handle_rounded,
-                          color: tones.muted,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: BalancedText(
-                      panel.title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        decoration: hidden ? TextDecoration.lineThrough : null,
-                        color: hidden ? tones.muted : tones.ink,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  if (!hidden && tools)
-                    PopupMenuButton<int>(
-                      popUpAnimationStyle: WikiMotion.menuStyle(context),
-                      tooltip: '${panel.title}工具列数',
-                      initialValue: columns ?? 0,
-                      onSelected: (n) =>
-                          edit(draft.withColumns(panel, n == 0 ? null : n)),
-                      itemBuilder: (context) => [
-                        for (int n = 0; n <= 4; n++)
-                          CheckedPopupMenuItem(
-                            value: n,
-                            checked: (columns ?? 0) == n,
-                            child: Text(n == 0 ? '自动列数' : '$n 列'),
-                          ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                          horizontal: 4,
-                        ),
-                        child: compact
-                            ? const Icon(Icons.view_column_outlined, size: 22)
-                            : Row(
-                                children: [
-                                  Text(
-                                    columns == null ? '自动' : '$columns 列',
-                                    style: theme.textTheme.labelMedium,
-                                  ),
-                                  const Icon(
-                                    Icons.arrow_drop_down_rounded,
-                                    size: 18,
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
-                  if (!hidden)
-                    IconButton(
-                      key: ValueKey('paint-${panel.name}'),
-                      tooltip: '${panel.title}配色',
-                      icon: const Icon(Icons.palette_outlined, size: 20),
-                      onPressed: () => paintArea(zone, panel.title),
-                    ),
-                  IconButton(
-                    key: ValueKey('toggle-${panel.name}'),
-                    tooltip: '${hidden ? '显示' : '隐藏'}${panel.title}',
-                    onPressed: () => edit(draft.togglePanel(panel)),
-                    icon: Icon(
-                      hidden
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      size: 20,
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(12, 8, 16, 14),
+              child: ArchiveText(
+                '实时预览',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
-            WikiSwap(
-              showSecond: !hidden,
-              first: const SizedBox.shrink(),
-              second: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (panel == HomePanel.schedule) ...[
-                    _ClockEditor(
-                      layout: draft,
-                      now: widget.now,
-                      onEdit: edit,
-                      week: widget.week,
-                      segments: widget.segments,
-                      onStyle: setDesign,
-                    ),
-                    wikiSwitchTile(
-                      context,
-                      title: const BalancedText('课程时间轴'),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
+            Expanded(
+              child: HeroMode(
+                enabled: false,
+                child: ListView(
+                  primary: false,
+                  key: const ValueKey('home-draft-preview'),
+                  padding: const EdgeInsets.fromLTRB(10, 0, 16, 24),
+                  children: [
+                    if (panels.isEmpty)
+                      const Center(child: BalancedText('所有板块已隐藏')),
+                    for (final panel in panels.entries)
+                      IgnorePointer(
+                        key: ValueKey('draft-${panel.key.name}'),
+                        child: ExcludeFocus(
+                          child: ExcludeSemantics(child: panel.value),
+                        ),
                       ),
-                      value: draft.timeline,
-                      onChanged: (show) => edit(draft.copyWith(timeline: show)),
-                    ),
                   ],
-                  if (panel == HomePanel.exams)
-                    ListTile(
-                      key: const ValueKey('edit-exams'),
-                      leading: const Icon(Icons.event_available_rounded),
-                      title: BalancedText(draft.exams.label),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () async {
-                        final value = await pickHomeExams(
-                          context,
-                          draft.exams,
-                          widget.exams,
-                        );
-                        if (value != null) edit(draft.copyWith(exams: value));
-                      },
-                    ),
-                  if (tools)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                      child: HomeToolGroup.edit(
-                        group: panel,
-                        onColor: (entry) =>
-                            paintArea(WikiDesign.tool(entry.path), entry.label),
-                        layout: draft,
-                        onEdit: edit,
-                      ),
-                    ),
-                ],
+                ),
               ),
             ),
           ],
         ),
       ),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: reduced
-          ? card
-          : AnimatedBuilder(
-              animation: sway,
-              child: RepaintBoundary(child: card),
-              builder: (context, child) => DashboardEditSway(
-                sway: phase,
-                seed: panel.index,
-                strength: 1 - sway.value,
-                child: child!,
-              ),
-            ),
     );
   }
 
@@ -344,37 +323,41 @@ class _HomeEditorState extends State<HomeEditor>
     final reduced =
         WikiMotion.reduced(context) || style.motion != MotionChoice.full;
     final panels = editing ? draft.panels : widget.layout.panels;
-    if (editing) _outgoing.clear();
-    final editorBar = AppBar(
-      leading: IconButton(
-        tooltip: '取消',
-        onPressed: widget.onClose,
-        icon: const Icon(Icons.close_rounded),
-      ),
-      titleSpacing: 0,
-      title: const FittedBox(fit: BoxFit.scaleDown, child: Text('编辑首页')),
-      actions: [
-        IconButton(
-          tooltip: '恢复默认',
-          onPressed: reset,
-          icon: const Icon(Icons.restart_alt_rounded),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+    final wide = WikiPageWidth.split(context);
+    final tablet = WikiPageWidth.tablet(context);
+    // Keep the source list, its drag targets and the full-width resting
+    // dashboard mounted. Only the editable card faces occupy the left half.
+    Widget editPane(Widget child) => tablet
+        ? FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: .5,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: child,
             ),
-            onPressed: done,
-            child: saving
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('完成'),
-          ),
-        ),
-      ],
+          )
+        : child;
+    final columns = wide && widget.panels.length >= 2;
+    Widget normal(HomePanel panel, int index) {
+      if (!columns) return widget.panels[panel] ?? const SizedBox.shrink();
+      if (index != 0) return const SizedBox.shrink();
+      return WikiColumns(
+        key: const ValueKey('home-columns'),
+        children: [
+          for (final id in widget.layout.panels)
+            if (widget.panels[id] case final section?)
+              KeyedSubtree(key: ValueKey(id.name), child: section),
+        ],
+      );
+    }
+
+    if (editing) _outgoing.clear();
+    final editorBar = dashboardEditBar(
+      title: '编辑首页',
+      saving: saving,
+      onCancel: widget.onClose,
+      onReset: reset,
+      onDone: done,
     );
     return PopScope(
       canPop: !editing,
@@ -386,6 +369,7 @@ class _HomeEditorState extends State<HomeEditor>
         child: Column(
           children: [
             WikiSwap(
+              editor: true,
               key: const ValueKey('home-edit-toolbar'),
               showSecond: editing,
               first: widget.appBar,
@@ -395,76 +379,99 @@ class _HomeEditorState extends State<HomeEditor>
               child: SafeArea(
                 top: false,
                 bottom: false,
-                child: ReorderableListView.builder(
-                  key: const ValueKey('home-scroll'),
-                  scrollController: widget.controller,
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    classic ? 12 : 4,
-                    16,
-                    24 +
-                        (editing
-                            ? MediaQuery.viewPaddingOf(context).bottom
-                            : widget.bottomSpace),
-                  ),
-                  buildDefaultDragHandles: false,
-                  header: WikiSwap(
-                    showSecond: editing,
-                    first: Column(
+                child: WikiPageWidth(
+                  maxWidth: columns || (editing && tablet)
+                      ? WikiPageWidth.dashboard
+                      : WikiPageWidth.reading,
+                  child: ArchiveBatch(
+                    playOnMount: true,
+                    revision: editing,
+                    scene: MotionScene.cards,
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        widget.status,
-                        if (widget.panels.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 48),
-                            child: Center(child: Text('点右上角的编辑图标添加板块')),
+                        ReorderableListView.builder(
+                          key: const ValueKey('home-scroll'),
+                          scrollController: widget.controller,
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            classic ? 12 : 4,
+                            16,
+                            24 +
+                                (editing
+                                    ? MediaQuery.viewPaddingOf(context).bottom
+                                    : widget.bottomSpace),
+                          ),
+                          buildDefaultDragHandles: false,
+                          header: WikiSwap(
+                            editor: true,
+                            showSecond: editing,
+                            first: Column(
+                              children: [
+                                widget.status,
+                                if (widget.panels.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 48),
+                                    child: Center(
+                                      child: ArchiveText('点右上角的编辑图标添加板块'),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            second: editPane(
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
+                                child: BalancedText(
+                                  '拖动排序，点工具名隐藏或显示，长按调色',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          itemCount: panels.length,
+                          itemBuilder: (context, index) {
+                            final panel = panels[index];
+                            return WikiSwap(
+                              editor: true,
+                              key: ValueKey(panel),
+                              showSecond: editing,
+                              first: normal(panel, index),
+                              second: editPane(
+                                WikiPageWidth(
+                                  child: editing
+                                      ? _outgoing.putIfAbsent(
+                                          panel,
+                                          () => WikiStyle(
+                                            look: WikiStyle.of(context),
+                                            design: style,
+                                            child: Builder(
+                                              builder: (context) =>
+                                                  section(context, index),
+                                            ),
+                                          ),
+                                        )
+                                      : _outgoing[panel] ??
+                                            const SizedBox.shrink(),
+                                ),
+                              ),
+                            );
+                          },
+                          onReorderItem: (from, to) {
+                            if (editing) edit(draft.movePanel(from, to));
+                          },
+                          proxyDecorator: dashboardEditProxy(reduced),
+                        ),
+                        if (editing && tablet)
+                          FractionallySizedBox(
+                            alignment: Alignment.centerRight,
+                            widthFactor: .5,
+                            child: ContentReveal.grouped(_preview()),
                           ),
                       ],
                     ),
-                    second: Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
-                      child: BalancedText(
-                        '拖动排序，点工具名隐藏或显示，长按调色',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
                   ),
-                  itemCount: panels.length,
-                  itemBuilder: (context, index) {
-                    final panel = panels[index];
-                    return WikiSwap(
-                      key: ValueKey(panel),
-                      showSecond: editing,
-                      first: widget.panels[panel] ?? const SizedBox.shrink(),
-                      second: editing
-                          ? _outgoing.putIfAbsent(
-                              panel,
-                              () => WikiStyle(
-                                look: WikiStyle.of(context),
-                                design: style,
-                                child: Builder(
-                                  builder: (context) => section(context, index),
-                                ),
-                              ),
-                            )
-                          : _outgoing[panel] ?? const SizedBox.shrink(),
-                    );
-                  },
-                  onReorderItem: (from, to) {
-                    if (editing) edit(draft.movePanel(from, to));
-                  },
-                  proxyDecorator: (child, index, animation) => reduced
-                      ? child
-                      : AnimatedBuilder(
-                          animation: animation,
-                          child: child,
-                          builder: (context, child) => DashboardEditLift(
-                            lift:
-                                Curves.easeOut.transform(animation.value) * .46,
-                            child: child!,
-                          ),
-                        ),
                 ),
               ),
             ),
@@ -556,7 +563,7 @@ class _ClockEditor extends StatelessWidget {
                       icon: const Icon(Icons.watch_later_outlined, size: 18),
                       label: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(visible ? '更换表盘' : '显示时钟'),
+                        child: ArchiveText(visible ? '更换表盘' : '显示时钟'),
                       ),
                     ),
                     if (visible)
@@ -570,7 +577,7 @@ class _ClockEditor extends StatelessWidget {
                         icon: const Icon(Icons.swap_horiz_rounded, size: 21),
                         label: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(leading ? '移到右侧' : '移到左侧'),
+                          child: ArchiveText(leading ? '移到右侧' : '移到左侧'),
                         ),
                       ),
                   ],

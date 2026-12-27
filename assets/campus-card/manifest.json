@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "ddddocr-default-db75d4ac9916",
+  "repository": "https://github.com/sml2h3/ddddocr",
+  "commit": "db75d4ac99166d81f0bf0b94554f9c44c069e6f5",
+  "sourceModel": "ddddocr/common_old.onnx",
+  "model": "common.onnx",
+  "sha256": "b8f2ad9cbc1f2e3922a6cb9459e30824e7e2467f3fb4fd61420640e34ea0bf68",
+  "bytes": 13606051,
+  "charsetSha256": "25161311e636d3a678fc29610287432d4fa9e5048183ed7087701d69d44e3190",
+  "charsetSize": 8210,
+  "license": "MIT",
+  "preprocessing": "RGB on white; resize height 64, proportional floor width; grayscale; (x/255-0.5)/0.5; NCHW float32",
+  "decoding": "Greedy CTC: remove adjacent duplicate indices, then blank index 0",
+  "accuracyVerified": false
+}

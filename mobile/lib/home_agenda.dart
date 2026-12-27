@@ -1,5 +1,8 @@
+import 'archive_motion.dart';
 import 'delayed_loading.dart';
 import 'wiki_motion.dart';
+import 'page_effect.dart';
+import 'responsive_layout.dart';
 import 'balanced_text.dart';
 import 'home_clock.dart';
 import 'home_layout.dart';
@@ -8,7 +11,7 @@ import 'package:flutter/material.dart';
 
 import 'expressive.dart';
 
-import 'academic.dart' show Lesson;
+import 'academic.dart' show Lesson, consecutiveRanges;
 import 'countdown.dart';
 import 'daily_timeline.dart';
 import 'exam_schedule.dart';
@@ -22,6 +25,8 @@ class ScheduleHeader extends StatelessWidget {
     required this.onOpen,
     required this.layout,
     required this.segments,
+    this.title = '今日课表',
+    this.date,
     this.preview = false,
     this.message,
     super.key,
@@ -31,6 +36,8 @@ class ScheduleHeader extends StatelessWidget {
   final VoidCallback onOpen;
   final HomeLayout layout;
   final List<DailySegment> segments;
+  final String title;
+  final DateTime? date;
   final bool preview;
   final String? message;
 
@@ -48,6 +55,11 @@ class ScheduleHeader extends StatelessWidget {
     final ink = tones.ink;
     final face = layout.clock(classic: classic);
     final hasClock = face != ClockFace.hidden;
+    final short =
+        !preview &&
+        WikiPageWidth.tablet(context) &&
+        MediaQuery.sizeOf(context).height < 800;
+    final day = date ?? now;
     final scaled = MediaQuery.textScalerOf(context).scale(14);
     return Material(
       clipBehavior: Clip.antiAlias,
@@ -68,11 +80,17 @@ class ScheduleHeader extends StatelessWidget {
           child: Padding(
             padding: classic
                 ? const EdgeInsets.symmetric(vertical: 4)
-                : const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                : EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: short ? 10 : 16,
+                  ),
             child: LayoutBuilder(
               builder: (context, box) {
                 final side =
-                    ((box.maxWidth - 12 * scaled).clamp(78.0, 108.0) *
+                    ((box.maxWidth - 12 * scaled).clamp(
+                              78.0,
+                              short ? 96.0 : 108.0,
+                            ) *
                             layout.clockSize)
                         .clamp(54.0, box.maxWidth.clamp(54.0, 148.0));
                 final vertical =
@@ -86,7 +104,7 @@ class ScheduleHeader extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: BalancedText(
-                          '${now.month}月${now.day}日  星期${'一二三四五六日'[now.weekday - 1]}',
+                          '${day.month}月${day.day}日  星期${'一二三四五六日'[day.weekday - 1]}',
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: tones.accentChanged
                                 ? tones.emphasis
@@ -104,8 +122,8 @@ class ScheduleHeader extends StatelessWidget {
                             header: true,
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Text(
-                                '今日课表',
+                              child: ArchiveText(
+                                title,
                                 maxLines: 1,
                                 style: theme.textTheme.headlineMedium?.copyWith(
                                   fontSize: classic ? 23 : 27,
@@ -127,7 +145,7 @@ class ScheduleHeader extends StatelessWidget {
                     if (week != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text(
+                        child: ArchiveText(
                           '第 $week 周',
                           style: theme.textTheme.titleSmall?.copyWith(
                             color: tones.accentChanged ? tones.emphasis : ink,
@@ -139,7 +157,7 @@ class ScheduleHeader extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 6),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(
+                          child: ArchiveText(
                             '完整课表',
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: tones.accentChanged ? tones.emphasis : ink,
@@ -198,8 +216,151 @@ class ScheduleHeader extends StatelessWidget {
   }
 }
 
-/// The exam request can complete after the home tools are already tappable.
-/// Reserve the same space for loading, an empty week, and the next exam.
+/// One week of local lessons, anchored at today. A selection may cross the
+/// teaching-week boundary or the end of the current term.
+typedef AgendaSlot = ({Lesson lesson, int start, int end});
+
+class AgendaDay {
+  AgendaDay(this.date, this.week, Iterable<Lesson> courses) {
+    for (final lesson in courses) {
+      if (!lesson.placed ||
+          lesson.day != date.weekday ||
+          !lesson.weeks!.contains(week))
+        continue;
+      for (final range in consecutiveRanges(lesson.sections!)) {
+        slots.add((lesson: lesson, start: range.start, end: range.end));
+      }
+    }
+    slots.sort((a, b) => a.start.compareTo(b.start));
+  }
+
+  final DateTime date;
+  final int? week;
+  final slots = <AgendaSlot>[];
+  String get weekday => '周${'一二三四五六日'[date.weekday - 1]}';
+}
+
+class AgendaDates extends StatelessWidget {
+  const AgendaDates({
+    required this.days,
+    required this.selected,
+    required this.onSelect,
+    required this.accents,
+    super.key,
+  });
+
+  final List<AgendaDay> days;
+  final AgendaDay selected;
+  final ValueChanged<DateTime> onSelect;
+  final Map<String, Color> accents;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tone = AreaContent.accentOf(context);
+    final accent = tone?.emphasis ?? colors.primary;
+    final fill = tone?.accent ?? colors.primary;
+    final onFill = tone?.onAccent ?? colors.onPrimary;
+    final duration =
+        WikiMotion.reduced(context) ||
+            pageEffectOf(context, MotionScene.cards) == PageEffect.none
+        ? Duration.zero
+        : context.design.transitions.duration(
+            const Duration(milliseconds: 180),
+          );
+
+    Widget cell(AgendaDay day) {
+      final date = day.date;
+      final active = selected == day;
+      final today = day == days.first;
+      final label = today ? '今天' : day.weekday;
+      final ink = active
+          ? onFill
+          : today
+          ? accent
+          : colors.onSurface;
+      final radius = BorderRadius.circular(context.design.corner(18));
+      return Expanded(
+        child: Semantics(
+          selected: active,
+          button: true,
+          label:
+              '${date.month}月${date.day}日 $label，${day.slots.isEmpty ? '无课' : '${day.slots.length} 个时段'}',
+          child: Material(
+            animationDuration: duration,
+            color: active ? fill : fill.withValues(alpha: 0),
+            borderRadius: radius,
+            child: InkWell(
+              key: ValueKey('home-day-${date.weekday}'),
+              borderRadius: radius,
+              onTap: () => onSelect(date),
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 7,
+                    horizontal: 2,
+                  ),
+                  child: Column(
+                    children: [
+                      ArchiveText(
+                        label,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: active || today
+                              ? ink
+                              : colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: ArchiveText(
+                          date.day == 1 ? '${date.month}/1' : '${date.day}',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: ink,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      SizedBox(
+                        height: 5,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 3,
+                          children: [
+                            for (final slot in day.slots.take(5))
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: active
+                                      ? ink
+                                      : tone?.accentChanged == true
+                                      ? accent
+                                      : accents[slot.lesson.name] ?? accent,
+                                ),
+                                child: const SizedBox.square(dimension: 5),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      key: const ValueKey('home-week-strip'),
+      children: [for (final day in days) cell(day)],
+    );
+  }
+}
+
 /// Only this part of today's card depends on the user's expansion choice.
 class TodayAgenda extends StatefulWidget {
   const TodayAgenda({
@@ -207,17 +368,19 @@ class TodayAgenda extends StatefulWidget {
     required this.compact,
     required this.full,
     required this.largeText,
+    this.openByDefault = false,
     super.key,
   });
   final int count;
   final Widget compact, full;
-  final bool largeText;
+  final bool largeText, openByDefault;
   @override
   State<TodayAgenda> createState() => _TodayAgendaState();
 }
 
 class _TodayAgendaState extends State<TodayAgenda> {
-  bool expanded = false;
+  bool? _expanded;
+  bool get expanded => _expanded ?? widget.openByDefault;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -229,7 +392,7 @@ class _TodayAgendaState extends State<TodayAgenda> {
         second: widget.full,
       ),
       TextButton(
-        onPressed: () => setState(() => expanded = !expanded),
+        onPressed: () => setState(() => _expanded = !expanded),
         child: BalancedText(
           expanded
               ? '收起今日课表'
@@ -241,6 +404,72 @@ class _TodayAgendaState extends State<TodayAgenda> {
     ],
   );
 }
+
+/// Reserve the same space for loading, an empty week, and the next exam.
+// Only the arrow responds visually. The larger row is its touch target.
+class _ExamToggle extends StatefulWidget {
+  const _ExamToggle({required this.onTap, required this.child});
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_ExamToggle> createState() => _ExamToggleState();
+}
+
+class _ExamToggleState extends State<_ExamToggle> {
+  final _states = WidgetStatesController();
+
+  @override
+  void dispose() {
+    _states.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    expanded: false,
+    button: true,
+    child: InkWell(
+      onTap: widget.onTap,
+      statesController: _states,
+      splashFactory: NoSplash.splashFactory,
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      child: Row(
+        children: [
+          Expanded(child: widget.child),
+          ValueListenableBuilder(
+            valueListenable: _states,
+            child: const Icon(
+              Icons.keyboard_arrow_down,
+              size: _examArrowSize,
+              semanticLabel: '展开考试安排',
+            ),
+            builder: (context, states, icon) {
+              final pressed = states.contains(WidgetState.pressed);
+              final active =
+                  pressed ||
+                  states.contains(WidgetState.focused) ||
+                  states.contains(WidgetState.hovered);
+              return DecoratedBox(
+                key: const ValueKey('exam-arrow'),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: active
+                      ? IconTheme.of(context).color
+                            ?.withValues(alpha: pressed ? .16 : .09)
+                      : null,
+                ),
+                child: icon,
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+const _examArrowSize = 20.0;
 
 class HomeExamAgenda extends StatefulWidget {
   const HomeExamAgenda({
@@ -266,56 +495,93 @@ class HomeExamAgenda extends StatefulWidget {
   State<HomeExamAgenda> createState() => _HomeExamAgendaState();
 }
 
-class _HomeExamAgendaState extends State<HomeExamAgenda> {
-  bool expanded = false;
+class _HomeExamAgendaState extends State<HomeExamAgenda>
+    with SingleTickerProviderStateMixin {
+  late final _reveal = AnimationController(vsync: this);
+  bool _hasOpened = false;
+
+  @override
+  void dispose() {
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  Duration _duration(int milliseconds) {
+    final design = context.design;
+    if (WikiMotion.reduced(context) ||
+        design.transitions.forScene(MotionScene.cards) == PageEffect.none) {
+      return Duration.zero;
+    }
+    return design.transitions.duration(
+      Duration(
+        milliseconds: design.motion == MotionChoice.calm ? 170 : milliseconds,
+      ),
+    );
+  }
+
+  void expand() {
+    _hasOpened = true;
+    _reveal.animateTo(1, duration: _duration(310), curve: WikiMotion.ease);
+  }
+
+  void collapse() {
+    final duration = _duration(235);
+    // When closing from the last exam, the summary may already be above
+    // the viewport. Leave a visible summary exactly where it is.
+    Scrollable.ensureVisible(
+      context,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      duration: duration,
+      curve: WikiMotion.ease,
+    );
+    _reveal.animateBack(0, duration: duration, curve: WikiMotion.ease);
+  }
 
   @override
   void didUpdateWidget(HomeExamAgenda oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.exams == null) expanded = false;
+    if (widget.filter.visible(widget.exams ?? const [], widget.now).isEmpty) {
+      _hasOpened = false;
+      _reveal.reset();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final next = widget.filter.visible(widget.exams ?? const [], widget.now);
-    final open = expanded && next.isNotEmpty;
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (index, exam) in next.indexed) ...[
-          if (index > 0) const Divider(height: 1),
-          if (index == 0)
-            InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => setState(() => expanded = false),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: HomeExamRow(
-                      exam: exam,
-                      now: widget.now,
-                      detailed: true,
-                    ),
-                  ),
-                  const Icon(
-                    Icons.keyboard_arrow_up,
-                    size: 20,
-                    semanticLabel: '收起考试安排',
-                  ),
-                ],
-              ),
-            )
-          else
-            HomeExamRow(exam: exam, now: widget.now, detailed: true),
-        ],
-        if (next.length > 1)
-          Center(
-            child: TextButton(
-              onPressed: () => setState(() => expanded = false),
-              child: const Text('收起考试安排'),
+    final details = Material(
+      type: MaterialType.transparency,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, exam) in next.indexed) ...[
+            if (index > 0) const Divider(height: 1),
+            HomeExamRow(
+              exam: exam,
+              now: widget.now,
+              detailed: true,
+              countdown: index == 0
+                  ? AnimatedBuilder(
+                      animation: _reveal,
+                      child: ExamTimeBadge(
+                        exam.startsAt!.difference(widget.now),
+                        zone: ColorZone.exams,
+                      ),
+                      builder: (_, badge) => Transform.translate(
+                        offset:
+                            const Offset(-_examArrowSize, 0) *
+                            (1 - _reveal.value),
+                        child: badge,
+                      ),
+                    )
+                  : null,
             ),
+          ],
+          Center(
+            child: TextButton(onPressed: collapse, child: const Text('收起考试安排')),
           ),
-      ],
+        ],
+      ),
     );
     final pendingTime =
         widget.exams?.where((exam) => exam.startsAt == null).length ?? 0;
@@ -327,12 +593,12 @@ class _HomeExamAgendaState extends State<HomeExamAgenda> {
               alignment: Alignment.centerLeft,
               child: widget.syncing && pendingTime == 0
                   ? widget.progress ??
-                        const DelayedLoading(child: Text('正在同步考试安排…'))
+                        const DelayedLoading(child: ArchiveText('正在同步考试安排…'))
                   : widget.failed && !widget.syncing
                   ? TextButton.icon(
                       onPressed: widget.onRetry,
                       icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('同步失败，点击重试'),
+                      label: const ArchiveText('同步失败，点击重试'),
                     )
                   : (widget.exams == null || !widget.known) && pendingTime == 0
                   ? const SizedBox.shrink()
@@ -349,32 +615,29 @@ class _HomeExamAgendaState extends State<HomeExamAgenda> {
                       ),
                     ),
             )
-          : InkWell(
-              onTap: () => setState(() => expanded = true),
-              borderRadius: BorderRadius.circular(10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: HomeExamRow(
-                      exam: next.first,
-                      now: widget.now,
-                      summaryCount: next.length,
-                    ),
-                  ),
-                  const Icon(
-                    Icons.keyboard_arrow_down,
-                    size: 20,
-                    semanticLabel: '展开考试安排',
-                  ),
-                ],
+          : _ExamToggle(
+              onTap: expand,
+              child: HomeExamRow(
+                exam: next.first,
+                now: widget.now,
+                summaryCount: next.length,
               ),
             ),
     );
-    return WikiSwap(
-      key: const ValueKey('home-exam-content'),
-      showSecond: open,
-      first: summary,
-      second: details,
+    return ArchiveMotionScope(
+      animation: kAlwaysCompleteAnimation,
+      enabled: false,
+      child: AnimatedBuilder(
+        animation: _reveal,
+        child: details,
+        builder: (context, rows) => WikiDisclosure(
+          key: const ValueKey('home-exam-content'),
+          progress: _reveal.value,
+          closedHeight: height,
+          summary: summary,
+          details: _hasOpened ? rows! : const SizedBox.shrink(),
+        ),
+      ),
     );
   }
 }
@@ -385,10 +648,12 @@ class HomeExamRow extends StatelessWidget {
     required this.now,
     this.summaryCount,
     this.detailed = false,
+    this.countdown,
     super.key,
   });
   final int? summaryCount;
   final bool detailed;
+  final Widget? countdown;
 
   final ScheduledExam exam;
   final DateTime now;
@@ -405,12 +670,13 @@ class HomeExamRow extends StatelessWidget {
     );
     if (detailed) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: EdgeInsets.only(top: countdown == null ? 8 : 4, bottom: 8),
         child: ExamDetails(
           exam: exam,
           now: now,
           tones: tones,
           zone: ColorZone.exams,
+          countdown: countdown,
         ),
       );
     }
@@ -449,7 +715,11 @@ class HomeExamRow extends StatelessWidget {
         if (compact && summaryCount! > 1)
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text('共 $summaryCount 场', style: secondary, maxLines: 1),
+            child: ArchiveText(
+              '共 $summaryCount 场',
+              style: secondary,
+              maxLines: 1,
+            ),
           ),
       ],
     );
@@ -457,7 +727,7 @@ class HomeExamRow extends StatelessWidget {
       fit: BoxFit.scaleDown,
       child: ExamTimeBadge(start.difference(now), zone: ColorZone.exams),
     );
-    final dateLabel = Text(
+    final dateLabel = ArchiveText(
       '$date $time',
       textAlign: TextAlign.end,
       style: tones.accentChanged
@@ -515,11 +785,12 @@ class TodayPeriodRow extends StatelessWidget {
     required this.accent,
     required this.next,
     this.inClass = false,
+    this.compact = false,
   });
   final Lesson lesson;
   final String sections;
-  final int now;
-  final bool next, inClass;
+  final int? now;
+  final bool next, inClass, compact;
   final Color accent;
   final String? start, end;
   @override
@@ -531,12 +802,14 @@ class TodayPeriodRow extends StatelessWidget {
     final teacher = lesson.data['teacher']?.toString().trim() ?? '';
     final place = lesson.timetablePlace;
     final startMinute = clockMinutes(start), endMinute = clockMinutes(end);
-    final active = periodInProgress(startMinute, endMinute, now);
-    final finished = endMinute != null && now >= endMinute;
-    final until = startMinute == null ? null : startMinute - now;
+    final now = this.now;
+    final active = now != null && periodInProgress(startMinute, endMinute, now);
+    final finished = now != null && endMinute != null && now >= endMinute;
+    final until = startMinute == null || now == null ? null : startMinute - now;
     final focus =
         active ||
-        (!inClass &&
+        (now != null &&
+            !inClass &&
             next &&
             startMinute != null &&
             endMinute != null &&
@@ -603,7 +876,7 @@ class TodayPeriodRow extends StatelessWidget {
 
     if (WikiStyle.classic(context)) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: EdgeInsets.symmetric(vertical: compact ? 4 : 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -622,7 +895,7 @@ class TodayPeriodRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  ArchiveText(
                     hasTime ? start! : sections,
                     style: TextStyle(
                       color: finished ? colors.onSurfaceVariant : accent,
@@ -630,7 +903,7 @@ class TodayPeriodRow extends StatelessWidget {
                     ),
                   ),
                   if (hasTime)
-                    Text(
+                    ArchiveText(
                       end!,
                       style: TextStyle(color: colors.onSurfaceVariant),
                     ),
@@ -670,7 +943,7 @@ class TodayPeriodRow extends StatelessWidget {
     final font = Theme.of(context).textTheme;
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: design.spacing(10),
+        vertical: design.spacing(compact ? 5 : 10),
         horizontal: 10,
       ),
       decoration: BoxDecoration(
@@ -696,7 +969,7 @@ class TodayPeriodRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  ArchiveText(
                     hasTime ? start! : sections,
                     style: font.titleMedium?.copyWith(
                       color: focus
@@ -709,7 +982,7 @@ class TodayPeriodRow extends StatelessWidget {
                     ),
                   ),
                   if (hasTime)
-                    Text(
+                    ArchiveText(
                       end!,
                       style: font.bodySmall?.copyWith(
                         color: focus
@@ -729,7 +1002,7 @@ class TodayPeriodRow extends StatelessWidget {
                 if (stacked)
                   FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(
+                    child: ArchiveText(
                       hasTime ? '$start–$end' : sections,
                       style: font.labelMedium?.copyWith(
                         color: focus

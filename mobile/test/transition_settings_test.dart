@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/academic.dart';
+import 'package:wust_wiki/archive_motion.dart';
 import 'package:wust_wiki/blog_surface.dart';
 import 'package:wust_wiki/campus_directory.dart';
 import 'package:wust_wiki/main.dart';
@@ -54,11 +55,31 @@ Future<void> scrollTo(WidgetTester t, Finder target, {bool up = false}) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('旧偏好跟随界面，场景覆盖和图案独立保存，损坏值安全回退', () {
+  test('默认经典翻页，旧版跟随界面迁移，所有新选择可独立还原', () {
+    expect(const WikiDesign().transitions.effect, PageEffect.turn);
+    final migrated = WikiDesign.restore(
+      '{"transitions":{"effect":"automatic","speed":1.5,"scenes":{"cards":"none"}}}',
+    ).transitions;
+    expect(migrated.effect, PageEffect.turn);
+    expect(migrated.speed, 1.5);
+    expect(migrated.forScene(MotionScene.cards), PageEffect.none);
+    for (final effect in PageEffect.values) {
+      final saved = WikiDesign(transitions: MotionPreferences(effect: effect));
+      expect(WikiDesign.restore(saved.encode()).transitions.effect, effect);
+      if (effect != PageEffect.automatic) {
+        expect(
+          MotionPreferences.restore({'effect': effect.name}).effect,
+          effect,
+        );
+      }
+    }
+  });
+
+  test('旧偏好中的场景覆盖和图案独立保存，损坏值安全回退', () {
     final old = WikiDesign.restore(
       '{"motion":"calm","seed":123,"density":"compact"}',
     );
-    expect(old.transitions.effect, PageEffect.automatic);
+    expect(old.transitions.effect, PageEffect.turn);
     expect(old.showCampusLeading(true), isFalse);
     expect(old.showCampusWatermark(true), isTrue);
     expect(old.showCampusLeading(false), isTrue);
@@ -101,7 +122,7 @@ void main() {
     expect(invalid.seed, 42);
     expect(invalid.campusLeading, isNull);
     expect(invalid.campusWatermark, isNull);
-    expect(invalid.transitions.effect, PageEffect.automatic);
+    expect(invalid.transitions.effect, PageEffect.turn);
     expect(invalid.transitions.scenes, {MotionScene.tabs: PageEffect.none});
     expect(invalid.transitions.disabledGlass, {GlassArea.press});
     expect(invalid.transitions.speed, .5);
@@ -147,7 +168,6 @@ void main() {
   Future<void> editor(WidgetTester t) async {
     await t.tapAt(t.getCenter(tab(3)));
     await t.pumpAndSettle();
-    await tap(t, find.text('设置'));
     await tap(t, key('open-design'));
   }
 
@@ -176,7 +196,7 @@ void main() {
       expect(prefs['wikiDesign'], isNull);
     }
     await tap(t, key('effect-turn'));
-    await t.tapAt(t.getCenter(find.bySemanticsIdentifier('preview-slot-2')));
+    await t.tapAt(t.getCenter(find.bySemanticsIdentifier('preview-slot-3')));
     await t.pumpAndSettle();
     expect(
       find.descendant(
@@ -218,7 +238,146 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('平板校园搜索与左栏分类各自保留，变窄后恢复原导航入口', (t) async {
+    await start(t, size: const Size(1280, 800));
+    await t.tapAt(t.getCenter(tab(2)));
+    await t.pumpAndSettle();
+    final pane = key('campus-navigation');
+    final field = find.descendant(of: pane, matching: find.byType(TextField));
+    expect(t.getRect(field).left, greaterThan(640));
+    Finder result(String label) => find.descendant(
+      of: find.descendant(of: pane, matching: find.byType(ListTile)),
+      matching: find.text(label),
+    );
+    await t.enterText(field, '座位预约');
+    await t.pumpAndSettle();
+    expect(result('座位预约'), findsOneWidget);
+    expect(find.text('本科教务系统'), findsNothing);
+    await tap(t, find.text('学习').first);
+    expect(find.text('学业服务'), findsOneWidget);
+    expect(t.widget<TextField>(field).controller!.text, '座位预约');
+    await t.tapAt(t.getCenter(tab(3)));
+    await t.pumpAndSettle();
+    await t.tapAt(t.getCenter(tab(2)));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(field).controller!.text, '座位预约');
+    t.view.physicalSize = const Size(600, 960);
+    await t.pumpAndSettle();
+    expect(pane, findsNothing);
+    expect(find.text('武科大导航'), findsOneWidget);
+    await tap(t, find.text('武科大导航'));
+    expect(find.text('搜索导航'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    t.view.physicalSize = const Size(1280, 800);
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(field).controller!.text, '座位预约');
+    expect(find.text('学业服务'), findsOneWidget);
+    await tap(t, find.byTooltip('清空搜索'));
+    expect(find.text('本科教务系统'), findsOneWidget);
+    await t.enterText(field, '查课表');
+    await t.pumpAndSettle();
+    await tap(t, result('查课表'));
+    expect(find.byTooltip('课表设置'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('横屏个人页直接保存主题与旧版开关，转竖屏沿用同一份设置', (t) async {
+    await start(t, size: const Size(1024, 768));
+    await t.tapAt(t.getCenter(tab(3)));
+    await t.pumpAndSettle();
+    expect(find.text('设置'), findsNothing);
+    expect(
+      t.getCenter(key('open-design')).dx,
+      lessThan(t.getCenter(key('profile-settings')).dx),
+    );
+    await tap(t, find.text('深色'));
+    expect(prefs['theme'], 'dark');
+    await tap(t, find.text('使用旧版界面'));
+    expect(prefs['classicStyle'], isTrue);
+    expect(key('profile-settings'), findsOneWidget);
+    expect(key('wiki-glass-setting'), findsNothing);
+    t.view.physicalSize = const Size(600, 960);
+    await t.pumpAndSettle();
+    expect(key('profile-settings'), findsNothing);
+    await tap(t, find.text('设置'));
+    expect(Theme.of(t.element(find.text('主题'))).brightness, Brightness.dark);
+    await tap(t, find.text('使用旧版界面'));
+    expect(prefs['classicStyle'], isFalse);
+    expect(key('wiki-glass-setting'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('横屏样式五个分栏可操作，底栏预览唯一，动效改动可丢弃', (t) async {
+    await start(t, size: const Size(1280, 800));
+    await editor(t);
+    final preview = key('design-overview');
+    expect(t.getCenter(preview).dx, lessThan(640));
+    await tap(t, key('sample-brightness'));
+    expect(find.byTooltip('预览浅色'), findsOneWidget);
+    for (final label in ['分区', '布局', '底栏']) {
+      await tap(t, find.text(label));
+      expect(preview, findsOneWidget);
+      expect(
+        find.descendant(of: preview, matching: find.text('大学英语')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: preview, matching: find.byType(WikiGlassDock)),
+        findsOneWidget,
+      );
+    }
+    await tap(t, key('dock-remove-wallet'));
+    expect(key('dock-replace-wallet'), findsNothing);
+    await tap(t, find.text('动效'));
+    expect(key('motion-panes'), findsOneWidget);
+    expect(t.getCenter(key('effect-slide')).dx, lessThan(640));
+    expect(t.getCenter(key('scene-tabs')).dx, greaterThan(640));
+    await tap(t, key('effect-slide'));
+    await tap(t, key('scene-pages'));
+    await tap(t, key('motion-choice-PageEffect.fade'));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(prefs['wikiDesign'], isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final classic in [false, true]) {
+    testWidgets('校园切换学习分类共享从左到右的显现，回到标签仍保留选择 classic=$classic', (t) async {
+      prefs['classicStyle'] = classic;
+      await start(t, size: const Size(1024, 768));
+      await t.tapAt(t.getCenter(tab(2)));
+      await t.pumpAndSettle();
+      await t.tap(find.text('学习').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 90));
+      ArchiveRevealRender clip(String title) =>
+          t.renderObject<ArchiveRevealRender>(
+            find.ancestor(
+              of: find.text(title),
+              matching: find.byType(ArchiveReveal),
+            ),
+          );
+      final courses = clip('课程安排');
+      final grades = clip('成绩与绩点');
+      expect(grades.animation, same(courses.animation));
+      expect(grades.viewport.height, grades.size.height);
+      expect(grades.viewport.width, inExclusiveRange(0, grades.size.width));
+      await t.pumpAndSettle();
+      expect(grades.progress, 1);
+      await t.tapAt(t.getCenter(tab(3)));
+      await t.pumpAndSettle();
+      expect(key('profile-columns'), findsOneWidget);
+      await t.tapAt(t.getCenter(tab(2)));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 90));
+      expect(clip('成绩与绩点').progress, inExclusiveRange(0, 1));
+      await t.pumpAndSettle();
+      expect(find.text('学业服务'), findsOneWidget);
+      expect(find.text('校园生活'), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('校园四种组合只产生一个可用的飞行图标，窄屏大字号 classic=$classic', (t) async {
       prefs['classicStyle'] = classic;
       for (final lead in [true, false]) {
@@ -272,7 +431,7 @@ void main() {
       await t.pumpAndSettle();
       expect(
         WikiDesign.restore(prefs['wikiDesign']).transitions.effect,
-        PageEffect.automatic,
+        PageEffect.turn,
       );
       await t.pumpWidget(const SizedBox.shrink());
     });

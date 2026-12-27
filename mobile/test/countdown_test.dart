@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/academic.dart';
+import 'package:wust_wiki/archive_motion.dart';
 import 'package:wust_wiki/countdown.dart';
 import 'package:wust_wiki/home_agenda.dart';
 
@@ -18,6 +19,13 @@ class _CountdownStore extends AcademicStore {
     bool force = false,
   }) async {}
 }
+
+// SelectionArea may add a mouse region above Text. Measure the rendered
+// paragraph itself, regardless of whether this row supports copying.
+RenderParagraph paragraph(WidgetTester t, String text) =>
+    t.renderObject<RenderParagraph>(
+      find.descendant(of: find.text(text), matching: find.byType(RichText)),
+    );
 
 void main() {
   testWidgets('短标题、长标题、待定和已开考的时间都靠同一右边缘', (t) async {
@@ -49,6 +57,7 @@ void main() {
                         'fields': [
                           {'name': '时间', 'value': time},
                           {'name': '场地', 'value': '教学楼 201'},
+                          if (subject == '高数') {'name': '座位号', 'value': '12'},
                         ],
                       }),
                       now: now,
@@ -59,6 +68,11 @@ void main() {
           ),
         );
         await t.pumpAndSettle();
+        final seat = paragraph(t, '座位 12');
+        final boxes = seat.getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 5),
+        );
+        expect(boxes.map((box) => box.top).toSet(), hasLength(1));
         for (final field in [
           '09:00~11:00',
           '14:10–15:50',
@@ -139,6 +153,91 @@ void main() {
     }
   });
 
+  testWidgets('首页展开后隐藏箭头，倒计时靠右，复用明细且不横向揭字', (t) async {
+    final now = DateTime.utc(2026, 12, 21);
+    const hours = ['09:00~11:00', '14:00~15:30', '10:00~12:00'];
+    final records = [
+      for (final (i, time) in hours.indexed)
+        ScheduledExam.fromRow({
+          'title': ['高等数学', '线性代数', '计算机科学与技术专业综合实践能力测试'][i],
+          'fields': [
+            {'name': '时间', 'value': '2026-12-${22 + i} $time'},
+            {'name': '场地', 'value': '教学楼 10$i'},
+          ],
+        }),
+    ];
+    for (final scale in [1.0, 2.0]) {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 1500);
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      Future<void> show(List<ScheduledExam> exams) => t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                ArchiveBatch(
+                  child: HomeExamAgenda(now: now, syncing: false, exams: exams),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await show(records);
+      await t.pumpAndSettle();
+      final details = find.text(hours.last, skipOffstage: false);
+      expect(details, findsNothing);
+      await t.tap(find.text('共 3 场'));
+      await t.pump();
+      await t.pumpAndSettle();
+      final saved = t.element(details);
+      final originalRow = t.widget(find.byType(ExamDetails).last);
+      expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(HomeExamAgenda),
+          matching: find.byType(ArchiveReveal),
+        ),
+        findsNothing,
+      );
+      for (final time in hours) {
+        expect(t.getTopRight(find.text(time)).dx, closeTo(320, .1));
+      }
+      for (final badge in find.byType(ExamTimeBadge).evaluate()) {
+        expect(t.getTopRight(find.byWidget(badge.widget)).dx, closeTo(320, .1));
+      }
+      await t.tap(find.text('收起考试安排'));
+      await t.pumpAndSettle();
+      expect(find.text(hours.last), findsNothing);
+      expect(t.element(details), same(saved));
+      await t.tap(find.text('共 3 场'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      expect(t.element(details), same(saved));
+      expect(
+        find.descendant(
+          of: find.byType(HomeExamAgenda),
+          matching: find.byType(ArchiveReveal),
+        ),
+        findsNothing,
+      );
+      expect(t.widget(find.byType(ExamDetails).last), same(originalRow));
+      await t.pumpAndSettle();
+      await show([records.first]);
+      await t.pumpAndSettle();
+      expect(details, findsNothing);
+      expect(find.text(hours.first), findsOneWidget);
+      await show([]);
+      await t.pumpAndSettle();
+      expect(find.text(hours.first, skipOffstage: false), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('首页只有一场考试也能展开到完整日期和起止时间，再平滑收回', (t) async {
     await t.pumpWidget(
       MaterialApp(
@@ -165,16 +264,47 @@ void main() {
     final panel = find.byKey(const ValueKey('home-exam-content'));
     final collapsed = t.getSize(panel).height;
     expect(find.text('12月24日 13:00'), findsOneWidget);
-    await t.tap(find.text('高等数学'));
+    final arrow = find.byIcon(Icons.keyboard_arrow_down);
+    final hold = await t.startGesture(t.getCenter(arrow));
+    await t.pump(const Duration(milliseconds: 120));
+    await t.pump(const Duration(milliseconds: 120));
+    final touch = t.widget<InkWell>(
+      find.ancestor(of: arrow, matching: find.byType(InkWell)).first,
+    );
+    expect(touch.splashFactory, same(NoSplash.splashFactory));
+    expect(
+      touch.overlayColor?.resolve({WidgetState.pressed}),
+      Colors.transparent,
+    );
+    final spot = t.widget<DecoratedBox>(
+      find.byKey(const ValueKey('exam-arrow')),
+    );
+    expect((spot.decoration as BoxDecoration).shape, BoxShape.circle);
+    final start = t.getTopRight(find.byType(ExamTimeBadge)).dx;
+    await hold.up();
     await t.pump();
     await t.pump(const Duration(milliseconds: 60));
     final middle = t.getSize(panel).height;
+    final moving = t.getTopRight(find.byType(ExamTimeBadge)).dx;
+    expect(moving, inExclusiveRange(start, 340));
+    expect(arrow, findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
+    expect(find.byType(WikiSwap), findsNothing);
     await t.pumpAndSettle();
     expect(find.text('13:00~14:40'), findsOneWidget);
     expect(find.text('2026年12月24日'), findsOneWidget);
     expect(middle, inExclusiveRange(collapsed, t.getSize(panel).height));
+    expect(t.getTopRight(find.byType(ExamTimeBadge)).dx, closeTo(340, .01));
+    final full = t.getSize(panel).height;
     await t.tap(find.text('高等数学'));
     await t.pumpAndSettle();
+    expect(t.getSize(panel).height, full);
+    await t.tap(find.text('收起考试安排'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 60));
+    expect(t.getSize(panel).height, inExclusiveRange(collapsed, full));
+    await t.pumpAndSettle();
+    expect(arrow, findsOneWidget);
     expect(t.getSize(panel).height, closeTo(collapsed, .01));
   });
 
@@ -230,7 +360,7 @@ void main() {
       );
       await t.pumpAndSettle();
       for (final s in ['线性代数', '已开考 1 门', '2 门待考', '1 门时间待确认', '已到时间', '分钟']) {
-        final p = t.renderObject<RenderParagraph>(find.text(s));
+        final p = paragraph(t, s);
         final boxes = p.getBoxesForSelection(
           TextSelection(baseOffset: 0, extentOffset: s.length),
         );
@@ -266,10 +396,14 @@ void main() {
       await t.pumpAndSettle();
       expect(mid, greaterThan(start));
       expect(mid, lessThan(t.getSize(pane).height));
-      expect(find.text('计算机基础'), findsOneWidget);
+      final past = t.element(find.text('计算机基础'));
       await t.tap(header);
       await t.pumpAndSettle();
       expect(find.text('计算机基础'), findsNothing);
+      expect(t.element(find.text('计算机基础', skipOffstage: false)), same(past));
+      await t.tap(header);
+      await t.pumpAndSettle();
+      expect(t.element(find.text('计算机基础')), same(past));
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     }

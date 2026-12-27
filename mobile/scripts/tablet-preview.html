@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>武科大 Wiki · 平板横屏预览 2078</title>
+<style>
+  :root { color-scheme:light; --paper:#f5f7fc; --ink:#182334; --faint:#5b6476; --line:#d6dfea; --accent:#214cc8; --active:#dfe9ff; --surface:white }
+  :root[data-tone=dark] { color-scheme:dark; --paper:#10141c; --ink:#eef3ff; --faint:#aab6cd; --line:#334056; --accent:#aac4ff; --active:#23375e; --surface:#1b2230 }
+  * { box-sizing:border-box }
+  body { background:var(--paper);color:var(--ink);max-width:1780px;margin:auto;padding:clamp(12px,2.4vw,40px);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif }
+  h1,h2,h3,p { margin:0 }
+  h1 { font-size:clamp(20px,2vw,26px);letter-spacing:-.02em }
+  h2 { font-size:19px }
+  h3 { font-size:14px;color:var(--faint);padding:14px 12px 5px }
+  header,.line,footer,.nav,.modes { display:flex;align-items:center;gap:10px;flex-wrap:wrap }
+  header,footer,.line { justify-content:space-between }
+  header { padding-bottom:20px }
+  p,output,small { color:var(--faint);font-size:13px }
+  input,button,select { font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 14px;min-height:42px }
+  input,select { min-width:0 }
+  input { width:100% }
+  select,button { cursor:pointer }
+  :focus-visible { outline:3px solid var(--accent);outline-offset:2px }
+  button:hover { color:var(--accent) }
+  button[aria-pressed=true],button[aria-current=true] { background:var(--active);color:var(--accent);border-color:transparent;font-weight:650 }
+  main { display:grid;grid-template-columns:224px minmax(0,1fr);gap:24px }
+  aside { display:flex;flex-direction:column;min-height:0;gap:8px }
+  #index { height:clamp(470px,48vw,900px);overflow:auto;scrollbar-width:thin;padding:0 4px 4px 0 }
+  #index button { display:block;border:none;background:transparent;text-align:left;width:100%;padding:8px 12px;min-height:39px }
+  #index button[hidden] { display:none }
+  #index button:hover { background:var(--surface) }
+  #index button[aria-current=true] { background:var(--active) }
+  #index h3:first-child { padding-top:6px }
+  #compact { display:none }
+  article { min-width:0 }
+  .nav button { border-radius:24px;height:40px;padding:6px 16px }
+  .nav output { min-width:62px;text-align:center;font-variant-numeric:tabular-nums }
+  #screen { display:block;width:100%;height:auto;aspect-ratio:1.6;border-radius:18px;object-fit:contain;background:transparent;box-shadow:0 0 0 1px var(--line);cursor:zoom-in }
+  figure { margin:15px 1px 16px;overflow:auto }
+  figure[data-zoom=true] #screen { width:auto;min-width:100%;max-width:none;cursor:zoom-out }
+  @media(max-width:880px) {
+    main { display:flex;flex-direction:column;gap:14px }
+    #index,aside { display:none }
+    #compact { display:block;width:100% }
+    .nav { gap:6px }
+    .nav button { padding:6px 12px }
+    #screen { border-radius:11px }
+    .line { align-items:center }
+    h2 { font-size:17px }
+  }
+  @media(max-width:480px) { .modes { width:100% } select { flex:1 } .nav { width:100%;justify-content:space-between } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>武科大 Wiki · 平板横屏</h1>
+    <p id="info">安卓预览 2078</p>
+  </div>
+  <div class="modes">
+    <select id="look" aria-label="界面风格">
+      <option value="liquid">交互玻璃</option>
+      <option value="expressive">Material 3 Expressive</option>
+      <option value="classic">经典界面</option>
+    </select>
+    <button id="light" aria-pressed="true">浅色</button>
+    <button id="dark" aria-pressed="false">深色</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <input id="query" type="search" aria-label="查找页面" placeholder="查找页面">
+    <nav id="index" aria-label="页面目录"></nav>
+  </aside>
+  <select id="compact" aria-label="选择页面"></select>
+  <article>
+    <div class="line">
+      <h2 id="title" aria-live="polite"></h2>
+      <div class="nav">
+        <button id="prev" aria-label="上一张">←</button>
+        <output id="count"></output>
+        <button id="next" aria-label="下一张">→</button>
+      </div>
+    </div>
+    <figure id="stage"><img id="screen" alt="" tabindex="0" role="button" aria-pressed="false"></figure>
+    <footer>
+      <small>1280 × 800 逻辑像素 · Flutter 实绘 · 模拟数据</small>
+      <small>点击图片查看原图，用左右方向键翻页</small>
+    </footer>
+  </article>
+</main>
+<script>
+const screens = /*SCREENS*/[];
+const el = id => document.getElementById(id);
+const entries = new Map(screens.map((p, i) => [p.key, i]));
+const buttons = [];
+const params = new URLSearchParams(location.hash.slice(1));
+let current = entries.get(params.get('page')) ?? 0;
+let tone = params.get('tone') === 'dark' ? 'dark' : 'light';
+if (['classic','expressive','liquid'].includes(params.get('look'))) el('look').value = params.get('look');
+let group;
+for (const [i, page] of screens.entries()) {
+  if (!group || group.label !== page.group) {
+    group = document.createElement('optgroup');
+    group.label = page.group;
+    el('compact').append(group);
+    const heading = document.createElement('h3');
+    heading.textContent = page.group;
+    el('index').append(heading);
+  }
+  group.append(new Option(page.label, i));
+  const b = document.createElement('button');
+  b.textContent = page.label;
+  b.onclick = () => show(i);
+  buttons.push(b);
+  el('index').append(b);
+}
+el('info').textContent = '安卓预览 2078 · ' + screens.length + ' 个页面与操作状态';
+function zoom(on) {
+  el('stage').dataset.zoom = String(on);
+  el('screen').setAttribute('aria-pressed', String(on));
+}
+function show(index, reveal = false) {
+  current = index;
+  const page = screens[index], look = el('look').value;
+  const list = buttons.filter(b => !b.hidden);
+  const position = list.indexOf(buttons[index]);
+  el('title').textContent = page.label;
+  el('count').textContent = !list.length ? '无匹配' : (position + 1) + ' / ' + list.length;
+  el('compact').value = index;
+  document.documentElement.dataset.tone = tone;
+  for (const mode of ['light','dark']) el(mode).setAttribute('aria-pressed',String(tone === mode));
+  buttons.forEach((b, i) => b.setAttribute('aria-current',String(i === index)));
+  zoom(false);
+  const image = el('screen');
+  image.alt = page.label + ' · ' + el('look').selectedOptions[0].text + ' · ' + el(tone).textContent;
+  image.src = page[look + '-' + tone];
+  if (reveal) buttons[index].scrollIntoView({block:'nearest'});
+  try {
+    history.replaceState(null, '', '#' + new URLSearchParams({page:page.key,look,tone}));
+  } catch {}
+}
+function move(delta) {
+  const visible = screens.map((_,i) => i).filter(i => !buttons[i].hidden);
+  if (!visible.length) return;
+  show(visible[(visible.indexOf(current) + delta + visible.length) % visible.length],true);
+}
+function filter() {
+  const term = el('query').value.trim().toLowerCase();
+  let first = -1;
+  for (const [i, page] of screens.entries()) {
+    buttons[i].hidden = !(page.group + page.label + page.key).toLowerCase().includes(term);
+    if (!buttons[i].hidden && first === -1) first = i;
+  }
+  for (const heading of el('index').querySelectorAll('h3')) {
+    heading.hidden = !screens.some((p,i) => p.group === heading.textContent && !buttons[i].hidden);
+  }
+  if (first < 0) el('count').textContent = '无匹配';
+  else show(buttons[current].hidden ? first : current);
+}
+el('look').onchange = () => show(current);
+for (const mode of ['light','dark']) el(mode).onclick = () => { tone = mode; show(current); };
+el('compact').onchange = () => {
+  current = Number(el('compact').value);
+  el('query').value = '';
+  filter();
+};
+el('query').oninput = filter;
+el('prev').onclick = () => move(-1);
+el('next').onclick = () => move(1);
+el('screen').onclick = () => zoom(el('stage').dataset.zoom !== 'true');
+document.addEventListener('keydown', event => {
+  if (event.target.matches('input,select') || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.key === 'ArrowLeft') move(-1);
+  if (event.key === 'ArrowRight') move(1);
+  if (event.key === 'Escape') zoom(false);
+  if (event.target === el('screen') && ['Enter',' '].includes(event.key)) {
+    event.preventDefault();
+    el('screen').click();
+  }
+});
+show(current,true);
+</script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import 'responsive_layout.dart';
 import 'week_menu.dart';
 import 'balanced_text.dart';
 import 'school_operation_status.dart';
@@ -101,6 +102,7 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
   }
 
   int? chosen;
+  int weekVisit = 0;
   double drag = 0;
   bool picking = false;
   FoundationProgress? syncProgress;
@@ -224,6 +226,7 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
     final previous = chosen ?? current, next = selection ?? current;
     setState(() {
       chosen = selection;
+      if (swipe == null && previous != next) weekVisit++;
       picking = false;
     });
     moveStrip(false);
@@ -289,7 +292,12 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
     final colors = Theme.of(context).colorScheme;
     final start = store.courseWeekStart(week);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final axis = MediaQuery.sizeOf(context).width < 350 ? 40.0 : 45.0;
+    final wide = WikiPageWidth.wide(context);
+    final axis = wide
+        ? 56.0
+        : MediaQuery.sizeOf(context).width < 350
+        ? 40.0
+        : 45.0;
     final titleBar = context.design.resolve(
       ColorZone.weekBar,
       colors,
@@ -317,8 +325,7 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
     final subtitle = ArchivePart(
       start: .24,
       end: .94,
-      axis: ArchiveRevealAxis.vertical,
-      travel: const Offset(0, 5),
+      travel: const Offset(-5, 0),
       child: BalancedText(headerSubtitle, style: headerStyle),
     );
     return Column(
@@ -521,7 +528,7 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Text(
+                            child: ArchiveText(
                               store.schedule == null
                                   ? store.syncingSchedule || syncing
                                         ? '正在同步课表…'
@@ -596,8 +603,8 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
                   final reduced = MediaQuery.disableAnimationsOf(context);
                   final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
                   final unit = math.max(
-                    (bounds.maxHeight / 10).clamp(54.0, 83.0),
-                    55.0 * scale.clamp(1.0, 1.65),
+                    (bounds.maxHeight / 10).clamp(wide ? 42.0 : 54.0, 83.0),
+                    (wide ? 42.0 : 55.0) * scale.clamp(1.0, 1.65),
                   );
                   Widget columns(int page) => Row(
                     children: [
@@ -765,7 +772,14 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
                                             dragOffset,
                                           ]),
                                           child: RepaintBoundary(
-                                            child: columns(week),
+                                            child: ArchiveBatch(
+                                              revision: (
+                                                weekVisit,
+                                                store.scheduleRevision,
+                                                store.campus,
+                                              ),
+                                              child: columns(week),
+                                            ),
                                           ),
                                           builder: (_, child) {
                                             final progress = Curves.easeOutCubic
@@ -866,8 +880,8 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
     for (final l in lessons)
       ListTile(
         leading: const Icon(Icons.event_note_outlined),
-        title: Text(l.name),
-        subtitle: Text(
+        title: ArchiveText(l.name),
+        subtitle: ArchiveText(
           '排课时间待确认 · ${l.data['weeks'] ?? ''} ${l.timetablePlace}',
         ),
         trailing: IconButton(
@@ -881,7 +895,7 @@ class _WeekState extends State<WeekPage> with TickerProviderStateMixin {
     for (final n in notes)
       ListTile(
         leading: const Icon(Icons.notes_outlined),
-        title: Text(n.toString()),
+        title: ArchiveText(n.toString()),
       ),
   ];
 }
@@ -909,7 +923,7 @@ class _DateHeader extends StatelessWidget {
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
+                child: ArchiveText(
                   start != null ? '${start!.month}月' : '节次',
                   maxLines: 1,
                   style: TextStyle(
@@ -962,7 +976,7 @@ class _DateHeader extends StatelessWidget {
                           children: [
                             FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Text(
+                              child: ArchiveText(
                                 _days[d],
                                 style: TextStyle(
                                   color: col,
@@ -974,7 +988,7 @@ class _DateHeader extends StatelessWidget {
                             if (date != null)
                               FittedBox(
                                 fit: BoxFit.scaleDown,
-                                child: Text(
+                                child: ArchiveText(
                                   '${date.month}/${date.day}',
                                   style: TextStyle(
                                     color: active ? col : c.onSurfaceVariant,
@@ -1009,12 +1023,12 @@ class _TimeRange extends StatelessWidget {
     final c = Theme.of(context).colorScheme;
     Widget label(String value) => FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(
+      child: ArchiveText(
         value,
         maxLines: 1,
         style: TextStyle(
           color: c.onSurfaceVariant,
-          fontSize: 11,
+          fontSize: WikiPageWidth.wide(context) ? 13 : 11,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -1146,7 +1160,7 @@ class _WeekPickerState extends State<_WeekPicker> {
                             Flexible(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
-                                child: Text(
+                                child: ArchiveText(
                                   '第 $n 周',
                                   style: TextStyle(
                                     fontSize: 12,
@@ -1534,7 +1548,7 @@ class _CourseDetails extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 14),
-            if (lessons.isEmpty) const Text('当天没有已安排的课程'),
+            if (lessons.isEmpty) const ArchiveText('当天没有已安排的课程'),
             for (final l in lessons)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -1605,7 +1619,7 @@ class _CourseDetails extends StatelessWidget {
                                   horizontal: 10,
                                   vertical: 5,
                                 ),
-                                child: Text(
+                                child: ArchiveText(
                                   l.weeks!.contains(week) ? '本周' : '其他周',
                                   style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(
@@ -1668,7 +1682,7 @@ class _CourseDetails extends StatelessWidget {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                ArchiveText(
                                   e.key,
                                   style: TextStyle(color: c.onSurfaceVariant),
                                 ),
@@ -1685,13 +1699,13 @@ class _CourseDetails extends StatelessWidget {
                                 onPressed: () =>
                                     Navigator.pop(context, (l, false)),
                                 icon: const Icon(Icons.add, size: 18),
-                                label: const Text('添加上课时间'),
+                                label: const ArchiveText('添加上课时间'),
                               ),
                               if (l is PersonalLesson)
                                 TextButton(
                                   onPressed: () =>
                                       Navigator.pop(context, (l, true)),
-                                  child: const Text('编辑时段'),
+                                  child: const ArchiveText('编辑时段'),
                                 ),
                             ],
                           ),

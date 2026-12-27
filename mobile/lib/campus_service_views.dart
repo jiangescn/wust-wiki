@@ -1,4 +1,7 @@
+import 'responsive_layout.dart';
+
 import 'package:flutter/material.dart';
+
 import 'wiki_motion.dart';
 
 import 'academic.dart' show Json;
@@ -44,11 +47,11 @@ class _LibraryCirculationState extends State<LibraryCirculation> {
           segments: [
             ButtonSegment(
               value: false,
-              label: Text('借阅中 ${widget.current['total']}'),
+              label: ArchiveText('借阅中 ${widget.current['total']}'),
             ),
             ButtonSegment(
               value: true,
-              label: Text('即将到期 ${widget.dueSoon['total']}'),
+              label: ArchiveText('即将到期 ${widget.dueSoon['total']}'),
             ),
           ],
           selected: {_dueOnly},
@@ -60,7 +63,7 @@ class _LibraryCirculationState extends State<LibraryCirculation> {
         if (more)
           TextButton(
             onPressed: () => widget.onMore(_dueOnly),
-            child: const Text('查看全部'),
+            child: const ArchiveText('查看全部'),
           ),
       ],
     );
@@ -83,7 +86,7 @@ class LibraryLoanList extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Center(
-                  child: Text(
+                  child: ArchiveText(
                     empty,
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
@@ -93,6 +96,7 @@ class LibraryLoanList extends StatelessWidget {
               padding: EdgeInsets.zero,
             )
           : ExpressiveList(
+              adaptive: true,
               children: [
                 for (final (index, book) in items.indexed)
                   ArchivePart.staggered(
@@ -106,7 +110,7 @@ class LibraryLoanList extends StatelessWidget {
                         horizontal: 14,
                         vertical: 5,
                       ),
-                      title: Text(
+                      title: ArchiveText(
                         _label(book['title']).isEmpty
                             ? '未命名图书'
                             : _label(book['title']),
@@ -118,7 +122,7 @@ class LibraryLoanList extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (_label(book['dueDate']).isNotEmpty)
-                            Text(
+                            ArchiveText(
                               '应还 ${_label(book['dueDate'])}',
                               style: TextStyle(
                                 color: colors.onPrimaryContainer,
@@ -127,7 +131,7 @@ class LibraryLoanList extends StatelessWidget {
                             ),
                           if (_label(book['author']).isNotEmpty ||
                               _label(book['location']).isNotEmpty)
-                            Text(
+                            ArchiveText(
                               [
                                 if (_label(book['author']).isNotEmpty)
                                   _label(book['author']),
@@ -163,13 +167,14 @@ class LibraryAccount extends StatelessWidget {
         .where((entry) => _label(stats[entry.key]).isNotEmpty)
         .toList();
     return entries.isEmpty
-        ? const BlogPanel(Text('暂无账户概览'), quiet: true)
+        ? const BlogPanel(ArchiveText('暂无账户概览'), quiet: true)
         : ExpressiveList(
+            adaptive: true,
             children: [
               for (final entry in entries)
                 ListTile(
-                  title: Text(entry.value),
-                  trailing: Text(
+                  title: ArchiveText(entry.value),
+                  trailing: ArchiveText(
                     _label(stats[entry.key]),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
@@ -189,8 +194,9 @@ class LaundryShops extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return shops.isEmpty
-        ? const BlogPanel(Text('附近暂无洗衣点'), quiet: true)
+        ? const BlogPanel(ArchiveText('附近暂无洗衣点'), quiet: true)
         : ExpressiveList(
+            adaptive: true,
             children: [
               for (final (index, shop) in shops.indexed)
                 ListTile(
@@ -198,10 +204,10 @@ class LaundryShops extends StatelessWidget {
                     Icons.local_laundry_service_rounded,
                     hue: 266,
                   ),
-                  title: Text(_label(shop['name'])),
+                  title: ArchiveText(_label(shop['name'])),
                   subtitle: shop['freeMachine'] == null
                       ? null
-                      : Text(
+                      : ArchiveText(
                           '空闲 ${shop['freeMachine']} 台',
                           style: TextStyle(color: colors.onPrimaryContainer),
                         ),
@@ -233,7 +239,7 @@ class LaundryOrderCard extends StatelessWidget {
     final status = fields['状态'];
     final tag = status == null
         ? null
-        : Text(
+        : ArchiveText(
             status,
             style: theme.textTheme.labelLarge?.copyWith(
               color: status == '进行中'
@@ -252,8 +258,8 @@ class LaundryOrderCard extends StatelessWidget {
       ].nonNulls.join(' · ');
       return BlogPanel(
         ListTile(
-          title: Text(title),
-          subtitle: summary.isEmpty ? null : Text(summary),
+          title: ArchiveText(title),
+          subtitle: summary.isEmpty ? null : ArchiveText(summary),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -273,28 +279,34 @@ class LaundryOrderCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
+              Expanded(
+                child: ArchiveText(title, style: theme.textTheme.titleLarge),
+              ),
               ?tag,
             ],
           ),
-          for (final key in ['门店', '程序', '下单时间', '完成时间', '预计完成', '剩余时间'])
-            if (fields[key] case final value?)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      key,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
+          ...WikiResultRows.group(context, [
+            for (final key in ['门店', '程序', '下单时间', '完成时间', '预计完成', '剩余时间'])
+              if (fields[key] case final value?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ArchiveText(
+                        key,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(child: Text(value, textAlign: TextAlign.end)),
-                  ],
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: ArchiveText(value, textAlign: TextAlign.end),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+          ]),
         ],
       ),
       quiet: true,
@@ -324,6 +336,7 @@ class LaundryMachines extends StatefulWidget {
 
 class _LaundryMachinesState extends State<LaundryMachines> {
   late final _filter = TextEditingController(text: widget.filter);
+  int _selection = 0;
 
   static String _normalize(String value) => normalizeLaundryFilter(value);
 
@@ -333,6 +346,7 @@ class _LaundryMachinesState extends State<LaundryMachines> {
   }
 
   void _selectFilter(String value) {
+    if (_filter.text != value) _selection++;
     _filter.text = value;
     FocusScope.of(context).unfocus();
     _filterChanged(value);
@@ -373,7 +387,7 @@ class _LaundryMachinesState extends State<LaundryMachines> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.shopName.isNotEmpty)
-          Text(
+          ArchiveText(
             widget.shopName,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
@@ -417,7 +431,7 @@ class _LaundryMachinesState extends State<LaundryMachines> {
                           checked:
                               laundryFilterKey(_filter.text) ==
                               laundryFilterKey(building),
-                          child: Text(building),
+                          child: ArchiveText(building),
                         ),
                     ],
                     child: Container(
@@ -426,7 +440,7 @@ class _LaundryMachinesState extends State<LaundryMachines> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          ArchiveText(
                             '选楼栋',
                             style: TextStyle(
                               color: colors.primary,
@@ -447,7 +461,7 @@ class _LaundryMachinesState extends State<LaundryMachines> {
                   for (final wing in wings) (wing, wing),
                 ])
                   ChoiceChip(
-                    label: Text(label),
+                    label: ArchiveText(label),
                     selected: input == _normalize(value),
                     onSelected: (_) => _selectFilter(value),
                   ),
@@ -455,53 +469,67 @@ class _LaundryMachinesState extends State<LaundryMachines> {
             ),
           ),
         const SizedBox(height: 10),
-        Text(
-          devices.isNotEmpty
-              ? '${devices.length} 台空闲'
-              : input.isEmpty
-              ? '暂无空闲洗衣机'
-              : '当前范围暂无空闲洗衣机',
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: colors.onPrimaryContainer,
-            fontWeight: FontWeight.w800,
+        ArchiveBatch(
+          revision: _selection,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ArchiveText(
+                devices.isNotEmpty
+                    ? '${devices.length} 台空闲'
+                    : input.isEmpty
+                    ? '暂无空闲洗衣机'
+                    : '当前范围暂无空闲洗衣机',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: colors.onPrimaryContainer,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (devices.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                LayoutBuilder(
+                  builder: (context, bounds) {
+                    const gap = 8.0;
+                    final columns = WikiPageWidth.tablet(context)
+                        ? (bounds.maxWidth /
+                                  (MediaQuery.textScalerOf(context).scale(16) *
+                                      12))
+                              .floor()
+                              .clamp(2, 6)
+                        : MediaQuery.textScalerOf(context).scale(16) > 23
+                        ? 1
+                        : bounds.maxWidth >= 510
+                        ? 3
+                        : 2;
+                    final width =
+                        (bounds.maxWidth - (columns - 1) * gap) / columns - .01;
+                    return Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: [
+                        for (final device in devices)
+                          SizedBox(
+                            width: width,
+                            child: BlogPanel(
+                              ArchiveText(
+                                _label(device['name']),
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 13,
+                              ),
+                              quiet: true,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ],
           ),
         ),
-        if (devices.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, bounds) {
-              const gap = 8.0;
-              final columns = MediaQuery.textScalerOf(context).scale(16) > 23
-                  ? 1
-                  : bounds.maxWidth >= 510
-                  ? 3
-                  : 2;
-              final width =
-                  (bounds.maxWidth - (columns - 1) * gap) / columns - .01;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final device in devices)
-                    SizedBox(
-                      width: width,
-                      child: BlogPanel(
-                        Text(
-                          _label(device['name']),
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 13,
-                        ),
-                        quiet: true,
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
       ],
     );
   }

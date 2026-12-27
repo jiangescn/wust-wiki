@@ -1,10 +1,13 @@
+import 'responsive_layout.dart';
 import 'balanced_text.dart';
 import 'wiki_style.dart';
 import 'blog_surface.dart';
 import 'expressive.dart';
 import 'archive_motion.dart';
 import 'grade_course_summary.dart';
+
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 typedef RecordData = Map<String, dynamic>;
@@ -98,161 +101,178 @@ class _GradeState extends State<GradeSelection> {
     );
     final classic = WikiStyle.classic(context);
     final entries = groups.entries.toList();
+    final rows = WikiResultRows(context, entries.length);
+    final inlineManual =
+        widget.onManual != null && WikiPageWidth.tablet(context);
     return Scaffold(
       appBar: AppBar(title: WikiPageTitle('绩点计算', mark: widget.mark)),
-      bottomNavigationBar: widget.onManual == null
+      bottomNavigationBar: inlineManual || widget.onManual == null
           ? null
           : ManualGpaFooter(onPressed: widget.onManual!),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: ContentReveal.grouped(
-              BlogPanel(
-                ListTile(
-                  leading: classic
-                      ? const BlogIcon(Icons.calculate_outlined, hue: 266)
-                      : const ExpressiveBadge(
-                          Icons.calculate_rounded,
-                          hue: 266,
-                          size: 54,
+      body: SafeArea(
+        top: false,
+        child: WikiPageWidth(
+          maxWidth: WikiPageWidth.results(context),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: ContentReveal.grouped(
+                  BlogPanel(
+                    ListTile(
+                      trailing: inlineManual
+                          ? _manualButton(widget.onManual!)
+                          : null,
+                      leading: classic
+                          ? const BlogIcon(Icons.calculate_outlined, hue: 266)
+                          : const ExpressiveBadge(
+                              Icons.calculate_rounded,
+                              hue: 266,
+                              size: 54,
+                            ),
+                      title: ArchivePart(
+                        travel: const Offset(-8, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ArchiveText(
+                              '加权平均绩点',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: summary.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            ArchiveText(
+                              credits == 0
+                                  ? '—'
+                                  : (sum / credits).toStringAsFixed(2),
+                              style:
+                                  (classic
+                                          ? theme.textTheme.headlineLarge
+                                          : theme.textTheme.displaySmall)
+                                      ?.copyWith(
+                                        color: summary.emphasis,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                            ),
+                          ],
                         ),
-                  title: ArchivePart(
-                    travel: const Offset(-8, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '加权平均绩点',
-                          style: theme.textTheme.bodyMedium?.copyWith(
+                      ),
+                      subtitle: ArchivePart(
+                        start: .25,
+                        end: 1,
+                        travel: const Offset(-5, 0),
+                        child: BalancedText(
+                          (credits == 0
+                                  ? '请选择可计入的课程'
+                                  : '选中 ${chosen.length} 门 · ${credits.toString().replaceFirst(RegExp(r'\.0$'), '')} 学分') +
+                              (skipped > 0 ? ' · $skipped 条缺少有效学分或绩点' : ''),
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: summary.muted,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          credits == 0
-                              ? '—'
-                              : (sum / credits).toStringAsFixed(2),
-                          style:
-                              (classic
-                                      ? theme.textTheme.headlineLarge
-                                      : theme.textTheme.displaySmall)
-                                  ?.copyWith(
-                                    color: summary.emphasis,
-                                    fontWeight: FontWeight.w700,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  subtitle: ArchivePart(
-                    start: .25,
-                    end: 1,
-                    axis: ArchiveRevealAxis.vertical,
-                    travel: const Offset(0, 5),
-                    child: BalancedText(
-                      (credits == 0
-                              ? '请选择可计入的课程'
-                              : '选中 ${chosen.length} 门 · ${credits.toString().replaceFirst(RegExp(r'\.0$'), '')} 学分') +
-                          (skipped > 0 ? ' · $skipped 条缺少有效学分或绩点' : ''),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: summary.muted,
                       ),
                     ),
+                    zone: ColorZone.gpa,
+                    hue: 266,
+                    padding: EdgeInsets.zero,
                   ),
+                  revision: (sum, credits, chosen.length),
                 ),
-                zone: ColorZone.gpa,
-                hue: 266,
-                padding: EdgeInsets.zero,
               ),
-              revision: (sum, credits, chosen.length),
-            ),
-          ),
-          Expanded(
-            child: ContentReveal.sequence(
-              ListView.separated(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-                itemCount: entries.length,
-                separatorBuilder: (_, _) => SizedBox(height: classic ? 8 : 3),
-                itemBuilder: (_, index) {
-                  final e = entries[index];
-                  return ArchivePart.staggered(
-                    index,
-                    child: Material(
-                      color: classic ? scheme.surface : scheme.panel,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: classic
-                            ? BorderRadius.circular(16)
-                            : segmentCorners(index, entries.length),
-                        side: classic
-                            ? BorderSide(color: scheme.outlineVariant)
-                            : BorderSide.none,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          for (final (i, r) in e.value.indexed) ...[
-                            if (i > 0)
-                              Divider(height: 1, color: scheme.outlineVariant),
-                            MergeSemantics(
-                              child: Ink(
-                                color: chosen[e.key] == i
-                                    ? classic
-                                          ? scheme.primary.withValues(
-                                              alpha: .035,
-                                            )
-                                          : scheme
-                                                .accent(266)
-                                                .withValues(alpha: .09)
-                                    : null,
-                                child: InkWell(
-                                  onTap: () =>
-                                      choose(e.key, i, chosen[e.key] != i),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 10,
-                                    ),
-                                    child: GradeCourseSummary(
-                                      r,
-                                      color: readableAccent(
-                                        scheme.panel,
-                                        summary.accent,
-                                      ),
-                                      primary: GradeMetric.point,
-                                      showAttempt: true,
-                                      trailing: Checkbox(
-                                        visualDensity: VisualDensity.compact,
-                                        materialTapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                        value: chosen[e.key] == i,
-                                        activeColor: summary.accentChanged
-                                            ? summary.accent
-                                            : scheme.primary,
-                                        checkColor: summary.accentChanged
-                                            ? summary.onAccent
-                                            : scheme.onPrimary,
-                                        onChanged: (yes) =>
-                                            choose(e.key, i, yes == true),
+              Expanded(
+                child: ContentReveal.sequence(
+                  ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+                    itemCount: rows.length,
+                    separatorBuilder: (_, _) =>
+                        SizedBox(height: classic ? 8 : 3),
+                    itemBuilder: (_, row) => rows.row(row, (index) {
+                      final e = entries[index];
+                      return ArchivePart.staggered(
+                        index,
+                        child: Material(
+                          color: classic ? scheme.surface : scheme.panel,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: classic || rows.columns > 1
+                                ? BorderRadius.circular(16)
+                                : segmentCorners(index, entries.length),
+                            side: classic
+                                ? BorderSide(color: scheme.outlineVariant)
+                                : BorderSide.none,
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              for (final (i, r) in e.value.indexed) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 1,
+                                    color: scheme.outlineVariant,
+                                  ),
+                                MergeSemantics(
+                                  child: Ink(
+                                    color: chosen[e.key] == i
+                                        ? classic
+                                              ? scheme.primary.withValues(
+                                                  alpha: .035,
+                                                )
+                                              : scheme
+                                                    .accent(266)
+                                                    .withValues(alpha: .09)
+                                        : null,
+                                    child: InkWell(
+                                      onTap: () =>
+                                          choose(e.key, i, chosen[e.key] != i),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 10,
+                                        ),
+                                        child: GradeCourseSummary(
+                                          r,
+                                          color: readableAccent(
+                                            scheme.panel,
+                                            summary.accent,
+                                          ),
+                                          primary: GradeMetric.point,
+                                          showAttempt: true,
+                                          trailing: Checkbox(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                            value: chosen[e.key] == i,
+                                            activeColor: summary.accentChanged
+                                                ? summary.accent
+                                                : scheme.primary,
+                                            checkColor: summary.accentChanged
+                                                ? summary.onAccent
+                                                : scheme.onPrimary,
+                                            onChanged: (yes) =>
+                                                choose(e.key, i, yes == true),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -266,6 +286,12 @@ class _GradeState extends State<GradeSelection> {
   });
 }
 
+Widget _manualButton(VoidCallback onPressed) => OutlinedButton.icon(
+  onPressed: onPressed,
+  icon: const Icon(Icons.edit_outlined, size: 18),
+  label: const ArchiveText('从零开始计算'),
+);
+
 class ManualGpaFooter extends StatelessWidget {
   const ManualGpaFooter({required this.onPressed, super.key});
 
@@ -274,12 +300,11 @@ class ManualGpaFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        icon: const Icon(Icons.edit_outlined, size: 18),
-        label: const Text('从零开始计算'),
+    child: WikiPageWidth(
+      maxWidth: WikiPageWidth.form,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+        child: _manualButton(onPressed),
       ),
     ),
   );

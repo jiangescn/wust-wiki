@@ -145,9 +145,7 @@ void main() {
                 WikiStyle(look: look, design: appearance.design, child: child!),
           ),
         ),
-        home: Scaffold(
-          body: WeekPage(store, onDesign: appearance.saveCourseDesign),
-        ),
+        home: Scaffold(body: WeekPage(store, onDesign: appearance.saveDesign)),
       ),
     );
     await t.pumpAndSettle();

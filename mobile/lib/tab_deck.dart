@@ -26,6 +26,7 @@ class WikiTabDeckState extends State<WikiTabDeck>
   );
   late final animation = Listenable.merge(springs.controllers);
   late final layers = [widget.selected];
+  final visits = List<int>.filled(WikiTab.values.length, 0);
   final directions = <WikiTab, double>{};
   late DockOrder order;
   PageEffect effect = PageEffect.none;
@@ -66,6 +67,11 @@ class WikiTabDeckState extends State<WikiTabDeck>
   void didUpdateWidget(WikiTabDeck oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.selected != oldWidget.selected) {
+      // A scrubbed or reversing pane is already visible. Never erase its
+      // labels when the finger lifts or the direction changes.
+      if (dragging == null && weight(widget.selected) <= .0001) {
+        visits[widget.selected.index]++;
+      }
       dragging = null;
       place(oldWidget.selected, widget.selected);
       springs.select(widget.selected.index, animate: effect != PageEffect.none);
@@ -155,13 +161,10 @@ class WikiTabDeckState extends State<WikiTabDeck>
               child: RepaintBoundary(
                 child: ColoredBox(
                   color: Theme.of(context).scaffoldBackgroundColor,
-                  child: ArchiveMotionScope(
-                    animation: springs.controllers[tab.index],
-                    enabled:
-                        active &&
-                        effect == PageEffect.turn &&
-                        intensity == MotionChoice.full &&
-                        dragging == null,
+                  child: ArchiveBatch(
+                    scene: MotionScene.tabs,
+                    revision: visits[tab.index],
+                    playOnMount: active,
                     child: widget.page(tab),
                   ),
                 ),

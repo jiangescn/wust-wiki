@@ -48,7 +48,10 @@ class _MotionPreviewState extends State<MotionPreview> {
   void replay() {
     setState(() {
       if (tabs) {
-        selected = WikiTab.values[(selected.index + 1) % WikiTab.values.length];
+        final slots = const DockOrder().slots;
+        selected =
+            slots[(const DockOrder().indexOf(selected) + 1) % slots.length]
+                .tab!;
       } else {
         expanded = !expanded;
       }
@@ -77,6 +80,12 @@ class _MotionPreviewState extends State<MotionPreview> {
         c.onSecondaryContainer,
       ),
       WikiTab.profile => ('个人', '配色与样式', c.primary, c.onPrimary),
+      WikiTab.wallet => (
+        '钱包',
+        '余额与电费',
+        c.secondaryContainer,
+        c.onSecondaryContainer,
+      ),
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 3),
@@ -133,9 +142,10 @@ class _MotionPreviewState extends State<MotionPreview> {
             ),
           ),
           WikiDock(
-            index: selected.index,
+            index: const DockOrder().indexOf(selected),
             preview: true,
-            onSelected: (i) => setState(() => selected = WikiTab.values[i]),
+            onSelected: (i) =>
+                setState(() => selected = const DockOrder().slots[i].tab!),
             onScrub: (slot) => deck.currentState?.scrub(slot),
             onScrubEnd: (slot, v) => deck.currentState?.finish(slot, v),
           ),

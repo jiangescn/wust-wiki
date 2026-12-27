@@ -1,4 +1,5 @@
 import 'package:wust_wiki/wiki_style.dart';
+import 'package:wust_wiki/wiki_glass.dart' show WikiDockVisibility;
 import 'package:wust_wiki/blog_surface.dart';
 
 import 'dart:async';
@@ -283,6 +284,55 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('钱包编辑独立收起底栏，系统返回仍在钱包，完成后首页保持原样', (t) async {
+    Map<String, dynamic> saved = {};
+    messenger.setMockMethodCallHandler(platform, (call) async {
+      if (call.method == 'saveAppearance') {
+        saved = Map<String, dynamic>.from(call.arguments as Map);
+      }
+      return switch (call.method) {
+        'loadAppearance' => saved,
+        'restore' => <String, dynamic>{},
+        _ => null,
+      };
+    });
+    bool dockHidden() =>
+        t.widget<WikiDockVisibility>(find.byType(WikiDockVisibility)).hidden;
+    await t.pumpWidget(const WikiApp());
+    await t.pumpAndSettle();
+    await t.tap(find.text('钱包').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('编辑钱包'));
+    await t.pumpAndSettle();
+    expect(dockHidden(), isTrue);
+    expect(find.text('编辑首页', skipOffstage: false), findsNothing);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byTooltip('编辑钱包'), findsOneWidget);
+    expect(dockHidden(), isFalse);
+    expect(saved, isEmpty);
+    await t.tap(find.byTooltip('编辑钱包'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('toggle-balance')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('完成'));
+    await t.pumpAndSettle();
+    expect(dockHidden(), isFalse);
+    expect(WikiDesign.restore(saved['wikiDesign']).wallet.hidden, {
+      WalletPanel.balance,
+    });
+    await t.tap(find.text('首页').last);
+    await t.pumpAndSettle();
+    expect(find.byTooltip('编辑首页'), findsOneWidget);
+    await editHome(t);
+    expect(find.text('编辑首页'), findsOneWidget);
+    expect(find.text('编辑钱包'), findsNothing);
+    await t.tap(find.byTooltip('取消'));
+    await t.pumpAndSettle();
+    expect(dockHidden(), isFalse);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('首页、七天课表、Wiki 分栏', (t) async {
     await t.pumpWidget(const WikiApp());
     await t.pumpAndSettle();
@@ -291,7 +341,7 @@ void main() {
     final labels = t.widgetList<Text>(
       find.descendant(of: dock, matching: find.byType(Text)),
     );
-    expect(labels.map((text) => text.data), ['首页', '课表', '校园', '个人']);
+    expect(labels.map((text) => text.data), ['首页', '钱包', '课表', '校园', '个人']);
     expect(find.text('登录并同步课表'), findsOneWidget);
     await t.tap(find.text('课表'));
     await t.pumpAndSettle();

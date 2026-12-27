@@ -1,11 +1,16 @@
+import 'responsive_layout.dart';
 import 'wiki_style.dart';
+
 import 'dart:async';
 
 import 'school_operation_status.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'academic.dart';
 import 'foundation_service_page.dart';
+import 'countdown.dart';
 import 'laundry_page.dart';
 import 'foundation/progress.dart';
 import 'blog_surface.dart';
@@ -557,215 +562,257 @@ class _LocalLoginState extends State<LocalAcademicLogin> {
           ? null
           : BackButton(onPressed: widget.onClose),
     ),
-    body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: SchoolOperationStatus(
-            widget.store.foundation,
-            fallback: waiting,
-            resources: busy
-                ? const {
-                    'login',
-                    'passkey-login',
-                    'inspect',
-                    'otp',
-                    'mfa-send-code',
-                    'mfa-complete',
-                  }
-                : const {},
-            cancelLabel: '取消登录',
-            onCancel: busy ? widget.store.cancelLocal : null,
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: WikiStyle.classic(context)
-                ? const EdgeInsets.all(24)
-                : const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: [
-              if (mfa == null && !WikiStyle.classic(context)) ...[
-                const Center(
-                  child: ExpressiveBadge(
-                    Icons.lock_rounded,
-                    size: 72,
-                    lobes: 10,
-                  ),
-                ),
-                const SizedBox(height: 18),
-              ],
-              BlogPanel(
-                AnimatedSize(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: mfa != null
-                      ? otpPanel(context)
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.store.token == 'local'
-                                  ? '密码在本机加密保存，用于自动重登。'
-                                  : '首次登录可能较慢。密码在本机加密保存，用于自动重登。',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            const SizedBox(height: 16),
-                            TextField(
-                              controller: account,
-                              textInputAction: TextInputAction.next,
-                              onSubmitted: (_) => _passwordFocus.requestFocus(),
-                              enabled: !busy,
-                              keyboardType: TextInputType.number,
-                              autofillHints: const [AutofillHints.username],
-                              decoration: InputDecoration(
-                                labelText: '学号',
-                                prefixIcon: WikiStyle.classic(context)
-                                    ? null
-                                    : const Icon(Icons.badge_outlined),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Column(
-                              key: _passwordAndSubmit,
-                              children: [
-                                TextField(
-                                  controller: password,
-                                  focusNode: _passwordFocus,
-                                  textInputAction: TextInputAction.done,
-                                  scrollPadding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    12,
-                                    16,
-                                    92,
+    body: SafeArea(
+      top: false,
+      child: WikiPageWidth(
+        maxWidth: WikiPageWidth.tablet(context) ? 1080 : WikiPageWidth.form,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: SchoolOperationStatus(
+                widget.store.foundation,
+                fallback: waiting,
+                resources: busy
+                    ? const {
+                        'login',
+                        'passkey-login',
+                        'inspect',
+                        'otp',
+                        'mfa-send-code',
+                        'mfa-complete',
+                      }
+                    : const {},
+                cancelLabel: '取消登录',
+                onCancel: busy ? widget.store.cancelLocal : null,
+              ),
+            ),
+            Expanded(
+              child: WikiFormList(
+                padding: WikiStyle.classic(context)
+                    ? const EdgeInsets.all(24)
+                    : const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  if (mfa == null &&
+                      !WikiStyle.classic(context) &&
+                      !WikiPageWidth.tablet(context)) ...[
+                    const Center(
+                      child: ExpressiveBadge(
+                        Icons.lock_rounded,
+                        size: 72,
+                        lobes: 10,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+                  WikiSections(
+                    key: const ValueKey('school-access'),
+                    firstFlex: 3,
+                    secondFlex: 2,
+                    compactGap: 16,
+                    first: BlogPanel(
+                      AnimatedSize(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: mfa != null
+                            ? otpPanel(context)
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    widget.store.token == 'local'
+                                        ? '密码在本机加密保存，用于自动重登。'
+                                        : '首次登录可能较慢。密码在本机加密保存，用于自动重登。',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
                                   ),
-                                  enabled: !busy,
-                                  obscureText: obscure,
-                                  autocorrect: false,
-                                  enableSuggestions: false,
-                                  autofillHints: const [AutofillHints.password],
-                                  onChanged: (_) {
-                                    if (passwordRejected)
-                                      setState(() => message = '');
-                                  },
-                                  onSubmitted: (_) => login(),
-                                  decoration: InputDecoration(
-                                    labelText: '统一认证密码',
-                                    labelStyle:
-                                        MediaQuery.sizeOf(context).width - 142 <
-                                            MediaQuery.textScalerOf(
-                                                  context,
-                                                ).scale(16) *
-                                                6.2
-                                        ? const TextStyle(fontSize: 14)
-                                        : null,
-                                    prefixIcon:
-                                        WikiStyle.classic(context) ||
-                                            MediaQuery.sizeOf(context).width -
-                                                    176 <
-                                                MediaQuery.textScalerOf(
-                                                      context,
-                                                    ).scale(16) *
-                                                    6.2
-                                        ? null
-                                        : const Icon(
-                                            Icons.lock_outline_rounded,
-                                          ),
-
-                                    floatingLabelBehavior:
-                                        MediaQuery.textScalerOf(
-                                              context,
-                                            ).scale(16) >
-                                            26
-                                        ? FloatingLabelBehavior.always
-                                        : FloatingLabelBehavior.auto,
-                                    errorText:
-                                        passwordRejected && message.isNotEmpty
-                                        ? message
-                                        : null,
-                                    errorMaxLines: 2,
-                                    suffixIcon: IconButton(
-                                      tooltip: obscure ? '显示密码' : '隐藏密码',
-                                      onPressed: () =>
-                                          setState(() => obscure = !obscure),
-                                      icon: Icon(
-                                        obscure
-                                            ? Icons.visibility_outlined
-                                            : Icons.visibility_off_outlined,
-                                      ),
+                                  const SizedBox(height: 16),
+                                  TextField(
+                                    controller: account,
+                                    textInputAction: TextInputAction.next,
+                                    onSubmitted: (_) =>
+                                        _passwordFocus.requestFocus(),
+                                    enabled: !busy,
+                                    keyboardType: TextInputType.number,
+                                    autofillHints: const [
+                                      AutofillHints.username,
+                                    ],
+                                    decoration: InputDecoration(
+                                      labelText: '学号',
+                                      prefixIcon: WikiStyle.classic(context)
+                                          ? null
+                                          : const Icon(Icons.badge_outlined),
                                     ),
                                   ),
-                                ),
-                                SizedBox(
-                                  height:
-                                      MediaQuery.orientationOf(context) ==
-                                          Orientation.landscape
-                                      ? 4
-                                      : 16,
-                                ),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: FilledButton.icon(
-                                    onPressed: busy ? null : () => login(),
-                                    icon: const Icon(Icons.login),
-                                    label: const Text('登录并保存'),
+                                  const SizedBox(height: 12),
+                                  Column(
+                                    key: _passwordAndSubmit,
+                                    children: [
+                                      TextField(
+                                        controller: password,
+                                        focusNode: _passwordFocus,
+                                        textInputAction: TextInputAction.done,
+                                        scrollPadding:
+                                            const EdgeInsets.fromLTRB(
+                                              16,
+                                              12,
+                                              16,
+                                              92,
+                                            ),
+                                        enabled: !busy,
+                                        obscureText: obscure,
+                                        autocorrect: false,
+                                        enableSuggestions: false,
+                                        autofillHints: const [
+                                          AutofillHints.password,
+                                        ],
+                                        onChanged: (_) {
+                                          if (passwordRejected)
+                                            setState(() => message = '');
+                                        },
+                                        onSubmitted: (_) => login(),
+                                        decoration: InputDecoration(
+                                          labelText: '统一认证密码',
+                                          labelStyle:
+                                              MediaQuery.sizeOf(context).width -
+                                                      142 <
+                                                  MediaQuery.textScalerOf(
+                                                        context,
+                                                      ).scale(16) *
+                                                      6.2
+                                              ? const TextStyle(fontSize: 14)
+                                              : null,
+                                          prefixIcon:
+                                              WikiStyle.classic(context) ||
+                                                  MediaQuery.sizeOf(context)
+                                                              .width -
+                                                          176 <
+                                                      MediaQuery.textScalerOf(
+                                                            context,
+                                                          ).scale(16) *
+                                                          6.2
+                                              ? null
+                                              : const Icon(
+                                                  Icons.lock_outline_rounded,
+                                                ),
+
+                                          floatingLabelBehavior:
+                                              MediaQuery.textScalerOf(context)
+                                                      .scale(16) >
+                                                  26
+                                              ? FloatingLabelBehavior.always
+                                              : FloatingLabelBehavior.auto,
+                                          errorText:
+                                              passwordRejected &&
+                                                  message.isNotEmpty
+                                              ? message
+                                              : null,
+                                          errorMaxLines: 2,
+                                          suffixIcon: IconButton(
+                                            tooltip: obscure ? '显示密码' : '隐藏密码',
+                                            onPressed: () => setState(
+                                              () => obscure = !obscure,
+                                            ),
+                                            icon: Icon(
+                                              obscure
+                                                  ? Icons.visibility_outlined
+                                                  : Icons
+                                                        .visibility_off_outlined,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        height:
+                                            MediaQuery.orientationOf(context) ==
+                                                Orientation.landscape
+                                            ? 4
+                                            : 16,
+                                      ),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: FilledButton.icon(
+                                          onPressed: busy
+                                              ? null
+                                              : () => login(),
+                                          icon: const Icon(Icons.login),
+                                          label: const Text('登录并保存'),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              ],
+                                  if (widget.store.localSaved &&
+                                      !passwordRejected &&
+                                      !const {
+                                        'account_locked',
+                                        'password_expired',
+                                        'credentials_rejected',
+                                        'interactive_login_required',
+                                      }.contains(widget.store.loginIssue))
+                                    TextButton(
+                                      onPressed: busy
+                                          ? null
+                                          : () => login(restore: true),
+                                      child: const Text('恢复已保存的登录'),
+                                    ),
+                                  if (message.isNotEmpty && !passwordRejected)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 12),
+                                      child: Text(message),
+                                    ),
+                                ],
+                              ),
+                      ),
+                      quiet: !WikiStyle.classic(context),
+                      padding: EdgeInsets.all(
+                        WikiStyle.classic(context) ? 16 : 20,
+                      ),
+                    ),
+                    second: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (WikiPageWidth.tablet(context))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16, top: 12),
+                            child: Text(
+                              '其他登录方式',
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
-                            if (widget.store.localSaved &&
-                                !passwordRejected &&
-                                !const {
-                                  'account_locked',
-                                  'password_expired',
-                                  'credentials_rejected',
-                                  'interactive_login_required',
-                                }.contains(widget.store.loginIssue))
-                              TextButton(
-                                onPressed: busy
-                                    ? null
-                                    : () => login(restore: true),
-                                child: const Text('恢复已保存的登录'),
-                              ),
-                            if (message.isNotEmpty && !passwordRejected)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: Text(message),
-                              ),
-                          ],
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: busy
+                              ? null
+                              : () {
+                                  if (mfa != null) restartLogin();
+                                  widget.onLegacy();
+                                },
+                          icon: const Icon(Icons.public),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('学校网页 / 微信登录'),
+                          ),
                         ),
-                ),
-                quiet: !WikiStyle.classic(context),
-                padding: EdgeInsets.all(WikiStyle.classic(context) ? 16 : 20),
+                        if (keyAccount.isNotEmpty && mfa == null) ...[
+                          const SizedBox(height: 12),
+                          FilledButton.tonalIcon(
+                            onPressed: busy ? null : keyLogin,
+                            icon: const Icon(Icons.key_outlined),
+                            label: const Text('使用本机密钥登录'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: busy
-                    ? null
-                    : () {
-                        if (mfa != null) restartLogin();
-                        widget.onLegacy();
-                      },
-                icon: const Icon(Icons.public),
-                label: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('学校网页 / 微信登录'),
-                ),
-              ),
-              if (keyAccount.isNotEmpty && mfa == null) ...[
-                const SizedBox(height: 12),
-                FilledButton.tonalIcon(
-                  onPressed: busy ? null : keyLogin,
-                  icon: const Icon(Icons.key_outlined),
-                  label: const Text('使用本机密钥登录'),
-                ),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     ),
   );
 }
@@ -782,7 +829,9 @@ class FoundationResourcePage extends StatelessWidget {
   final String resource, title;
   final WikiPageMark? mark;
   @override
-  Widget build(BuildContext context) => resource == 'laundry-shops'
+  Widget build(BuildContext context) => resource == 'exams'
+      ? CountdownPage(store: store, mark: mark)
+      : resource == 'laundry-shops'
       ? LaundryPage(store: store, mark: mark)
       : FoundationServicePage(
           store: store,

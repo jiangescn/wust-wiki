@@ -1,39 +1,25 @@
 import 'package:flutter/material.dart';
 
+import 'archive_motion.dart';
+
 /// Keep the original text, copy value and accessibility label intact. When
 /// a Chinese label ends in a one-character line, try a slightly narrower
 /// measure without increasing the number of lines or shrinking the type.
-class BalancedText extends StatelessWidget {
+class BalancedText extends ArchiveText {
   const BalancedText(
-    this.data, {
-    this.style,
-    this.textAlign,
-    this.maxLines,
-    this.overflow,
-    this.textScaler,
-    this.strutStyle,
+    super.data, {
+    super.style,
+    super.textAlign,
+    super.maxLines,
+    super.overflow,
+    super.textScaler,
+    super.strutStyle,
     super.key,
   });
 
-  final String data;
-  final TextStyle? style;
-  final TextAlign? textAlign;
-  final int? maxLines;
-  final TextOverflow? overflow;
-  final TextScaler? textScaler;
-  final StrutStyle? strutStyle;
-
   @override
   Widget build(BuildContext context) {
-    final text = Text(
-      data,
-      style: style,
-      textAlign: textAlign,
-      textScaler: textScaler,
-      maxLines: maxLines,
-      overflow: overflow,
-      strutStyle: strutStyle,
-    );
+    final text = super.build(context);
     if (maxLines == 1 || data.length < 4 || data.contains('\n')) return text;
     final type = DefaultTextStyle.of(context).style.merge(style);
     final scale = textScaler ?? MediaQuery.textScalerOf(context);

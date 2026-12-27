@@ -1,9 +1,12 @@
+import 'responsive_layout.dart';
 import 'home_layout.dart';
 import 'school_operation_status.dart';
 import 'wiki_page.dart';
 import 'blog_surface.dart';
 import 'archive_motion.dart';
+
 import 'dart:async';
+
 import 'grade_results.dart';
 import 'grade_selection.dart';
 import 'laundry_follow.dart';
@@ -16,8 +19,10 @@ import 'foundation/schedule_ranges.dart';
 import 'foundation/progress.dart';
 import 'foundation/flutter_platform.dart';
 import 'foundation/transport.dart';
+
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +33,8 @@ export 'foundation/schedule_ranges.dart' show rangeList;
 typedef Json = Map<String, dynamic>;
 const platform = MethodChannel('wiki/native');
 const _academicHost = 'schedule.wiki.jianges.com';
+const wikiAcademicOrigin = 'https://wiki.wustacm.com';
+final campusCardEndpoint = Uri.https(_academicHost, '/api/campus-card');
 
 class AcademicApiException extends FormatException {
   const AcademicApiException(
@@ -82,9 +89,10 @@ Iterable<({int start, int end})> consecutiveRanges(List<int> values) sync* {
   }
 }
 
-String formatNumberRanges(List<int> values) => consecutiveRanges(
-  values,
-).map((r) => r.start == r.end ? '${r.start}' : '${r.start}–${r.end}').join('、');
+String formatNumberRanges(List<int> values) =>
+    consecutiveRanges(values)
+        .map((r) => r.start == r.end ? '${r.start}' : '${r.start}–${r.end}')
+        .join('、');
 
 class Lesson {
   final Json data;
@@ -154,7 +162,14 @@ class AcademicStore extends ChangeNotifier {
 
   List<ScheduledExam>? examSchedule;
   Future<Json>? _examRequest;
-  Map<String, Object?>? _examDefaults;
+  List<ExamFilter> _examFilters = const [];
+  List<ExamFilter> get examFilters => hasLocalAccess ? _examFilters : const [];
+  int get examAccountRevision => _examAccount;
+
+  bool isDefaultExamQuery(Json options) =>
+      options.isEmpty ||
+      (options.length == _examFilters.length &&
+          _examFilters.every((item) => options[item.key] == item.value));
   DateTime? _lastExamRequest, _homeStartedAt;
   DateTime? get examSyncStartedAt => _homeStartedAt ?? _lastExamRequest;
   int _examAccount = 0;
@@ -205,7 +220,7 @@ class AcademicStore extends ChangeNotifier {
     _examRequest = null;
     _defaultExamResult = null;
     _lastExamRequest = null;
-    _examDefaults = null;
+    _examFilters = const [];
     examSchedule = null;
     _examFailed = false;
   }
@@ -383,13 +398,9 @@ class AcademicStore extends ChangeNotifier {
       }
       if (!hasLocalAccess) return Future.error(_loginError());
     }
-    final defaults = _examDefaults;
-    final defaultExamQuery =
-        options.isEmpty ||
-        (defaults != null &&
-            options.length == defaults.length &&
-            defaults.entries.every((item) => options[item.key] == item.value));
-    if (resource != 'exams' || !defaultExamQuery || token != 'local') {
+    if (resource != 'exams' ||
+        !isDefaultExamQuery(options) ||
+        token != 'local') {
       return _queryService(resource, options);
     }
     final pending = _examRequest;
@@ -412,14 +423,7 @@ class AcademicStore extends ChangeNotifier {
             if (_homeRefresh == null) {
               _resetSyncBackoff();
             }
-            final controls = result['controls'];
-            if (controls is List) {
-              _examDefaults = {
-                for (final item in controls.whereType<Json>())
-                  if (item['key'] == 'termID' || item['key'] == 'categoryID')
-                    item['key'] as String: item['value'],
-              };
-            }
+            _examFilters = ExamFilter.read(result['controls']);
           }
           return result;
         })
@@ -1194,7 +1198,7 @@ class AcademicStore extends ChangeNotifier {
         );
         req.followRedirects = false;
         req.headers.contentType = ContentType.json;
-        req.headers.set('Origin', 'https://wiki.wustacm.com');
+        req.headers.set('Origin', wikiAcademicOrigin);
         if (bearer.isNotEmpty)
           req.headers.set('Authorization', 'Bearer $bearer');
         req.write(jsonEncode({...body, 'sessionPolicy': 'school'}));
@@ -1574,9 +1578,8 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
         } else {
           Navigator.pop(context);
         }
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('教务登录成功')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('教务登录成功')));
       }
       return;
     }
@@ -1707,128 +1710,15 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
           ? null
           : ManualGpaFooter(onPressed: openManualGpa),
       body: SafeArea(
-        child: portal != null
-            ? Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: SchoolOperationStatus(
-                      store.foundation,
-                      fallback: waiting,
-                      resources: waiting == null ? const {} : null,
-                    ),
-                  ),
-                  Expanded(
-                    child: AndroidView(
-                      viewType: 'wiki/school-portal',
-                      creationParams: portal.toString(),
-                      creationParamsCodec: const StandardMessageCodec(),
-                    ),
-                  ),
-                ],
-              )
-            : entries == null
-            ? ListView(
-                padding: const EdgeInsets.all(24),
-                children: [
-                  SchoolOperationStatus(
-                    store.foundation,
-                    fallback: waiting,
-                    resources: waiting == null ? const {} : null,
-                    reserveSpace:
-                        widget.resource == 'grades' || widget.resource == 'gpa',
-                  ),
-                  if (widget.resource == 'login' &&
-                      store.localAvailable &&
-                      remoteMode)
-                    TextButton(
-                      onPressed: () {
-                        remoteMode = false;
-                        begin();
-                      },
-                      child: const Text('账号密码自动登录'),
-                    ),
-                  if (schoolLogin != null) ...[
-                    ContentReveal.grouped(
-                      FilledButton.icon(
-                        onPressed: openSchoolLogin,
-                        icon: const Icon(Icons.lock_outline),
-                        label: const Text('打开学校认证'),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: openSchoolInBrowser,
-                      child: const Text('用系统浏览器打开'),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (qr.isNotEmpty) ...[
-                    ContentReveal.grouped(
-                      Center(
-                        child: Image.memory(
-                          base64Decode(qr.split(',').last),
-                          width: 235,
-                          height: 235,
-                          semanticLabel: '学校统一认证登录二维码',
-                        ),
-                      ),
-                      revision: qr,
-                    ),
-                    const SizedBox(height: 16),
-                    const Center(child: Text('也可用另一台设备扫码')),
-                    Center(
-                      child: TextButton(
-                        onPressed: openWechat,
-                        child: const Text('用微信扫码'),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (waiting == null && message.isNotEmpty)
-                    ContentReveal.grouped(
-                      BlogPanel(
-                        Row(
-                          children: [
-                            BlogIcon(
-                              widget.resource == 'login'
-                                  ? Icons.lock_outline
-                                  : Icons.school_outlined,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: ArchivePart(
-                                axis: ArchiveRevealAxis.vertical,
-                                travel: const Offset(0, 5),
-                                child: Text(message),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      revision: message,
-                    ),
-                  if (loginRequired && widget.resource != 'login')
-                    FilledButton(
-                      onPressed: () async {
-                        if (await requestAcademicLogin(context, store) &&
-                            mounted) {
-                          await begin();
-                        }
-                      },
-                      child: Text(failed ? '更新学校账号' : '学校统一认证'),
-                    )
-                  else if (failed)
-                    TextButton(
-                      onPressed: begin,
-                      child: Text(
-                        widget.resource == 'login' ? '重新开始登录' : '重新查询',
-                      ),
-                    ),
-                ],
-              )
-            : Column(
-                children: [
-                  if (waiting != null)
+        child: WikiPageWidth(
+          maxWidth: portal != null
+              ? double.infinity
+              : entries == null
+              ? WikiPageWidth.form
+              : WikiPageWidth.results(context),
+          child: portal != null
+              ? Column(
+                  children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: SchoolOperationStatus(
@@ -1837,11 +1727,134 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
                         resources: waiting == null ? const {} : null,
                       ),
                     ),
-                  Expanded(
-                    child: GradeResults(entries, currentTerm: store.courseTerm),
-                  ),
-                ],
-              ),
+                    Expanded(
+                      child: AndroidView(
+                        viewType: 'wiki/school-portal',
+                        creationParams: portal.toString(),
+                        creationParamsCodec: const StandardMessageCodec(),
+                      ),
+                    ),
+                  ],
+                )
+              : entries == null
+              ? ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    SchoolOperationStatus(
+                      store.foundation,
+                      fallback: waiting,
+                      resources: waiting == null ? const {} : null,
+                      reserveSpace:
+                          widget.resource == 'grades' ||
+                          widget.resource == 'gpa',
+                    ),
+                    if (widget.resource == 'login' &&
+                        store.localAvailable &&
+                        remoteMode)
+                      TextButton(
+                        onPressed: () {
+                          remoteMode = false;
+                          begin();
+                        },
+                        child: const Text('账号密码自动登录'),
+                      ),
+                    if (schoolLogin != null) ...[
+                      ContentReveal.grouped(
+                        FilledButton.icon(
+                          onPressed: openSchoolLogin,
+                          icon: const Icon(Icons.lock_outline),
+                          label: const ArchiveText('打开学校认证'),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: openSchoolInBrowser,
+                        child: const Text('用系统浏览器打开'),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (qr.isNotEmpty) ...[
+                      ContentReveal.grouped(
+                        Center(
+                          child: Image.memory(
+                            base64Decode(qr.split(',').last),
+                            width: 235,
+                            height: 235,
+                            semanticLabel: '学校统一认证登录二维码',
+                          ),
+                        ),
+                        revision: qr,
+                      ),
+                      const SizedBox(height: 16),
+                      const Center(child: Text('也可用另一台设备扫码')),
+                      Center(
+                        child: TextButton(
+                          onPressed: openWechat,
+                          child: const Text('用微信扫码'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (waiting == null && message.isNotEmpty)
+                      ContentReveal.grouped(
+                        BlogPanel(
+                          Row(
+                            children: [
+                              BlogIcon(
+                                widget.resource == 'login'
+                                    ? Icons.lock_outline
+                                    : Icons.school_outlined,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: ArchivePart(
+                                  travel: const Offset(-5, 0),
+                                  child: Text(message),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        revision: message,
+                      ),
+                    if (loginRequired && widget.resource != 'login')
+                      FilledButton(
+                        onPressed: () async {
+                          if (await requestAcademicLogin(context, store) &&
+                              mounted) {
+                            await begin();
+                          }
+                        },
+                        child: Text(failed ? '更新学校账号' : '学校统一认证'),
+                      )
+                    else if (failed)
+                      TextButton(
+                        onPressed: begin,
+                        child: Text(
+                          widget.resource == 'login' ? '重新开始登录' : '重新查询',
+                        ),
+                      ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    if (waiting != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: SchoolOperationStatus(
+                          store.foundation,
+                          fallback: waiting,
+                          resources: waiting == null ? const {} : null,
+                        ),
+                      ),
+                    Expanded(
+                      child: GradeResults(
+                        entries,
+                        currentTerm: store.courseTerm,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }

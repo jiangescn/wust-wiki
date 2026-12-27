@@ -1,3 +1,5 @@
+import 'responsive_layout.dart';
+
 import 'package:flutter/material.dart';
 
 import 'archive_motion.dart';
@@ -39,7 +41,7 @@ class MajorProgress extends StatelessWidget {
         graduation.isEmpty &&
         generalEducation.isEmpty &&
         courses.isEmpty) {
-      return const ListTile(title: Text('暂无主修进度'));
+      return const ListTile(title: ArchiveText('暂无主修进度'));
     }
     final theme = Theme.of(context), colors = theme.colorScheme;
     final metrics = [
@@ -69,106 +71,119 @@ class MajorProgress extends StatelessWidget {
       ),
       ('培养方案课程明细', '${courses.length} 门课程', _courseDetails),
     ];
-    return ContentReveal.sequence(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (stats['已修学分'] case final earned?)
-            ArchivePart.staggered(
-              0,
-              child: BlogPanel(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('已修学分', style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 4),
-                    Text.rich(
-                      TextSpan(
-                        text: earned,
-                        children: [
-                          TextSpan(
-                            text: ' 分',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ],
-                      ),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        color: colors.onPrimaryContainer,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          if (metrics.isNotEmpty) ...[
-            _section(context, '完成概览'),
-            ArchivePart.staggered(
-              1,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  const gap = 8.0;
-                  final columns =
-                      constraints.maxWidth >= 260 &&
-                          MediaQuery.textScalerOf(context).scale(16) <= 24
-                      ? 2
-                      : 1;
-                  final width =
-                      (constraints.maxWidth - (columns - 1) * gap) / columns -
-                      .01;
-                  return Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    children: [
-                      for (final (label, value) in metrics)
-                        SizedBox(
-                          width: width,
-                          child: BlogPanel(
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(label, style: theme.textTheme.bodyMedium),
-                                const SizedBox(height: 4),
-                                Text(value, style: theme.textTheme.titleLarge),
-                              ],
-                            ),
-                            quiet: true,
-                            padding: const EdgeInsets.all(12),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-          _section(context, '查看明细'),
+    final overview = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (stats['已修学分'] case final earned?)
           ArchivePart.staggered(
-            2,
-            child: ExpressiveList(
-              children: [
-                for (final (index, (title, caption, content))
-                    in details.indexed)
-                  ListTile(
-                    leading: BlogIcon(
-                      const [
-                        Icons.insights_rounded,
-                        Icons.school_outlined,
-                        Icons.category_outlined,
-                        Icons.list_alt_rounded,
-                      ][index],
-                      hue: const [220.0, 178.0, 32.0, 266.0][index],
+            0,
+            child: BlogPanel(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ArchiveText('已修学分', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  Text.rich(
+                    TextSpan(
+                      text: earned,
+                      children: [
+                        TextSpan(
+                          text: ' 分',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ],
                     ),
-                    title: Text(title),
-                    subtitle: caption == null ? null : Text(caption),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _open(context, title, content()),
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      color: colors.onPrimaryContainer,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-              ],
+                ],
+              ),
+            ),
+          ),
+        if (metrics.isNotEmpty) ...[
+          _section(context, '完成概览'),
+          ArchivePart.staggered(
+            1,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 8.0;
+                final columns =
+                    constraints.maxWidth >= 260 &&
+                        MediaQuery.textScalerOf(context).scale(16) <= 24
+                    ? 2
+                    : 1;
+                final width =
+                    (constraints.maxWidth - (columns - 1) * gap) / columns -
+                    .01;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final (label, value) in metrics)
+                      SizedBox(
+                        width: width,
+                        child: BlogPanel(
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ArchiveText(
+                                label,
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              ArchiveText(
+                                value,
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ],
+                          ),
+                          quiet: true,
+                          padding: const EdgeInsets.all(12),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],
-      ),
+      ],
+    );
+    final sections = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _section(context, '查看明细'),
+        ArchivePart.staggered(
+          2,
+          child: ExpressiveList(
+            children: [
+              for (final (index, (title, caption, content)) in details.indexed)
+                ListTile(
+                  leading: BlogIcon(
+                    const [
+                      Icons.insights_rounded,
+                      Icons.school_outlined,
+                      Icons.category_outlined,
+                      Icons.list_alt_rounded,
+                    ][index],
+                    hue: const [220.0, 178.0, 32.0, 266.0][index],
+                  ),
+                  title: ArchiveText(title),
+                  subtitle: caption == null ? null : ArchiveText(caption),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _open(context, title, content()),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+    return ContentReveal.sequence(
+      stats['已修学分'] == null && metrics.isEmpty
+          ? sections
+          : WikiSections(compactGap: 0, first: overview, second: sections),
     );
   }
 
@@ -176,7 +191,7 @@ class MajorProgress extends StatelessWidget {
     padding: const EdgeInsets.only(top: 16, bottom: 8),
     child: Semantics(
       header: true,
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+      child: ArchiveText(title, style: Theme.of(context).textTheme.titleMedium),
     ),
   );
 
@@ -186,9 +201,14 @@ class MajorProgress extends StatelessWidget {
         Scaffold(
           appBar: AppBar(title: WikiPageTitle(title)),
           body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: content,
+            child: Builder(
+              builder: (context) => WikiPageWidth(
+                maxWidth: WikiPageWidth.results(context),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: content,
+                ),
+              ),
             ),
           ),
         ),
@@ -200,6 +220,7 @@ class MajorProgress extends StatelessWidget {
   List<Widget> _statisticsDetails() => [
     if (statistics case final stats? when stats.isNotEmpty)
       ExpressiveList(
+        adaptive: true,
         children: [
           for (final (key, label, unit) in _statistics)
             if (stats[key] case final value?)
@@ -207,21 +228,26 @@ class MajorProgress extends StatelessWidget {
         ],
       )
     else
-      const ListTile(title: Text('暂无课程统计')),
+      const ListTile(title: ArchiveText('暂无课程统计')),
   ];
 
   List<Widget> _creditDetails(List<_Fields> credits) => [
     if (credits.isEmpty)
-      const ListTile(title: Text('暂无学分记录'))
+      const ListTile(title: ArchiveText('暂无学分记录'))
     else
       BlogPanel(
-        Column(
-          children: [
-            for (final (index, row) in credits.indexed) ...[
-              if (index > 0) const Divider(height: 1),
-              _ProgressCredits(row),
-            ],
-          ],
+        Builder(
+          builder: (context) {
+            final rows = WikiResultRows(context, credits.length);
+            return Column(
+              children: [
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  rows.row(i, (j) => _ProgressCredits(credits[j])),
+                ],
+              ],
+            );
+          },
         ),
         quiet: true,
       ),
@@ -233,18 +259,19 @@ class MajorProgress extends StatelessWidget {
       terms.putIfAbsent(course['学期'] ?? '未分学期', () => []).add(course);
     }
     return [
-      if (terms.isEmpty) const ListTile(title: Text('暂无课程明细')),
+      if (terms.isEmpty) const ListTile(title: ArchiveText('暂无课程明细')),
       for (final term in terms.entries) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
-          child: Text(term.key),
+          child: ArchiveText(term.key),
         ),
         ExpressiveList(
+          adaptive: true,
           children: [
             for (final course in term.value)
               ListTile(
-                title: Text(course['课程']!),
-                subtitle: Text(
+                title: ArchiveText(course['课程']!),
+                subtitle: ArchiveText(
                   [
                     for (final name in ['课程性质', '课程属性', '状态'])
                       if (course[name] case final value?) value,
@@ -252,7 +279,7 @@ class MajorProgress extends StatelessWidget {
                 ),
                 trailing: course['学分'] == '未提供' || course['学分'] == null
                     ? null
-                    : Text('${course['学分']} 学分'),
+                    : ArchiveText('${course['学分']} 学分'),
               ),
           ],
         ),
@@ -268,8 +295,8 @@ class _ProgressMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    title: Text(label),
-    trailing: Text(value, style: Theme.of(context).textTheme.titleSmall),
+    title: ArchiveText(label),
+    trailing: ArchiveText(value, style: Theme.of(context).textTheme.titleSmall),
   );
 }
 
@@ -293,10 +320,13 @@ class _ProgressCredits extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(fields['类别']!, style: theme.textTheme.titleMedium),
-          if (fields['课程属性'] case final property?) Text(property),
+          ArchiveText(fields['类别']!, style: theme.textTheme.titleMedium),
+          if (fields['课程属性'] case final property?) ArchiveText(property),
           const SizedBox(height: 4),
-          Text('已获 $earned · 要求 $required', style: theme.textTheme.bodyMedium),
+          ArchiveText(
+            '已获 $earned · 要求 $required',
+            style: theme.textTheme.bodyMedium,
+          ),
           if (progress != null) ...[
             const SizedBox(height: 8),
             LinearProgressIndicator(
@@ -307,7 +337,7 @@ class _ProgressCredits extends StatelessWidget {
           if (remaining != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
+              child: ArchiveText(
                 remaining == 0 ? '已完成' : '还需 $left 学分',
                 textAlign: TextAlign.end,
                 style: theme.textTheme.labelLarge?.copyWith(

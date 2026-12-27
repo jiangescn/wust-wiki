@@ -27,6 +27,7 @@ val wikiAssets = layout.buildDirectory.dir("generated/wikiAssets")
 val stageWikiAssets by tasks.registering(Sync::class) {
     val input = file("src/main/assets")
     from(input) { exclude("wiki-reader.zip") }
+    from(file("../../../assets/campus-card")) { into("campus-card") }
     from(zipTree(input.resolve("wiki-reader.zip"))) {
         // Also exclude the images when rebuilding from a pre-0.6.33 local ZIP.
         exclude("images/campus/huangjiahu-campus-map.jpg", "images/campus/teach1.png")
@@ -52,11 +53,11 @@ android {
         manifestPlaceholders["wikiLabel"] = if (previewBuild) "武科大 Wiki 预览" else if (uxPreview) "Wiki 体验版" else "武科大 Wiki"
         if (previewBuild) {
             applicationIdSuffix = ".preview"
-            versionNameSuffix = "-m3e-dock.6"
+            versionNameSuffix = "-campus-card.11"
         }
         minSdk = 24
         targetSdk = 36
-        versionCode = if (previewBuild) flutter.versionCode + 9 else flutter.versionCode
+        versionCode = if (previewBuild) flutter.versionCode + 19 else flutter.versionCode
         versionName = if (uxPreview) "${flutter.versionName}-ux" else flutter.versionName
     }
     compileOptions {
@@ -75,9 +76,13 @@ android {
     }
     buildTypes {
         getByName("release") {
+            proguardFile("campus-card-rules.pro")
             signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "wikiRelease" else "debug")
         }
     }
+    // The card adapter uses the lightweight engines only. R8 removes the
+    // unused Picnic classes but leaves their 1.2 MB of lookup tables behind.
+    packaging.resources.excludes.add("org/bouncycastle/pqc/crypto/picnic/lowmc*.bin.properties")
     packaging { jniLibs {
         useLegacyPackaging = true
         // Use the normal NDK release symbol stripping; retain the runtime libraries.
@@ -95,4 +100,6 @@ flutter { source = "../.." }
 dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.83")
 }

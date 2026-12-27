@@ -1,3 +1,5 @@
+import 'responsive_layout.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -203,6 +205,185 @@ class _CourseStyleEditorState extends State<CourseStyleEditor> {
     final height = MediaQuery.sizeOf(context).height;
     final group = draft.style(ColorZone.lessons);
     final editable = prefs.palette == CoursePalette.custom;
+    final tablet = WikiPageWidth.tablet(context);
+    final preview = CourseStrip(
+      design: draft,
+      courses: courses,
+      onSelected: edit,
+    );
+    final palette = <Widget>[
+      section(
+        '课程配色',
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (group.mode != SurfaceMode.normal)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: BalancedText('当前使用统一底色。选择配色后保留单科设置。'),
+              ),
+            LayoutBuilder(
+              builder: (context, bounds) {
+                final n =
+                    (bounds.maxWidth /
+                            math.max(
+                              140,
+                              MediaQuery.textScalerOf(context).scale(90),
+                            ))
+                        .floor()
+                        .clamp(1, 3);
+                final unit = (bounds.maxWidth - (n - 1) * 8) / n;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final palette in CoursePalette.values)
+                      paletteButton(palette, unit),
+                  ],
+                );
+              },
+            ),
+            WikiSwap(
+              showSecond: editable,
+              first: const SizedBox.shrink(),
+              second: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: _ColorRow(colors: prefs.swatches, onPick: changeSlot),
+              ),
+            ),
+          ],
+        ),
+      ),
+      section(
+        '字体颜色',
+        BlogPanel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final ink in CourseInk.values)
+                    ChoiceChip(
+                      label: Text(ink.label),
+                      selected: prefs.ink == ink,
+                      onSelected: (_) => setPrefs(prefs.copyWith(ink: ink)),
+                    ),
+                ],
+              ),
+              if (prefs.ink == CourseInk.color)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('文字颜色'),
+                  subtitle: Text(hexColor(prefs.color)),
+                  trailing: ColorDot(opaque(prefs.color)),
+                  onTap: () async {
+                    final rgb = await pickRgb(context, prefs.color);
+                    if (mounted && rgb != null)
+                      setPrefs(prefs.copyWith(color: rgb));
+                  },
+                ),
+              if (prefs.ink == CourseInk.tonal)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: BalancedText('浅底加深文字，深底提亮文字。'),
+                ),
+            ],
+          ),
+          quiet: true,
+        ),
+      ),
+      section(
+        '换行方式',
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            for (final wrap in CourseWrap.values)
+              ChoiceChip(
+                label: Text(wrap.label),
+                selected: prefs.wrap == wrap,
+                onSelected: (_) => setPrefs(prefs.copyWith(wrap: wrap)),
+              ),
+          ],
+        ),
+      ),
+    ];
+    final display = <Widget>[
+      section(
+        '课程格内容',
+        BlogPanel(
+          Column(
+            children: [
+              tile(
+                '课程名称',
+                prefs.showName,
+                (v) => setPrefs(prefs.copyWith(showName: v)),
+              ),
+              tile(
+                '教室',
+                draft.showRooms,
+                (v) => change(draft.copyWith(showRooms: v)),
+              ),
+              tile(
+                '教师',
+                draft.showTeachers,
+                (v) => change(draft.copyWith(showTeachers: v)),
+              ),
+              tile(
+                '节次',
+                prefs.sections,
+                (v) => setPrefs(prefs.copyWith(sections: v)),
+              ),
+              tile(
+                '其他周课程',
+                prefs.otherWeeks,
+                (v) => setPrefs(prefs.copyWith(otherWeeks: v)),
+              ),
+            ],
+          ),
+          padding: EdgeInsets.zero,
+          quiet: true,
+        ),
+      ),
+      if (courses.isNotEmpty)
+        section(
+          '单科设置',
+          BlogPanel(
+            Column(
+              children: [
+                for (final (index, lesson) in courses.indexed)
+                  ListTile(
+                    key: ValueKey('course-style-$index'),
+                    leading: ColorDot(
+                      courseCellColors(
+                        draft,
+                        scheme,
+                        lesson.name,
+                        index,
+                        classic: WikiStyle.classic(context),
+                      ).fill,
+                    ),
+                    title: BalancedText(lesson.name),
+                    subtitle: prefs.aliases.containsKey(lesson.name)
+                        ? BalancedText(prefs.aliases[lesson.name]!)
+                        : null,
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => edit(index),
+                  ),
+              ],
+            ),
+            padding: EdgeInsets.zero,
+            quiet: true,
+          ),
+        ),
+    ];
+    Widget options(List<Widget> children) => ListView(
+      primary: false,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+      children: children,
+    );
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -235,203 +416,31 @@ class _CourseStyleEditorState extends State<CourseStyleEditor> {
       ),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            if (height >= 410)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                child: CourseStrip(
-                  design: draft,
-                  courses: courses,
-                  onSelected: edit,
+        child: WikiPageWidth(
+          maxWidth: WikiPageWidth.results(context),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    if (height >= 410)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                        child: preview,
+                      ),
+                    Expanded(
+                      child: options([
+                        if (height < 410) preview,
+                        ...palette,
+                        if (!tablet) ...display,
+                      ]),
+                    ),
+                  ],
                 ),
               ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-                children: [
-                  if (height < 410)
-                    CourseStrip(
-                      design: draft,
-                      courses: courses,
-                      onSelected: edit,
-                    ),
-                  section(
-                    '课程配色',
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (group.mode != SurfaceMode.normal)
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 8),
-                            child: BalancedText('当前使用统一底色。选择配色后保留单科设置。'),
-                          ),
-                        LayoutBuilder(
-                          builder: (context, bounds) {
-                            final n =
-                                (bounds.maxWidth /
-                                        math.max(
-                                          140,
-                                          MediaQuery.textScalerOf(context)
-                                              .scale(90),
-                                        ))
-                                    .floor()
-                                    .clamp(1, 3);
-                            final unit = (bounds.maxWidth - (n - 1) * 8) / n;
-                            return Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final palette in CoursePalette.values)
-                                  paletteButton(palette, unit),
-                              ],
-                            );
-                          },
-                        ),
-                        WikiSwap(
-                          showSecond: editable,
-                          first: const SizedBox.shrink(),
-                          second: Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: _ColorRow(
-                              colors: prefs.swatches,
-                              onPick: changeSlot,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  section(
-                    '字体颜色',
-                    BlogPanel(
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              for (final ink in CourseInk.values)
-                                ChoiceChip(
-                                  label: Text(ink.label),
-                                  selected: prefs.ink == ink,
-                                  onSelected: (_) =>
-                                      setPrefs(prefs.copyWith(ink: ink)),
-                                ),
-                            ],
-                          ),
-                          if (prefs.ink == CourseInk.color)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: const Text('文字颜色'),
-                              subtitle: Text(hexColor(prefs.color)),
-                              trailing: ColorDot(opaque(prefs.color)),
-                              onTap: () async {
-                                final rgb = await pickRgb(context, prefs.color);
-                                if (mounted && rgb != null)
-                                  setPrefs(prefs.copyWith(color: rgb));
-                              },
-                            ),
-                          if (prefs.ink == CourseInk.tonal)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 6),
-                              child: BalancedText('浅底加深文字，深底提亮文字。'),
-                            ),
-                        ],
-                      ),
-                      quiet: true,
-                    ),
-                  ),
-                  section(
-                    '换行方式',
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        for (final wrap in CourseWrap.values)
-                          ChoiceChip(
-                            label: Text(wrap.label),
-                            selected: prefs.wrap == wrap,
-                            onSelected: (_) =>
-                                setPrefs(prefs.copyWith(wrap: wrap)),
-                          ),
-                      ],
-                    ),
-                  ),
-                  section(
-                    '课程格内容',
-                    BlogPanel(
-                      Column(
-                        children: [
-                          tile(
-                            '课程名称',
-                            prefs.showName,
-                            (v) => setPrefs(prefs.copyWith(showName: v)),
-                          ),
-                          tile(
-                            '教室',
-                            draft.showRooms,
-                            (v) => change(draft.copyWith(showRooms: v)),
-                          ),
-                          tile(
-                            '教师',
-                            draft.showTeachers,
-                            (v) => change(draft.copyWith(showTeachers: v)),
-                          ),
-                          tile(
-                            '节次',
-                            prefs.sections,
-                            (v) => setPrefs(prefs.copyWith(sections: v)),
-                          ),
-                          tile(
-                            '其他周课程',
-                            prefs.otherWeeks,
-                            (v) => setPrefs(prefs.copyWith(otherWeeks: v)),
-                          ),
-                        ],
-                      ),
-                      padding: EdgeInsets.zero,
-                      quiet: true,
-                    ),
-                  ),
-                  if (courses.isNotEmpty)
-                    section(
-                      '单科设置',
-                      BlogPanel(
-                        Column(
-                          children: [
-                            for (final (index, lesson) in courses.indexed)
-                              ListTile(
-                                key: ValueKey('course-style-$index'),
-                                leading: ColorDot(
-                                  courseCellColors(
-                                    draft,
-                                    scheme,
-                                    lesson.name,
-                                    index,
-                                    classic: WikiStyle.classic(context),
-                                  ).fill,
-                                ),
-                                title: BalancedText(lesson.name),
-                                subtitle: prefs.aliases.containsKey(lesson.name)
-                                    ? BalancedText(prefs.aliases[lesson.name]!)
-                                    : null,
-                                trailing: const Icon(
-                                  Icons.chevron_right_rounded,
-                                ),
-                                onTap: () => edit(index),
-                              ),
-                          ],
-                        ),
-                        padding: EdgeInsets.zero,
-                        quiet: true,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+              if (tablet) Expanded(child: options(display)),
+            ],
+          ),
         ),
       ),
     );
@@ -476,7 +485,10 @@ class CourseStrip extends StatelessWidget {
       design: design,
       child: LayoutBuilder(
         builder: (context, box) {
-          final width = ((box.maxWidth - 18) / 7).clamp(36.0, 62.0);
+          final width = ((box.maxWidth - 18) / 7).clamp(
+            36.0,
+            WikiPageWidth.tablet(context) ? 96.0 : 62.0,
+          );
           final height = math.max(
             106.0,
             (MediaQuery.sizeOf(context).height * .14).clamp(104.0, 136.0),

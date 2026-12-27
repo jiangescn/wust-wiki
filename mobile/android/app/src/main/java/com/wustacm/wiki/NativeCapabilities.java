@@ -227,6 +227,9 @@ final class NativeCapabilities implements AutoCloseable {
     }
     private JSONObject perform(String operation,JSONObject args) throws Exception {
         switch(operation) {
+            case "cardRecognize":
+            case "cardSeal":
+            case "cardUnwrap": return CampusCardCapabilities.perform(context,operation,args);
             case "passkeyCreate":
             case "passkeySign":
             case "passkeyExists":
@@ -249,6 +252,7 @@ final class NativeCapabilities implements AutoCloseable {
             case "clearAccount": {
                 String account=args.getString("username"); SharedPreferences.Editor edit=preferences.edit();
                 edit.remove("school-otp:"+account);
+                for(String prefix:new String[]{"campus-card:session:","campus-card:password:","campus-card:blocked:","campus-card:remember:"}) edit.remove(prefix+account);
                 for(String prefix:new String[]{"password:","session:","dart-session:","tgt:","union-session:","auth-blocked:","business-session:library:","business-session:shuttle:","business-session:second-class:"}) edit.remove(prefix+account);
                 if(account.equals(load("active-account"))) edit.remove("active-account");
                 if(!edit.commit()) throw new IOException(); return new JSONObject();

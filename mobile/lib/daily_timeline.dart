@@ -42,7 +42,7 @@ class DailyTimeline extends StatelessWidget {
   const DailyTimeline({required this.segments, required this.now, super.key});
 
   final List<DailySegment> segments;
-  final int now;
+  final int? now;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +57,8 @@ class DailyTimeline extends StatelessWidget {
     final track = classic
         ? colors.outlineVariant
         : colors.surfaceContainerHighest;
-    final current = now >= start && now <= end;
+    final now = this.now;
+    final current = now != null && now >= start && now <= end;
     final text = theme.textTheme.labelSmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
@@ -104,7 +105,7 @@ class DailyTimeline extends StatelessWidget {
                           height: classic ? 9 : 11,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: segment.end <= now
+                              color: now != null && segment.end <= now
                                   ? segment.color.withValues(alpha: .54)
                                   : segment.color,
                               borderRadius: BorderRadius.circular(

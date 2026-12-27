@@ -1,3 +1,5 @@
+import 'archive_motion.dart';
+import 'responsive_layout.dart';
 import 'style_example.dart';
 import 'wiki_motion.dart';
 import 'wiki_glass.dart';
@@ -49,7 +51,7 @@ class _DesignEditorState extends State<DesignEditor> {
 
   Widget heading(String label) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-    child: Text(
+    child: ArchiveText(
       label,
       style: Theme.of(context).textTheme.titleMedium
           ?.copyWith(fontWeight: FontWeight.w800),
@@ -72,22 +74,30 @@ class _DesignEditorState extends State<DesignEditor> {
   Widget withPreview(Widget controls, ThemeData theme, {bool layout = false}) {
     return LayoutBuilder(
       builder: (context, box) {
+        final tablet = WikiPageWidth.tablet(context);
+        final sideBySide =
+            tablet || box.maxWidth >= 920 && WikiPageWidth.split(context);
         final open = _expanded ?? box.maxHeight >= 440;
         final dark = theme.brightness == Brightness.dark;
         final floating =
-            !layout &&
+            (!layout || tablet) &&
             WikiStyle.glass(context) &&
             !draft.transitions.disabledGlass.contains(GlassArea.dock);
         final sample = SizedBox(
-          width: (box.maxWidth - 20).clamp(floating ? 0.0 : 300.0, 490.0),
+          width: (box.maxWidth * (sideBySide ? .45 : 1) - 20).clamp(
+            floating ? 0.0 : 300.0,
+            tablet ? 610.0 : 490.0,
+          ),
           child: StyleExample(
             design: draft,
             theme: theme,
             layout: widget.layout,
             showLayout: layout,
+            overview: tablet,
           ),
         );
-        return Column(
+        final preview = Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: const EdgeInsets.only(left: 18, right: 8),
@@ -103,7 +113,7 @@ class _DesignEditorState extends State<DesignEditor> {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(
+                      child: ArchiveText(
                         '实时预览',
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
@@ -142,15 +152,37 @@ class _DesignEditorState extends State<DesignEditor> {
               first: const SizedBox.shrink(),
               second: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: floating
+                  maxHeight: sideBySide
+                      ? box.maxHeight - 56
+                      : floating
                       ? (box.maxHeight * .39).clamp(116.0, double.infinity)
                       : box.maxHeight * .39,
                 ),
-                child: floating
+                child: tablet
+                    ? SingleChildScrollView(
+                        key: const ValueKey('design-overview'),
+                        primary: false,
+                        child: sample,
+                      )
+                    : floating
                     ? sample
                     : FittedBox(fit: BoxFit.scaleDown, child: sample),
               ),
             ),
+          ],
+        );
+        if (sideBySide && open) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 9, child: preview),
+              Expanded(flex: 11, child: controls),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            preview,
             Expanded(child: controls),
           ],
         );
@@ -177,14 +209,14 @@ class _DesignEditorState extends State<DesignEditor> {
             key: const ValueKey('custom-theme'),
             leading: const Icon(Icons.colorize_outlined),
             title: const BalancedText('自选主题色'),
-            subtitle: Text(seed == null ? 'RGB / HEX' : hexColor(seed)),
+            subtitle: ArchiveText(seed == null ? 'RGB / HEX' : hexColor(seed)),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: colorPicker,
           ),
           if (seed != null)
             TextButton(
               onPressed: () => change(draft.copyWith(clearSeed: true)),
-              child: const Text('使用默认主题色'),
+              child: const ArchiveText('使用默认主题色'),
             ),
         ]),
         if (widget.systemColor)
@@ -202,7 +234,7 @@ class _DesignEditorState extends State<DesignEditor> {
           ])
             ListTile(
               leading: ColorDot(opaque(ink)),
-              title: Text(name),
+              title: ArchiveText(name),
               subtitle: BalancedText(
                 '${density.label} · ${radius.round()} 圆角 · ${colorful ? '多彩图标' : '统一图标色'}',
               ),
@@ -378,7 +410,7 @@ class _DesignEditorState extends State<DesignEditor> {
         if (draft.areas.isNotEmpty)
           TextButton(
             onPressed: () => change(draft.copyWith(areas: const {})),
-            child: const Text('重置所有分区配色'),
+            child: const ArchiveText('重置所有分区配色'),
           ),
       ],
     );
@@ -395,7 +427,7 @@ class _DesignEditorState extends State<DesignEditor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          ArchiveText(title, style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 4),
           Wrap(
             spacing: 6,
@@ -404,7 +436,7 @@ class _DesignEditorState extends State<DesignEditor> {
                 ChoiceChip(
                   selected: e.key == current,
                   showCheckmark: false,
-                  label: Text(e.value),
+                  label: ArchiveText(e.value),
                   onSelected: (_) => update(e.key),
                 ),
             ],
@@ -435,7 +467,7 @@ class _DesignEditorState extends State<DesignEditor> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                const Text('圆角'),
+                const ArchiveText('圆角'),
                 Expanded(
                   child: Slider(
                     value: draft.radius ?? 24,
@@ -444,7 +476,9 @@ class _DesignEditorState extends State<DesignEditor> {
                     onChanged: (v) => change(draft.copyWith(radius: v)),
                   ),
                 ),
-                Text(draft.radius == null ? '默认' : '${draft.radius!.round()}'),
+                ArchiveText(
+                  draft.radius == null ? '默认' : '${draft.radius!.round()}',
+                ),
                 if (draft.radius != null)
                   IconButton(
                     tooltip: '重置圆角',
@@ -523,6 +557,9 @@ class _DesignEditorState extends State<DesignEditor> {
         ? classicTheme(brightness, customSeed: seed)
         : expressiveTheme(brightness, systemSeed: seed);
     final scheme = sampleTheme.colorScheme;
+    final tablet = WikiPageWidth.tablet(context);
+    Widget paired(Widget controls) =>
+        tablet ? withPreview(controls, sampleTheme) : controls;
     return DefaultTabController(
       length: 5,
       child: Scaffold(
@@ -558,22 +595,57 @@ class _DesignEditorState extends State<DesignEditor> {
           ),
         ),
         body: SafeArea(
-          child: TabBarView(
-            children: [
-              withPreview(themePage(), sampleTheme),
-              colorsPage(scheme),
-              withPreview(layoutPage(), sampleTheme, layout: true),
-              DockEditor(design: draft, theme: sampleTheme, onChanged: change),
-              MotionEditor(
-                design: draft,
-                theme: sampleTheme,
-                lowPerformance: widget.lowPerformance,
-                onChanged: change,
-              ),
-            ],
+          child: WikiPageWidth(
+            maxWidth: WikiPageWidth.dashboard,
+            child: TabBarView(
+              children:
+                  <Widget>[
+                        withPreview(themePage(), sampleTheme),
+                        paired(colorsPage(scheme)),
+                        withPreview(layoutPage(), sampleTheme, layout: true),
+                        paired(
+                          DockEditor(
+                            design: draft,
+                            theme: sampleTheme,
+                            onChanged: change,
+                            showSample: !tablet,
+                          ),
+                        ),
+                        MotionEditor(
+                          design: draft,
+                          theme: sampleTheme,
+                          lowPerformance: widget.lowPerformance,
+                          onChanged: change,
+                        ),
+                      ]
+                      .asMap()
+                      .entries
+                      .map((entry) => _DesignTab(entry.key, entry.value))
+                      .toList(),
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DesignTab extends StatelessWidget {
+  const _DesignTab(this.index, this.child);
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = DefaultTabController.of(context);
+    return ListenableBuilder(
+      listenable: tabs,
+      child: index == 0 || index == 2 || WikiPageWidth.tablet(context)
+          ? child
+          : WikiPageWidth(child: child),
+      builder: (context, body) =>
+          ArchiveBatch(active: tabs.index == index, child: body!),
     );
   }
 }

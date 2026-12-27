@@ -1,3 +1,5 @@
+import 'responsive_layout.dart';
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
@@ -284,15 +286,93 @@ class _CourseEditorState extends State<_CourseEditor> {
     );
   }
 
-  PersonalCourse _course(List<PersonalTime> times) => PersonalCourse(
-    id: _id,
-    owner: _owner,
-    term: _term,
-    name: _name.text.trim(),
-    note: _note.text.trim(),
-    supplement: _supplement,
-    times: times,
-  );
+  PersonalCourse _course(List<PersonalTime> times, {String unnamed = ''}) =>
+      PersonalCourse(
+        id: _id,
+        owner: _owner,
+        term: _term,
+        name: _name.text.trim().isEmpty ? unnamed : _name.text.trim(),
+        note: _note.text.trim(),
+        supplement: _supplement,
+        times: times,
+      );
+
+  List<String> _conflicts(List<PersonalTime> times, DateTime monday) {
+    final editedId = widget.edit ? _personal?.time.id : null;
+    return courseConflicts(
+      widget.store.displayedLessons.where(
+        (item) => item is! PersonalLesson || item.time.id != editedId,
+      ),
+      _course(times, unnamed: '本次添加').lessons(monday),
+    );
+  }
+
+  Widget _timePreview(DateTime monday) {
+    final times = [for (final draft in _drafts) draft.build(monday)];
+    final conflicts = _conflicts(times, monday);
+    final theme = Theme.of(context);
+    final palette = theme.colorScheme;
+    final bells = widget.bellTimes;
+    return BlogPanel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('时段预览', style: theme.textTheme.titleMedium),
+          for (final time in times) ...[
+            const SizedBox(height: 12),
+            Text(
+              [
+                weekDays[(time.date?.weekday ?? time.day) - 1],
+                time.first == time.last
+                    ? '第 ${time.first} 节'
+                    : '第 ${time.first}–${time.last} 节',
+                '${bells[time.first - 1][0]}–${bells[time.last - 1][1]}',
+              ].join(' · '),
+              style: theme.textTheme.titleSmall,
+            ),
+            Text(
+              [
+                if (time.date case final date?)
+                  '${date.month} 月 ${date.day} 日'
+                else
+                  '第 ${formatNumberRanges(time.weeks)} 周',
+                if (time.place.isNotEmpty) time.place,
+                if (time.teacher.isNotEmpty) time.teacher,
+              ].join(' · '),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: palette.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const Divider(height: 26),
+          Row(
+            children: [
+              Icon(
+                conflicts.isEmpty
+                    ? Icons.event_available_outlined
+                    : Icons.event_busy_outlined,
+                size: 20,
+                color: conflicts.isEmpty ? palette.primary : palette.error,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  conflicts.isEmpty ? '未发现时间冲突' : '上课时间有重叠',
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            ],
+          ),
+          for (final conflict in conflicts)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(conflict, style: theme.textTheme.bodyMedium),
+            ),
+        ],
+      ),
+      quiet: true,
+    );
+  }
 
   Future<void> _save() async {
     if (_saving || !_form.currentState!.validate()) return;
@@ -311,12 +391,7 @@ class _CourseEditorState extends State<_CourseEditor> {
     try {
       final times = _drafts.map((draft) => draft.build(monday)).toList();
       final editedId = widget.edit ? _personal?.time.id : null;
-      final conflicts = courseConflicts(
-        widget.store.displayedLessons.where(
-          (item) => item is! PersonalLesson || item.time.id != editedId,
-        ),
-        _course(times).lessons(monday),
-      );
+      final conflicts = _conflicts(times, monday);
       if (conflicts.isNotEmpty) {
         final approved = await showWikiDialog<bool>(
           context,
@@ -418,117 +493,141 @@ class _CourseEditorState extends State<_CourseEditor> {
       child: Scaffold(
         appBar: AppBar(title: Text(title)),
         body: SafeArea(
-          child: Form(
-            key: _form,
-            child: Column(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        BlogPanel(
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                splitTerm
-                                    ? '$year\n第 $semester 学期'
-                                    : '$year · 第 $semester 学期',
-                                style: Theme.of(context).textTheme.labelMedium,
+          child: WikiPageWidth(
+            maxWidth: WikiPageWidth.results(context),
+            child: Form(
+              key: _form,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      child: WikiSections(
+                        firstFlex: 2,
+                        secondFlex: 3,
+                        compactGap: 0,
+                        first: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            BlogPanel(
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    splitTerm
+                                        ? '$year\n第 $semester 学期'
+                                        : '$year · 第 $semester 学期',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  if (_newCourse ||
+                                      (widget.edit && !_supplement))
+                                    TextFormField(
+                                      controller: _name,
+                                      onChanged: _textChanged,
+                                      textInputAction: TextInputAction.next,
+                                      decoration: const InputDecoration(
+                                        labelText: '课程名称',
+                                      ),
+                                      validator: (value) =>
+                                          value == null || value.trim().isEmpty
+                                          ? '请输入课程名称'
+                                          : null,
+                                    )
+                                  else
+                                    Text(
+                                      _name.text,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge,
+                                    ),
+                                  if (_newCourse ||
+                                      (widget.edit && !_supplement)) ...[
+                                    const SizedBox(height: 12),
+                                    TextFormField(
+                                      controller: _note,
+                                      onChanged: _textChanged,
+                                      decoration: const InputDecoration(
+                                        labelText: '备注',
+                                      ),
+                                    ),
+                                  ],
+                                  if (_monday == null)
+                                    TextButton.icon(
+                                      onPressed: _chooseMonday,
+                                      icon: const Icon(
+                                        Icons.calendar_month_outlined,
+                                      ),
+                                      label: const Text('设置第 1 教学周'),
+                                    ),
+                                ],
                               ),
-                              const SizedBox(height: 10),
-                              if (_newCourse || (widget.edit && !_supplement))
-                                TextFormField(
-                                  controller: _name,
-                                  onChanged: _textChanged,
-                                  textInputAction: TextInputAction.next,
-                                  decoration: const InputDecoration(
-                                    labelText: '课程名称',
-                                  ),
-                                  validator: (value) =>
-                                      value == null || value.trim().isEmpty
-                                      ? '请输入课程名称'
-                                      : null,
-                                )
-                              else
-                                Text(
-                                  _name.text,
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
-                              if (_newCourse ||
-                                  (widget.edit && !_supplement)) ...[
-                                const SizedBox(height: 12),
-                                TextFormField(
-                                  controller: _note,
-                                  onChanged: _textChanged,
-                                  decoration: const InputDecoration(
-                                    labelText: '备注',
-                                  ),
-                                ),
-                              ],
-                              if (_monday == null)
-                                TextButton.icon(
-                                  onPressed: _chooseMonday,
-                                  icon: const Icon(
-                                    Icons.calendar_month_outlined,
-                                  ),
-                                  label: const Text('设置第 1 教学周'),
-                                ),
+                            ),
+                            if (WikiPageWidth.tablet(context) &&
+                                _monday != null) ...[
+                              const SizedBox(height: 12),
+                              _timePreview(_monday!),
                             ],
+                          ],
+                        ),
+                        second: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (index, draft) in _drafts.indexed) ...[
+                              if (index > 0 || !WikiPageWidth.tablet(context))
+                                const SizedBox(height: 12),
+                              _timePanel(draft, index),
+                            ],
+                            if (_newCourse)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: OutlinedButton.icon(
+                                  onPressed: _addTime,
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('再加一个上课时间'),
+                                ),
+                              ),
+                            if (widget.edit && _monday != null)
+                              TextButton(
+                                onPressed: _saving ? null : _delete,
+                                child: const Text('删除这个时段'),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _drafts.length == 1
+                                ? _summary(_drafts.single)
+                                : '共 ${_drafts.length} 个时段',
                           ),
                         ),
-                        for (final (index, draft) in _drafts.indexed) ...[
-                          const SizedBox(height: 12),
-                          _timePanel(draft, index),
-                        ],
-                        if (_newCourse)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: OutlinedButton.icon(
-                              onPressed: _addTime,
-                              icon: const Icon(Icons.add),
-                              label: const Text('再加一个上课时间'),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 48),
                             ),
+                            onPressed: _saving ? null : _save,
+                            child: const Text('保存'),
                           ),
-                        if (widget.edit && _monday != null)
-                          TextButton(
-                            onPressed: _saving ? null : _delete,
-                            child: const Text('删除这个时段'),
-                          ),
+                        ),
                       ],
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _drafts.length == 1
-                              ? _summary(_drafts.single)
-                              : '共 ${_drafts.length} 个时段',
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                          ),
-                          onPressed: _saving ? null : _save,
-                          child: const Text('保存'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

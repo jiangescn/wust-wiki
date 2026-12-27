@@ -6,10 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassPageTransitionClip;
 import 'package:wust_wiki/academic.dart';
+import 'package:wust_wiki/archive_motion.dart';
 import 'package:wust_wiki/blog_surface.dart';
 import 'package:wust_wiki/foundation_service_page.dart';
 import 'package:wust_wiki/wiki_glass.dart';
 import 'package:wust_wiki/wiki_page.dart';
+import 'package:wust_wiki/wiki_style.dart';
 
 class _Service extends AcademicStore {
   final requests = <Completer<Json>>[];
@@ -22,65 +24,86 @@ class _Service extends AcademicStore {
 }
 
 void main() {
-  testWidgets('Android 预测返回跟手滑入，取消时保留详情，确认只返回一层', (t) async {
-    await t.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(pageTransitionsTheme: wikiPageTransitions),
-        home: const Scaffold(body: Text('列表')),
-      ),
-    );
-    final nav = t.state<NavigatorState>(find.byType(Navigator));
-    unawaited(
-      nav.push(
-        MaterialPageRoute<void>(
-          builder: (_) => const Scaffold(body: Text('详情')),
+  for (final effect in [PageEffect.turn, PageEffect.automatic]) {
+    testWidgets('Android 预测返回 $effect 跟手转场，取消时保留详情，确认只返回一层', (t) async {
+      final design = effect == PageEffect.turn
+          ? const WikiDesign()
+          : WikiDesign(transitions: MotionPreferences(effect: effect));
+      await t.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(pageTransitionsTheme: wikiTransitionsFor(design)),
+          builder: (_, child) =>
+              WikiStyle(look: WikiLook.liquid, design: design, child: child!),
+          home: const Scaffold(body: Text('列表')),
         ),
-      ),
-    );
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 130));
-    final page = find.text('详情');
-    expect(t.getTopLeft(page).dx, inExclusiveRange(0, 800));
-    await t.pumpAndSettle();
-    expect(
-      find.ancestor(of: page, matching: find.byType(GlassPageTransitionClip)),
-      findsOneWidget,
-    );
-    expect(t.getTopLeft(page).dx, 0);
-    final route = ModalRoute.of(t.element(page))!;
-    Future<void> event(String name, [double progress = 0]) async {
-      final msg = const StandardMethodCodec().encodeMethodCall(
-        MethodCall(name, {
-          'touchOffset': [1.0 + progress * 500, 285.0],
-          'progress': progress,
-          'swipeEdge': 0,
-        }),
       );
-      await t.binding.defaultBinaryMessenger.handlePlatformMessage(
-        'flutter/backgesture',
-        msg,
-        (_) {},
+      final nav = t.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        nav.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('详情')),
+          ),
+        ),
       );
       await t.pump();
-    }
-
-    for (final cancel in [true, false]) {
-      await event('startBackGesture');
-      await event('updateBackGestureProgress', .44);
-      expect(route.popGestureInProgress, isTrue);
-      expect(t.getTopLeft(page).dx, closeTo(800 * .44, 1));
-      await event(cancel ? 'cancelBackGesture' : 'commitBackGesture');
-      await t.pumpAndSettle();
-      if (cancel) {
-        expect(page, findsOneWidget);
-        expect(t.getTopLeft(page).dx, 0);
-        expect(route.popGestureInProgress, isFalse);
+      await t.pump(const Duration(milliseconds: 130));
+      final page = find.text('详情');
+      final turning = effect == PageEffect.turn;
+      ArchivePlaneRender plane() => t.renderObject<ArchivePlaneRender>(
+        find
+            .ancestor(of: page, matching: find.byType(ArchivePlaneTransition))
+            .first,
+      );
+      if (turning) {
+        expect(plane().progress, inExclusiveRange(0, 1));
+      } else {
+        expect(t.getTopLeft(page).dx, inExclusiveRange(0, 800));
       }
-    }
-    expect(page, findsNothing);
-    expect(nav.canPop(), isFalse);
-    expect(t.takeException(), isNull);
-  });
+      await t.pumpAndSettle();
+      expect(
+        find.ancestor(of: page, matching: find.byType(GlassPageTransitionClip)),
+        turning ? findsNothing : findsOneWidget,
+      );
+      expect(t.getTopLeft(page).dx, 0);
+      final route = ModalRoute.of(t.element(page))!;
+      Future<void> event(String name, [double progress = 0]) async {
+        final msg = const StandardMethodCodec().encodeMethodCall(
+          MethodCall(name, {
+            'touchOffset': [1.0 + progress * 500, 285.0],
+            'progress': progress,
+            'swipeEdge': 0,
+          }),
+        );
+        await t.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'flutter/backgesture',
+          msg,
+          (_) {},
+        );
+        await t.pump();
+      }
+
+      for (final cancel in [true, false]) {
+        await event('startBackGesture');
+        await event('updateBackGestureProgress', .44);
+        expect(route.popGestureInProgress, isTrue);
+        if (turning) {
+          expect(plane().progress, closeTo(.56, .001));
+        } else {
+          expect(t.getTopLeft(page).dx, closeTo(800 * .44, 1));
+        }
+        await event(cancel ? 'cancelBackGesture' : 'commitBackGesture');
+        await t.pumpAndSettle();
+        if (cancel) {
+          expect(page, findsOneWidget);
+          expect(t.getTopLeft(page).dx, 0);
+          expect(route.popGestureInProgress, isFalse);
+        }
+      }
+      expect(page, findsNothing);
+      expect(nav.canPop(), isFalse);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('重定向更新从当前画面继续，表单和焦点不会重新挂载', (t) async {
     final revision = ValueNotifier(0);
@@ -155,16 +178,38 @@ void main() {
     await t.pumpAndSettle();
     final position = t.state<ScrollableState>(scroll).position;
     final y = position.pixels;
+    ArchiveRevealRender clip(String name) =>
+        t.renderObject<ArchiveRevealRender>(
+          find.ancestor(
+            of: find.text(name),
+            matching: find.byType(ArchiveReveal),
+          ),
+        );
     expect(y, greaterThan(100));
     await t.tap(find.byTooltip('刷新'));
     await t.pump();
     for (final ms in [100, 405, 240]) {
       await t.pump(Duration(milliseconds: ms));
       expect(find.text('原记录 6'), findsOneWidget);
+      expect(clip('原记录 6').progress, 1);
       expect(position.pixels, y);
     }
     store.requests.last.complete(data('新记录'));
+    await t.pump();
+    // The response can be delivered in a post-frame continuation. Sample
+    // actual frames, including the late stagger of the sixth visible row.
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 32));
+      if (find.text('新记录 6').evaluate().isNotEmpty &&
+          clip('新记录 6').progress > 0)
+        break;
+    }
+    final incoming = clip('新记录 6');
+    expect(incoming.viewport.width, inExclusiveRange(0, incoming.size.width));
+    expect(incoming.viewport.height, incoming.size.height);
+    expect(position.pixels, y);
     await t.pumpAndSettle();
+    expect(incoming.progress, 1);
     expect(find.text('新记录 6'), findsOneWidget);
     expect(find.text('原记录 6'), findsNothing);
     expect(t.state<ScrollableState>(scroll).position, same(position));
