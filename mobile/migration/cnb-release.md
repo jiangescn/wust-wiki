@@ -16,7 +16,7 @@
 在项目根目录执行。把示例版本换成已发布的实际版本。默认从 `dist/android` 读取两个已验签 APK，使用 `--source-dir` 也可指向本次公开验收的下载目录。
 
 ```powershell
-python -I -B -X utf8 mobile/scripts/publish-cnb.py 0.6.37 --publish --switch
+python -I -B -X utf8 mobile/scripts/publish-cnb.py 0.6.38 --publish --switch
 ```
 
 去掉两个开关只做公开下载验证。仅传 `--publish` 会同步发行附件并验证，保留现有官网去向。脚本使用 Python 3.11 及以上、Git for Windows 的 wincred、curl 和 Android SDK Build Tools 36.0.0。GitHub 工作流仍负责原有的 R2 发布。CNB 与官网步骤由发布电脑执行，未给 GitHub 增加账号级令牌。
@@ -25,8 +25,10 @@ python -I -B -X utf8 mobile/scripts/publish-cnb.py 0.6.37 --publish --switch
 
 - [更新器](../lib/app_update.dart)仍从 [R2 清单](https://download.wust.club/wiki/latest.json)核对包名、版本码、最低系统版本、设备架构和签名指纹。保留清单里的同源版本地址，清单和 R2 安装包都直接返回内容。已发布的 0.6.35 及更早的内置更新器继续用原地址下载。
 - 新版[传输层](../lib/update_transport.dart)仅对官方清单中符合版本及命名约定的 ARM64 和 x86_64 安装包，优先请求 `cnb.cool/wust-wiki/android/-/releases/download/android-v<版本>/WUST-Wiki-<版本>-<架构>.apk`。每次续传都先取稳定的发行链接，只允许一次 302 到 `https://asset.cnb.cool/assets/t/…`。App 不携带发布凭据，不保存临时下载链接。官网短链固定指向 ARM64，应用内下载不使用该短链。
-- 如果 CNB 附件还没发布、出现错误跳转或连接中断，自动改走清单中的 R2。两条线路共享按 SHA-256 命名的断点文件，检查响应范围、长度和最终哈希。损坏的文件丢弃后重下，主动暂停会停止两条线路。系统安装前继续核对 APK 的包名、版本码与签名。独立预览包保持禁用正式更新。
-- 同步之后在 `mobile` 目录运行 `flutter test --no-pub tests/update_cnb_live.dart`。这个单独的检查用模拟设备版本读取公开清单，下载两个 CNB 附件并对 x86_64 暂停、重开和续传。它还会模拟 CNB 不可用，用实际 R2 文件补齐两份安装包的最后 256 KiB 并验证 SHA-256。只写入本机测试临时目录。
+- [分段下载器](../lib/update_download.dart)对至少 4 MiB 的正式安装包默认使用 4 路并发，较小的文件和已连续下载超过四分之一的旧断点使用单连接。每轮共用一个临时附件地址。分段必须返回 206、准确的 Content-Range 和对应的字节数。原有 `.part` 保存连续前缀，另外三段按同一 SHA-256 和段号保存。重开应用后按实际长度补齐缺口，完成后按顺序合并。
+- 每次用户发起下载最多先尝试 CNB 三轮，首轮四路中的多个分段同时失败也只算一次。第二、三轮改为单连接，逐段续传并重新取得临时地址。若服务端不支持分段，退回普通连续下载。三轮均失败后才改用清单中的 R2 补齐。主动暂停、退出和本地写入错误不触发换源。只有整包 SHA-256 匹配才生成待安装文件，系统安装前继续核对包名、版本码与签名。独立预览包保持禁用正式更新。
+- 已安装的版本继续使用随包附带的更新器。用户安装含此改动的版本后，从下一次应用内下载开始使用四路并发。官网短链、浏览器下载、发行包及更新清单格式保持原样。
+- 在 `mobile` 目录执行 `flutter test --no-pub test/app_update_test.dart test/app_update_cnb_test.dart` 检查本地故障场景。同步后执行 `flutter test --no-pub tests/update_cnb_live.dart`，用模拟设备版本读取公开清单，下载两个 CNB 附件，并对 x86_64 暂停、重开和续传。该检查还会模拟 CNB 连续三次不可用，用实际 R2 文件补齐两份安装包的最后 256 KiB 并验证 SHA-256。只写入本机测试临时目录。
 - 在 Windows 凭据管理器中按 `cnb.cool` 和 Git 用户名 `cnb` 读取凭据。公开仓库只存说明、正式版发行附件与校验值。源码和构建记录留在 GitHub。组织使用免费额度，未绑定付费预算。额度与限制见 [CNB 定价说明](https://docs.cnb.cool/zh/pricing.html)。
 - 已有仓库的发行操作使用 [CNB OpenAPI](https://docs.cnb.cool/zh/develops/openapi.html) 的 `repo-release:rw`。仓库可见性查询需要读取仓库的权限。若今后接入云端自动同步，应单独配置仅限发行仓库的令牌。Cloudflare 仅使用本机的短链凭据助手。
 - 如需临时回退，在核对 R2 的原始 ARM64 文件后，只把同一条 302 规则的目标改回清单中的 ARM64 地址。保留 R2 安装包、CNB 历史版本和原标签。已安装设备如需修复，按正式签名发布更高版本码。

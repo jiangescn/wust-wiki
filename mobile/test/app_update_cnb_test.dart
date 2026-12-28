@@ -87,6 +87,7 @@ enum _Mode {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  _parallelTests();
 
   test('仅为两种正式架构的同版同名 R2 安装包构造 CNB 地址', () {
     Uri? mirror({
@@ -280,10 +281,22 @@ void main() {
         ),
         isTrue,
       );
+      final attempts = switch (mode) {
+        _Mode.normal || _Mode.pause || _Mode.range416 => 1,
+        _ => 3,
+      };
       expect(requests, [
         ('/manifest', null),
-        cnb,
-        if (!legacy && mode != _Mode.unsafe && mode != _Mode.unavailable) asset,
+        for (var attempt = 0; attempt < attempts; attempt++) ...[
+          if (attempt > 0 && (mode == _Mode.cutoff || mode == _Mode.dirty)) ...[
+            ('/cnb', 'bytes=5-'),
+            ('/asset', 'bytes=5-'),
+          ] else ...[
+            cnb,
+            if (!legacy && mode != _Mode.unsafe && mode != _Mode.unavailable)
+              asset,
+          ],
+        ],
         if (mode == _Mode.range416) ...[('/cnb', null), ('/asset', null)],
         if (mode == _Mode.cutoff ||
             mode == _Mode.dirty ||
@@ -315,6 +328,172 @@ void main() {
         );
       }
       expect(await part.exists(), isFalse);
+    });
+  }
+}
+
+enum _Parallel { recover, fallback, ignored, pause, cancelRetry }
+
+void _parallelTests() {
+  const size = 4 * 1024 * 1024 + 13;
+  final data = Uint8List(size);
+  for (var i = 0; i < size; i++) {
+    data[i] = (i ~/ 65536 + i) & 255;
+  }
+  final hash = sha256.convert(data).toString();
+  final meta = {
+    ..._manifest,
+    'artifacts': {
+      _abi: {
+        'minSdk': 24,
+        'versionCode': 2063,
+        'url': _original.toString(),
+        'size': size,
+        'sha256': hash,
+      },
+    },
+  };
+  // Keep the second quarter pending so a sequential implementation cannot
+  // satisfy the barrier, and a prefix-only retry cannot pass the assertions.
+  const holeStart = size ~/ 4, holeEnd = size * 2 ~/ 4 - 1;
+  const missing = 'bytes=$holeStart-$holeEnd';
+  const saved = size - (holeEnd - holeStart + 1);
+  for (final mode in _Parallel.values) {
+    test('四路更新 ${mode.name}', () async {
+      final directory = await Directory.systemTemp.createTemp('wiki-parallel-');
+      addTearDown(() => directory.delete(recursive: true));
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      const channel = MethodChannel('wiki/native');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'recordWikiUpdateCheck') return null;
+        expect(call.method, 'wikiUpdateInfo');
+        return {
+          'packageName': _package,
+          'versionName': '0.6.34',
+          'versionCode': 2062,
+          'signerSha256': _cert,
+          'sdk': 36,
+          'abis': [_abi],
+          'cacheDirectory': directory.path,
+        };
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final initial = <String?>[];
+      final later = <(int, String, String?)>[];
+      var rounds = 0;
+      final four = Completer<void>(), threeDone = Completer<void>();
+      server.listen((request) async {
+        final response = request.response;
+        final path = request.uri.path;
+        final range = request.headers.value(HttpHeaders.rangeHeader);
+        if (path == '/manifest') {
+          response.write(jsonEncode(meta));
+        } else if (path == '/cnb') {
+          rounds++;
+          response.statusCode = 302;
+          response.headers.set('location', _asset);
+        } else {
+          final first = rounds == 1 && path == '/asset';
+          if (first) {
+            initial.add(range);
+            if (initial.length == 4) four.complete();
+            await four.future.timeout(const Duration(seconds: 4));
+          } else {
+            later.add((rounds, path, range));
+          }
+          if (first && mode == _Parallel.ignored) {
+            response.statusCode = 200;
+          } else if (first && range == missing) {
+            await threeDone.future.timeout(const Duration(seconds: 6));
+            response.statusCode = 206;
+            response.headers.set('content-range', 'bytes 0-1/$size');
+            response.add([99, 99]);
+          } else if (path == '/asset' &&
+              !first &&
+              (mode == _Parallel.fallback ||
+                  mode == _Parallel.recover && rounds == 2)) {
+            response.statusCode = 503;
+          } else if (range == null) {
+            response.contentLength = size;
+            response.add(data);
+          } else {
+            final match = RegExp(r'^bytes=(\d+)-(\d+)$').firstMatch(range)!;
+            final start = int.parse(match[1]!), end = int.parse(match[2]!);
+            response.statusCode = 206;
+            response.headers.set('content-range', 'bytes $start-$end/$size');
+            response.contentLength = end - start + 1;
+            response.add(Uint8List.sublistView(data, start, end + 1));
+          }
+        }
+        await response.close();
+      });
+      WikiUpdater open() {
+        final updater = WikiUpdater(
+          client: () => _LocalClient(server.port, []),
+        );
+        addTearDown(updater.dispose);
+        return updater;
+      }
+
+      var updater = open();
+      expect(await updater.check(), isTrue);
+      final transfer = updater.download();
+      if (mode != _Parallel.ignored) {
+        // Notifications are coalesced. Wait for the persisted bytes, not a
+        // progress event at the precise end of a segment.
+        await four.future.timeout(const Duration(seconds: 5));
+        await Future.doWhile(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          return updater.received < saved;
+        }).timeout(const Duration(seconds: 5));
+        if (mode == _Parallel.pause) updater.cancel();
+        if (mode == _Parallel.cancelRetry) {
+          updater.addListener(() {
+            if (updater.phase == UpdatePhase.downloading) updater.cancel();
+          });
+        }
+        threeDone.complete();
+      }
+      await transfer;
+      expect(
+        initial,
+        unorderedEquals([
+          for (var i = 0; i < 4; i++)
+            'bytes=${i * size ~/ 4}-${(i + 1) * size ~/ 4 - 1}',
+        ]),
+      );
+      if (mode == _Parallel.pause || mode == _Parallel.cancelRetry) {
+        expect(updater.phase, UpdatePhase.available);
+        expect(rounds, 1);
+        expect(later, isEmpty);
+        expect(updater.received, saved);
+        updater = open();
+        expect(await updater.check(), isTrue);
+        expect(updater.received, saved);
+        await updater.download();
+      }
+      expect(updater.phase, UpdatePhase.ready);
+      expect(later, switch (mode) {
+        _Parallel.ignored => [(2, '/asset', null)],
+        _Parallel.pause || _Parallel.cancelRetry => [(2, '/asset', missing)],
+        _ => [
+          (2, '/asset', missing),
+          (3, '/asset', missing),
+          if (mode == _Parallel.fallback) (3, '/r2', missing),
+        ],
+      });
+      expect(updater.usingCnb, mode != _Parallel.fallback);
+      expect(updater.received, size);
+      final contents = await directory.list().toList();
+      expect(contents.single.path, endsWith('wiki-update.apk'));
+      expect(
+        (await sha256.bind((contents.single as File).openRead()).first)
+            .toString(),
+        hash,
+      );
     });
   }
 }

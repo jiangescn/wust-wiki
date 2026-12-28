@@ -89,7 +89,11 @@ void main() {
         expect(updater.phase, UpdatePhase.available);
         saved = updater.received;
         expect(saved, inInclusiveRange(512 * 1024, release.size - 1));
-        expect(hosts, ['download.wust.club', 'cnb.cool', 'asset.cnb.cool']);
+        expect(hosts, [
+          'download.wust.club',
+          'cnb.cool',
+          ...List.filled(4, 'asset.cnb.cool'),
+        ]);
         hosts.clear();
         updater = open();
         expect(await updater.check(), isTrue);
@@ -99,8 +103,14 @@ void main() {
       updater.addListener(() {
         if (updater.received < minReceived) minReceived = updater.received;
       });
+      final elapsed = Stopwatch()..start();
       await updater.download();
-      expect(hosts, ['download.wust.club', 'cnb.cool', 'asset.cnb.cool']);
+      elapsed.stop();
+      expect(hosts, [
+        'download.wust.club',
+        'cnb.cool',
+        ...List.filled(4, 'asset.cnb.cool'),
+      ]);
       expect(updater.phase, UpdatePhase.ready);
       expect(minReceived, saved);
       final apk = File('${dir.path}/wiki-update.apk');
@@ -131,7 +141,11 @@ void main() {
         if (fallback.received < minimum) minimum = fallback.received;
       });
       await fallback.download();
-      expect(hosts, ['download.wust.club', 'cnb.cool', 'download.wust.club']);
+      expect(hosts, [
+        'download.wust.club',
+        ...List.filled(3, 'cnb.cool'),
+        'download.wust.club',
+      ]);
       expect(fallback.phase, UpdatePhase.ready);
       expect(minimum, keep);
       expect(
@@ -145,7 +159,7 @@ void main() {
       expect(await current.check(), isFalse);
       expect(current.phase, UpdatePhase.current);
       print(
-        '$abi ${release.name} ($installed), resumed=$saved, verified=${release.size} via CNB',
+        '$abi ${release.name} ($installed), resumed=$saved, verified=${release.size} via CNB, elapsed=${elapsed.elapsedMilliseconds}ms',
       );
     }, timeout: const Timeout(Duration(minutes: 6)));
   }

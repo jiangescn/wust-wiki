@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import 'blog_surface.dart';
 import 'delayed_loading.dart';
+import 'update_download.dart';
 import 'update_transport.dart';
 import 'wiki_motion.dart';
 
@@ -135,9 +136,6 @@ class WikiUpdater extends ChangeNotifier {
       _newClient = client ?? HttpClient.new;
 
   static const _platform = MethodChannel('wiki/native');
-  static final _partialName = RegExp(
-    r'[/\\]wiki-update(?:-[a-f0-9]{64})?\.part$',
-  );
   final Uri _manifest;
   final HttpClient Function() _newClient;
   Future<Map<String, dynamic>?>? _device;
@@ -152,18 +150,6 @@ class WikiUpdater extends ChangeNotifier {
   int received = 0;
   bool _usingCnb = false;
   bool get usingCnb => _usingCnb;
-
-  static File _partialFile(Directory directory, UpdateArtifact artifact) =>
-      File.fromUri(
-        directory.uri.resolve('wiki-update-${artifact.sha256}.part'),
-      );
-
-  static Future<int> _savedLength(File partial, int size) async {
-    final stat = await partial.stat();
-    return stat.type == FileSystemEntityType.file && stat.size <= size
-        ? stat.size
-        : 0;
-  }
 
   Future<Map<String, dynamic>?> _deviceInfo() async {
     final request = _device ??= _loadDevice();
@@ -243,13 +229,11 @@ class WikiUpdater extends ChangeNotifier {
       );
       received = artifact == null
           ? 0
-          : await _savedLength(
-              _partialFile(
-                Directory(device['cacheDirectory'] as String),
-                artifact,
-              ),
+          : await ApkDownload(
+              Directory(device['cacheDirectory'] as String),
+              artifact.sha256,
               artifact.size,
-            );
+            ).savedLength();
       release = artifact;
       _set(artifact == null ? UpdatePhase.current : UpdatePhase.available);
       return !_disposed && artifact != null;
@@ -287,127 +271,97 @@ class WikiUpdater extends ChangeNotifier {
     if (restart) received = 0;
     _cancelled = false;
     _usingCnb = artifact.cnbUri != null;
+    bool stopped() => _cancelled || _disposed;
     var client = _newClient()..connectionTimeout = updateNetworkTimeout;
     _download = client;
     _set(UpdatePhase.downloading);
-    File? partial;
+    ApkDownload? saved;
     var outcome = UpdatePhase.downloadFailed;
     try {
       final device = (await _device)!;
       final directory = Directory(device['cacheDirectory'] as String);
-      await directory.create(recursive: true);
-      partial = _partialFile(directory, artifact);
-      await for (final entry in directory.list(followLinks: false)) {
-        if (entry is File &&
-            entry.path != partial.path &&
-            _partialName.hasMatch(entry.path)) {
-          await entry.delete();
-        }
-      }
-      received = restart ? 0 : await _savedLength(partial, artifact.size);
-      // Both sources serve the same hash-addressed partial. A broken
-      // connection can resume on R2, but invalid bytes must be discarded.
-      while (true) {
-        if (_cancelled || _disposed) return;
+      final files = ApkDownload(directory, artifact.sha256, artifact.size);
+      saved = files;
+      await files.prepare(restart: restart);
+      received = await files.savedLength();
+      var cnbFailures = 0;
+      const cnbAttempts = 3;
+      while (!stopped()) {
         final start = received;
+        var lastProgress = received;
         try {
-          if (received < artifact.size) {
-            await _writeApk(
-              client,
-              partial,
-              artifact,
-              usingCnb ? artifact.cnbUri! : artifact.uri,
-            );
-          }
-          if (_cancelled || _disposed) return;
-          if (received != artifact.size) {
-            throw const HttpException('APK download interrupted');
-          }
+          await files.transfer(
+            client,
+            usingCnb ? artifact.cnbUri! : artifact.uri,
+            parallel: usingCnb && cnbFailures == 0,
+            stopped: stopped,
+            progress: (bytes) {
+              received = bytes;
+              if (!stopped() &&
+                  ((bytes - lastProgress).abs() >= 256 * 1024 ||
+                      bytes == artifact.size)) {
+                lastProgress = bytes;
+                notifyListeners();
+              }
+            },
+          );
+          if (stopped()) return;
           _set(UpdatePhase.verifying);
-          final digest = await sha256.bind(partial.openRead()).first;
-          if (_disposed) return;
-          if (digest.toString() == artifact.sha256) break;
-          // A resumed prefix may have been damaged before the mirror failed.
-          // Permit a single clean retry on R2 in that case.
+          final digest = await sha256.bind(files.partial.openRead()).first;
+          if (stopped()) return;
+          if (received == artifact.size &&
+              digest.toString() == artifact.sha256) {
+            await files.partial.rename('${directory.path}/wiki-update.apk');
+            outcome = UpdatePhase.ready;
+            return;
+          }
+          // Never retry a bad complete file as if it were a valid prefix.
+          await files.discard();
+          received = 0;
           if (!usingCnb && artifact.cnbUri != null && start > 0) {
-            await partial.delete();
-            received = 0;
+            // One clean R2 fetch if the resumed bytes were already damaged.
             _set(UpdatePhase.downloading);
             continue;
           }
           throw const FormatException('APK digest mismatch');
         } on Exception catch (error) {
-          if (_cancelled || _disposed) return;
+          if (stopped()) return;
           if (!usingCnb || error is FileSystemException) rethrow;
+          // A group of failed workers counts as one CNB attempt. Retry twice
+          // over a single connection, refreshing the signed URL each time.
           client.close(force: true);
-          if (error is FormatException && await partial.exists()) {
-            await partial.delete();
+          received = await files.savedLength();
+          if (stopped()) return;
+          cnbFailures++;
+          _usingCnb = cnbFailures < cnbAttempts;
+          _set(UpdatePhase.downloading);
+          if (usingCnb) {
+            await Future<void>.delayed(
+              Duration(milliseconds: 250 * cnbFailures),
+            );
           }
-          received = await _savedLength(partial, artifact.size);
-          if (_cancelled || _disposed) return;
-          _usingCnb = false;
+          if (stopped()) return;
           client = _newClient()..connectionTimeout = updateNetworkTimeout;
           _download = client;
-          _set(UpdatePhase.downloading);
         }
       }
-      await partial.rename('${directory.path}/wiki-update.apk');
-      outcome = UpdatePhase.ready;
     } on FormatException {
       outcome = UpdatePhase.invalidPackage;
       received = 0;
-      if (partial != null) {
-        try {
-          await partial.delete();
-        } on FileSystemException {
-          // A subsequent retry starts from zero even if deletion failed.
-        }
+      try {
+        await saved?.discard();
+      } on FileSystemException {
+        // The next attempt starts by clearing the invalid files.
       }
     } on Exception {
       outcome = UpdatePhase.downloadFailed;
+    } on StateError {
+      // A client closed while getUrl is pending can throw StateError.
+      if (!stopped()) rethrow;
     } finally {
       client.close(force: true);
       _download = null;
       _set(_cancelled ? UpdatePhase.available : outcome);
-    }
-  }
-
-  Future<void> _writeApk(
-    HttpClient client,
-    File partial,
-    UpdateArtifact artifact,
-    Uri uri,
-  ) async {
-    final (:response, :start) = await openApkResponse(
-      client,
-      uri,
-      offset: received,
-      size: artifact.size,
-    );
-    if (_cancelled || _disposed) return;
-    final output = await partial.open(
-      mode: start == 0 ? FileMode.write : FileMode.append,
-    );
-    try {
-      received = start;
-      var lastProgress = received;
-      if (!_disposed) notifyListeners();
-      await for (final chunk in response.timeout(updateNetworkTimeout)) {
-        if (_cancelled || _disposed) break;
-        if (received + chunk.length > artifact.size) {
-          throw const FormatException('APK is too large');
-        }
-        await output.writeFrom(chunk);
-        received += chunk.length;
-        if (!_disposed &&
-            (received - lastProgress >= 256 * 1024 ||
-                received == artifact.size)) {
-          lastProgress = received;
-          notifyListeners();
-        }
-      }
-    } finally {
-      await output.close();
     }
   }
 

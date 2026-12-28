@@ -54,6 +54,25 @@ Future<HttpClientResponse> _apkRequest(
     timeout: timeout,
   );
   if (response.statusCode != HttpStatus.found) return response;
+  final target = await _assetLocation(response);
+  return _request(client, target, offset: offset, timeout: timeout);
+}
+
+// Resolve one short-lived URL per batch, never one redirect per worker.
+Future<Uri> resolveApkBatch(HttpClient client, Uri uri) async {
+  if (!_isCnbRelease(uri)) return uri;
+  final response = await _request(
+    client,
+    uri,
+    timeout: const Duration(seconds: 8),
+  );
+  if (response.statusCode != HttpStatus.found) {
+    throw HttpException('CNB release HTTP ${response.statusCode}');
+  }
+  return _assetLocation(response);
+}
+
+Future<Uri> _assetLocation(HttpClientResponse response) async {
   await response.listen((_) {}).cancel();
   final locations = response.headers[HttpHeaders.locationHeader];
   final target = locations != null && locations.length == 1
@@ -66,7 +85,43 @@ Future<HttpClientResponse> _apkRequest(
       !RegExp(r'^/assets/t/[a-zA-Z0-9_-]+$').hasMatch(target.path)) {
     throw const HttpException('Unexpected CNB asset location');
   }
-  return _request(client, target, offset: offset, timeout: timeout);
+  return target;
+}
+
+class RangeNotSupported extends HttpException {
+  const RangeNotSupported() : super('Bounded APK ranges unavailable');
+}
+
+Future<HttpClientResponse> openApkRange(
+  HttpClient client,
+  Uri source, {
+  required int start,
+  required int end,
+  required int size,
+}) async {
+  final response = await _request(
+    client,
+    source,
+    offset: start,
+    end: end,
+    timeout: source.host == 'asset.cnb.cool'
+        ? const Duration(seconds: 8)
+        : updateNetworkTimeout,
+  );
+  if (response.statusCode == HttpStatus.ok ||
+      response.statusCode == HttpStatus.requestedRangeNotSatisfiable) {
+    await response.listen((_) {}).cancel();
+    throw const RangeNotSupported();
+  }
+  if (response.statusCode != HttpStatus.partialContent) {
+    throw HttpException('APK range HTTP ${response.statusCode}');
+  }
+  if (response.headers.value(HttpHeaders.contentRangeHeader)?.toLowerCase() !=
+      'bytes $start-$end/$size') {
+    throw const FormatException('APK content range mismatch');
+  }
+  _validateBody(response, end - start + 1);
+  return response;
 }
 
 Future<HttpClientResponse> openUpdateResponse(
@@ -106,25 +161,30 @@ Future<({HttpClientResponse response, int start})> openApkResponse(
           'bytes $start-${size - 1}/$size') {
     throw const FormatException('APK content range mismatch');
   }
+  _validateBody(response, size - start);
+  return (response: response, start: start);
+}
+
+void _validateBody(HttpClientResponse response, int expected) {
   final encoding = response.headers.value(HttpHeaders.contentEncodingHeader);
   if ((encoding != null && encoding.toLowerCase() != 'identity') ||
-      (response.contentLength >= 0 && response.contentLength != size - start)) {
+      (response.contentLength >= 0 && response.contentLength != expected)) {
     throw const FormatException('APK response encoding or size mismatch');
   }
-  return (response: response, start: start);
 }
 
 Future<HttpClientResponse> _request(
   HttpClient client,
   Uri uri, {
   int offset = 0,
+  int? end,
   Duration timeout = updateNetworkTimeout,
 }) async {
   final request = await client.getUrl(uri).timeout(timeout);
   request.followRedirects = false;
   request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
-  if (offset > 0) {
-    request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
+  if (offset > 0 || end != null) {
+    request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-${end ?? ""}');
   }
   return request.close().timeout(timeout);
 }
