@@ -6,46 +6,11 @@ import 'expressive.dart';
 import 'archive_motion.dart';
 import 'grade_course_summary.dart';
 
-import 'dart:convert';
+import 'grade_statistics.dart';
 
 import 'package:flutter/material.dart';
 
-typedef RecordData = Map<String, dynamic>;
-int? termOrder(String value) {
-  final m = RegExp(
-    r'^(\d{4})\s*[-–—/]\s*\d{4}\s*(?:学年)?\s*[-–—/ ]\s*(?:第)?([123一二三])(?:学期)?$',
-  ).firstMatch(value.trim());
-  if (m == null) return null;
-  return int.parse(m[1]!) * 10 +
-      ({'一': 1, '二': 2, '三': 3}[m[2]] ?? int.parse(m[2]!));
-}
-
-int? latestAttempt(List<RecordData> rows) {
-  if (rows.length == 1) return 0;
-  final terms = <int>[];
-  for (final r in rows) {
-    final makeup = (r['makeupTerm'] ?? '').toString().trim();
-    final t = termOrder(
-      makeup.isNotEmpty && !RegExp(r'^[-—–/]+$').hasMatch(makeup)
-          ? makeup
-          : r['term'] ?? '',
-    );
-    if (t == null) return null;
-    terms.add(t);
-  }
-  final latest = terms.reduce((a, b) => a > b ? a : b);
-  final candidates = [
-    for (int i = 0; i < terms.length; i++)
-      if (terms[i] == latest) i,
-  ];
-  final repeats = candidates
-      .where((i) => RegExp('重修|补考|补修').hasMatch(rows[i]['attempt'] ?? ''))
-      .toList();
-  final pool = repeats.isEmpty ? candidates : repeats;
-  return pool.every((i) => jsonEncode(rows[i]) == jsonEncode(rows[pool.first]))
-      ? pool.first
-      : null;
-}
+export 'grade_statistics.dart' show RecordData, latestAttempt, termOrder;
 
 class GradeSelection extends StatefulWidget {
   final List<RecordData> courses;
@@ -57,14 +22,11 @@ class GradeSelection extends StatefulWidget {
 }
 
 class _GradeState extends State<GradeSelection> {
-  final groups = <String, List<RecordData>>{}, chosen = <String, int>{};
+  late final groups = gradeGroups(widget.courses);
+  final chosen = <String, int>{};
   @override
   void initState() {
     super.initState();
-    for (final (i, r) in widget.courses.indexed) {
-      final code = (r['code'] ?? '').toString().trim();
-      (groups[code.isEmpty ? 'row-$i' : 'code-$code'] ??= []).add(r);
-    }
     for (final e in groups.entries) {
       final i = latestAttempt(e.value);
       if (i != null) chosen[e.key] = i;
@@ -73,24 +35,11 @@ class _GradeState extends State<GradeSelection> {
 
   @override
   Widget build(BuildContext context) {
-    double sum = 0, credits = 0;
-    int skipped = 0;
-    for (final e in chosen.entries) {
-      final r = groups[e.key]![e.value];
-      final c = double.tryParse(r['credit'] ?? ''),
-          p = double.tryParse(r['point'] ?? '');
-      if (c == null ||
-          p == null ||
-          !c.isFinite ||
-          !p.isFinite ||
-          c <= 0 ||
-          p < 0) {
-        skipped++;
-        continue;
-      }
-      sum += c * p;
-      credits += c;
-    }
+    final average = gradeAverage(
+      chosen.entries.map((e) => groups[e.key]![e.value]),
+    );
+    final credits = average.credits;
+    final skipped = chosen.length - average.count;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final summary = context.design.resolve(
@@ -145,7 +94,7 @@ class _GradeState extends State<GradeSelection> {
                             ArchiveText(
                               credits == 0
                                   ? '—'
-                                  : (sum / credits).toStringAsFixed(2),
+                                  : average.value!.toStringAsFixed(2),
                               style:
                                   (classic
                                           ? theme.textTheme.headlineLarge
@@ -180,7 +129,7 @@ class _GradeState extends State<GradeSelection> {
                     hue: 266,
                     padding: EdgeInsets.zero,
                   ),
-                  revision: (sum, credits, chosen.length),
+                  revision: (average, chosen.length),
                 ),
               ),
               Expanded(

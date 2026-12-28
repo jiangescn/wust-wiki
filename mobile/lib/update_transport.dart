@@ -2,6 +2,73 @@ import 'dart:io';
 
 const updateNetworkTimeout = Duration(seconds: 20);
 
+final officialUpdateManifest = Uri.parse(
+  'https://download.wust.club/wiki/latest.json',
+);
+const _releasePath = '/wust-wiki/android/-/releases/download/';
+final _versionPattern = RegExp(r'^\d+\.\d+\.\d+$');
+const _supportedAbis = {'arm64-v8a', 'x86_64'};
+
+/// The v1 manifest must remain directly downloadable by older installations.
+/// A mirror may only substitute the identical, versioned official APK.
+Uri? cnbApkUri(
+  Uri manifest,
+  String package,
+  Uri original,
+  String version,
+  String abi,
+) {
+  if (manifest != officialUpdateManifest ||
+      package != 'com.wustacm.wiki' ||
+      !_supportedAbis.contains(abi) ||
+      !_versionPattern.hasMatch(version)) {
+    return null;
+  }
+  final file = 'WUST-Wiki-$version-$abi.apk';
+  if (original != manifest.resolve('$version/$file')) return null;
+  return Uri.https('cnb.cool', '${_releasePath}android-v$version/$file');
+}
+
+bool _isCnbRelease(Uri uri) =>
+    uri.scheme == 'https' &&
+    uri.authority == 'cnb.cool' &&
+    !uri.hasQuery &&
+    !uri.hasFragment &&
+    uri.path.startsWith(_releasePath) &&
+    RegExp(r'^android-v(\d+\.\d+\.\d+)/WUST-Wiki-\1-(?:arm64-v8a|x86_64)\.apk$')
+        .hasMatch(uri.path.substring(_releasePath.length));
+
+Future<HttpClientResponse> _apkRequest(
+  HttpClient client,
+  Uri uri,
+  int offset,
+) async {
+  if (!_isCnbRelease(uri)) return _request(client, uri, offset: offset);
+  // Only this release endpoint can redirect, and only once. Obtain a fresh
+  // expiring URL on every resume. Never persist it or send account headers.
+  const timeout = Duration(seconds: 8);
+  final response = await _request(
+    client,
+    uri,
+    offset: offset,
+    timeout: timeout,
+  );
+  if (response.statusCode != HttpStatus.found) return response;
+  await response.listen((_) {}).cancel();
+  final locations = response.headers[HttpHeaders.locationHeader];
+  final target = locations != null && locations.length == 1
+      ? Uri.tryParse(locations.single)
+      : null;
+  if (target == null ||
+      target.scheme != 'https' ||
+      target.authority != 'asset.cnb.cool' ||
+      target.hasFragment ||
+      !RegExp(r'^/assets/t/[a-zA-Z0-9_-]+$').hasMatch(target.path)) {
+    throw const HttpException('Unexpected CNB asset location');
+  }
+  return _request(client, target, offset: offset, timeout: timeout);
+}
+
 Future<HttpClientResponse> openUpdateResponse(
   HttpClient client,
   Uri uri,
@@ -19,11 +86,14 @@ Future<({HttpClientResponse response, int start})> openApkResponse(
   required int offset,
   required int size,
 }) async {
-  var response = await _request(client, uri, offset: offset);
+  var response = await _apkRequest(client, uri, offset);
   if (offset > 0 &&
       response.statusCode == HttpStatus.requestedRangeNotSatisfiable) {
     await response.listen((_) {}).cancel();
-    response = await openUpdateResponse(client, uri);
+    response = await _apkRequest(client, uri, 0);
+    if (response.statusCode != HttpStatus.ok) {
+      throw HttpException('HTTP ${response.statusCode}', uri: uri);
+    }
   }
 
   final start = switch (response.statusCode) {
@@ -48,12 +118,13 @@ Future<HttpClientResponse> _request(
   HttpClient client,
   Uri uri, {
   int offset = 0,
+  Duration timeout = updateNetworkTimeout,
 }) async {
-  final request = await client.getUrl(uri).timeout(updateNetworkTimeout);
+  final request = await client.getUrl(uri).timeout(timeout);
   request.followRedirects = false;
   request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
   if (offset > 0) {
     request.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
   }
-  return request.close().timeout(updateNetworkTimeout);
+  return request.close().timeout(timeout);
 }

@@ -38,6 +38,7 @@ class UpdateArtifact {
     required this.versionCode,
     required this.size,
     required this.uri,
+    this.cnbUri,
     required this.sha256,
     required this.notes,
   });
@@ -46,6 +47,7 @@ class UpdateArtifact {
   final int versionCode;
   final int size;
   final Uri uri;
+  final Uri? cnbUri;
   final String sha256;
   final String notes;
 
@@ -118,6 +120,7 @@ class UpdateArtifact {
         versionCode: version,
         size: size,
         uri: uri,
+        cnbUri: cnbApkUri(manifest, packageName, uri, name, abi),
         sha256: hash,
         notes: notes.trim(),
       );
@@ -128,8 +131,7 @@ class UpdateArtifact {
 
 class WikiUpdater extends ChangeNotifier {
   WikiUpdater({Uri? manifest, HttpClient Function()? client})
-    : _manifest =
-          manifest ?? Uri.parse('https://download.wust.club/wiki/latest.json'),
+    : _manifest = manifest ?? officialUpdateManifest,
       _newClient = client ?? HttpClient.new;
 
   static const _platform = MethodChannel('wiki/native');
@@ -148,6 +150,8 @@ class WikiUpdater extends ChangeNotifier {
   String? installedName;
   bool _preview = false;
   int received = 0;
+  bool _usingCnb = false;
+  bool get usingCnb => _usingCnb;
 
   static File _partialFile(Directory directory, UpdateArtifact artifact) =>
       File.fromUri(
@@ -282,7 +286,8 @@ class WikiUpdater extends ChangeNotifier {
     final restart = phase == UpdatePhase.invalidPackage;
     if (restart) received = 0;
     _cancelled = false;
-    final client = _newClient()..connectionTimeout = updateNetworkTimeout;
+    _usingCnb = artifact.cnbUri != null;
+    var client = _newClient()..connectionTimeout = updateNetworkTimeout;
     _download = client;
     _set(UpdatePhase.downloading);
     File? partial;
@@ -300,18 +305,51 @@ class WikiUpdater extends ChangeNotifier {
         }
       }
       received = restart ? 0 : await _savedLength(partial, artifact.size);
-      if (_cancelled || _disposed) return;
-      if (received < artifact.size) {
-        await _writeApk(client, partial, artifact);
-      }
-      if (_cancelled || _disposed) return;
-      if (received != artifact.size) {
-        throw const HttpException('APK download interrupted');
-      }
-      _set(UpdatePhase.verifying);
-      if ((await sha256.bind(partial.openRead()).first).toString() !=
-          artifact.sha256) {
-        throw const FormatException('APK digest mismatch');
+      // Both sources serve the same hash-addressed partial. A broken
+      // connection can resume on R2, but invalid bytes must be discarded.
+      while (true) {
+        if (_cancelled || _disposed) return;
+        final start = received;
+        try {
+          if (received < artifact.size) {
+            await _writeApk(
+              client,
+              partial,
+              artifact,
+              usingCnb ? artifact.cnbUri! : artifact.uri,
+            );
+          }
+          if (_cancelled || _disposed) return;
+          if (received != artifact.size) {
+            throw const HttpException('APK download interrupted');
+          }
+          _set(UpdatePhase.verifying);
+          final digest = await sha256.bind(partial.openRead()).first;
+          if (_disposed) return;
+          if (digest.toString() == artifact.sha256) break;
+          // A resumed prefix may have been damaged before the mirror failed.
+          // Permit a single clean retry on R2 in that case.
+          if (!usingCnb && artifact.cnbUri != null && start > 0) {
+            await partial.delete();
+            received = 0;
+            _set(UpdatePhase.downloading);
+            continue;
+          }
+          throw const FormatException('APK digest mismatch');
+        } on Exception catch (error) {
+          if (_cancelled || _disposed) return;
+          if (!usingCnb || error is FileSystemException) rethrow;
+          client.close(force: true);
+          if (error is FormatException && await partial.exists()) {
+            await partial.delete();
+          }
+          received = await _savedLength(partial, artifact.size);
+          if (_cancelled || _disposed) return;
+          _usingCnb = false;
+          client = _newClient()..connectionTimeout = updateNetworkTimeout;
+          _download = client;
+          _set(UpdatePhase.downloading);
+        }
       }
       await partial.rename('${directory.path}/wiki-update.apk');
       outcome = UpdatePhase.ready;
@@ -338,10 +376,11 @@ class WikiUpdater extends ChangeNotifier {
     HttpClient client,
     File partial,
     UpdateArtifact artifact,
+    Uri uri,
   ) async {
     final (:response, :start) = await openApkResponse(
       client,
-      artifact.uri,
+      uri,
       offset: received,
       size: artifact.size,
     );
@@ -483,6 +522,8 @@ class _AppUpdateSheet extends StatelessWidget {
       };
       final status = switch (phase) {
         UpdatePhase.available when hasProgress => '下载已暂停',
+        UpdatePhase.downloading when updater.usingCnb => '正在下载 · CNB',
+        UpdatePhase.downloading when release?.cnbUri != null => '正在下载 · 备用线路',
         UpdatePhase.downloading => '正在下载',
         UpdatePhase.ready => '下载完成',
         UpdatePhase.installing => '正在打开安装程序',

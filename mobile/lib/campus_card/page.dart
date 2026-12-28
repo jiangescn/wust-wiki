@@ -14,6 +14,7 @@ import '../blog_surface.dart';
 import '../color_picker.dart';
 import '../dashboard_edit.dart';
 import '../delayed_loading.dart';
+import '../distribution_ring.dart';
 import '../third_party/flclash_dashboard_edit.dart';
 import '../expressive.dart';
 import '../home_tools.dart' show WikiToolGrid, WikiToolTile;

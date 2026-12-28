@@ -8,6 +8,7 @@ import 'archive_motion.dart';
 import 'dart:async';
 
 import 'grade_results.dart';
+import 'grade_statistics_page.dart';
 import 'grade_selection.dart';
 import 'laundry_follow.dart';
 import 'laundry_inventory.dart';
@@ -1674,7 +1675,20 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
             ? BackButton(onPressed: widget.onClose)
             : null,
         actions: [
-          if (entries != null && widget.resource == 'grades')
+          if (entries != null && widget.resource == 'grades') ...[
+            IconButton(
+              tooltip: '图表统计',
+              icon: const Icon(Icons.bar_chart_rounded),
+              onPressed: () {
+                FocusScope.of(context).unfocus();
+                Navigator.of(context).push(
+                  WikiRoute(
+                    GradeStatisticsPage(entries),
+                    MediaQuery.disableAnimationsOf(context),
+                  ),
+                );
+              },
+            ),
             IconButton(
               tooltip: '刷新成绩',
               icon: const Icon(Icons.refresh_rounded),
@@ -1693,6 +1707,7 @@ class _QueryState extends State<AcademicQuery> with WidgetsBindingObserver {
                     }
                   : null,
             ),
+          ],
           if (portal != null)
             IconButton(
               tooltip: '用系统浏览器打开',

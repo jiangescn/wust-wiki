@@ -285,18 +285,7 @@ class _ReportSlice {
 }
 
 List<_ReportSlice> _reportSlices(List<ReportGroup> groups, AreaColors tones) {
-  final base = HSLColor.fromColor(tones.emphasis);
-  final dark = tones.fill.computeLuminance() < .35;
-  Color color(int i) {
-    if (i == 0) return tones.emphasis;
-    const turns = [0, -36, -85, 151, 101, 47];
-    return HSLColor.fromAHSL(
-      1,
-      (base.hue + turns[i]) % 360,
-      .66,
-      dark ? .69 : .43,
-    ).toColor();
-  }
+  Color color(int i) => distributionColor(tones, i);
 
   final grouped = groups.length > 6;
   final rest = groups.skip(5);
@@ -332,65 +321,40 @@ class _Breakdown extends StatelessWidget {
   Widget _ring(BuildContext context, double diameter) {
     final selected = selection == null ? null : slices[selection!];
     final text = Theme.of(context).textTheme;
-    return GestureDetector(
+    return DistributionRing(
       key: const ValueKey('report-ring'),
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTapUp: (e) {
-        final v = e.localPosition - Offset(diameter / 2, diameter / 2);
-        if (v.distance < diameter * .30 || v.distance > diameter * .50) return;
-        final angle = (v.direction + math.pi / 2) % (2 * math.pi);
-        double end = 0;
-        for (int i = 0; i < slices.length; i++) {
-          end += slices[i].fen / total * 2 * math.pi;
-          if (angle < end) {
-            onSelect(i);
-            return;
-          }
-        }
-      },
-      child: RepaintBoundary(
-        child: CustomPaint(
-          painter: _RingPainter(slices, total, selection),
-          child: SizedBox.square(
-            dimension: diameter,
-            child: Center(
-              child: SizedBox(
-                width: diameter * .55,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: ArchiveLabel(
-                        child: Text(
-                          hidden
-                              ? '••••'
-                              : reportAmount(selected?.fen ?? total),
-                          key: const ValueKey('report-ring-amount'),
-                          style: text.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: tones.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: ArchiveText(
-                        selected == null
-                            ? '合计'
-                            : '${(selected.fen / total * 100).toStringAsFixed(1)}%',
-                        style: text.labelMedium?.copyWith(color: tones.muted),
-                      ),
-                    ),
-                  ],
+      diameter: diameter,
+      slices: [for (final s in slices) (value: s.fen, color: s.color)],
+      total: total,
+      selection: selection,
+      onSelect: onSelect,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ArchiveLabel(
+              child: Text(
+                hidden ? '••••' : reportAmount(selected?.fen ?? total),
+                key: const ValueKey('report-ring-amount'),
+                style: text.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: tones.ink,
                 ),
               ),
             ),
           ),
-        ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ArchiveText(
+              selected == null
+                  ? '合计'
+                  : '${(selected.fen / total * 100).toStringAsFixed(1)}%',
+              style: text.labelMedium?.copyWith(color: tones.muted),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -482,38 +446,6 @@ class _Breakdown extends StatelessWidget {
       );
     },
   );
-}
-
-class _RingPainter extends CustomPainter {
-  const _RingPainter(this.slices, this.total, this.selection);
-  final List<_ReportSlice> slices;
-  final int total;
-  final int? selection;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero), d = size.shortestSide;
-    double start = -math.pi / 2;
-    for (int i = 0; i < slices.length; i++) {
-      final slice = slices[i], angle = 2 * math.pi * slice.fen / total;
-      final gap = slices.length == 1 ? 0.0 : math.min(angle * .18, .028);
-      final active = i == selection;
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: d * (active ? .408 : .39)),
-        start + gap / 2,
-        angle - gap,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = d * (active ? .17 : .14)
-          ..color = slice.color,
-      );
-      start += angle;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.slices != slices || old.selection != selection;
 }
 
 class _Comparison extends StatefulWidget {

@@ -7,7 +7,7 @@
 武汉科技大学非官方校园生活指南。
 
 [![在线访问](https://img.shields.io/badge/在线访问-wiki.wustacm.com-2563eb?style=flat-square)](https://wiki.wustacm.com/)
-[![Android 下载](https://img.shields.io/badge/Android-v0.6.35-16a34a?style=flat-square)](https://download.wust.club/wiki)
+[![Android 下载](https://img.shields.io/badge/Android-v0.6.36-16a34a?style=flat-square)](https://download.wust.club/wiki)
 [![Nuxt 4 + Docus](https://img.shields.io/badge/Web-Nuxt%204%20%2B%20Docus-00dc82?style=flat-square)](https://nuxt.com/)
 [![Flutter](https://img.shields.io/badge/App-Flutter-02569b?style=flat-square)](https://flutter.dev/)
 
@@ -106,7 +106,7 @@
 
 ### Android 客户端（[下载 APK](https://download.wust.club/wiki)）
 
-基于 Flutter 编写（当前版本 `0.6.35`，支持应用内更新）：
+基于 Flutter 编写（当前版本 `0.6.36`，支持应用内更新）：
 
 - **首页**：今日课表、考试倒计时、常用工具入口
 - **钱包**：一卡通余额、宿舍电费、消费账单
