@@ -6,6 +6,14 @@ import 'report_fixture.dart';
 // All identifiers, addresses, quantities and prices are synthetic. Only the
 // relationship between the two floor/room labels follows the observed list.
 class DormFixture {
+  DormFixture({this.qinhu = false});
+  final bool qinhu;
+  String get building => qinhu ? '沁湖一舍CD栋' : '示例学生公寓';
+  String get socketFloor => qinhu ? 'D栋照明5层' : '照明3层';
+  String get airFloor => qinhu ? 'D栋5层（空调）' : '3层（空调）';
+  String get socketRoom => qinhu ? '9501房间' : '301房间';
+  String get airRoom => qinhu ? '29501房间' : '1301房间';
+
   final paths = <CardJson>[];
   final reads = <CardJson>[];
   bool airDefault = false;
@@ -25,15 +33,15 @@ class DormFixture {
             'bigArea': '00',
             'bigAreaName': '示例校区',
             'building': '0018',
-            'buildingName': '示例学生公寓',
+            'buildingName': building,
             'level': airDefault ? '023' : '013',
-            'levelName': airDefault ? '3层（空调）' : '照明3层',
+            'levelName': airDefault ? airFloor : socketFloor,
             'room': airDefault
                 ? '00AC7'
                 : staleId
                 ? 'changed'
                 : '00S4',
-            'roomName': airDefault ? '1301房间' : '301房间',
+            'roomName': airDefault ? airRoom : socketRoom,
           },
       });
     if (path == 'utilities/location') {
@@ -42,17 +50,20 @@ class DormFixture {
       final air = body['level'] == '023';
       final (next, items) = switch (type) {
         'bigArea' => ('building', {'00': '示例校区'}),
-        'building' => ('level', {'0018': '示例学生公寓'}),
-        'level' => ('room', {'023': '3层（空调）', '014': '照明4层', '013': '照明3层'}),
+        'building' => ('level', {'0018': building}),
+        'level' => (
+          'room',
+          {'023': airFloor, '014': '照明4层', '013': socketFloor},
+        ),
         'room' => (
           null,
           air
               ? {
-                  '00AC7': '1301房间',
+                  '00AC7': airRoom,
                   '00AC8': '1302房间',
-                  if (duplicate) '00AC9': '1301房间',
+                  if (duplicate) '00AC9': airRoom,
                 }
-              : {'00S4': '301房间', '00S5': '302房间', '00S6': '303房间'},
+              : {'00S4': socketRoom, '00S5': '302房间', '00S6': '303房间'},
         ),
         _ => throw StateError('Unexpected level $type'),
       };

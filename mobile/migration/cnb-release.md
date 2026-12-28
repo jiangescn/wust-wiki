@@ -16,7 +16,7 @@
 在项目根目录执行。把示例版本换成已发布的实际版本。默认从 `dist/android` 读取两个已验签 APK，使用 `--source-dir` 也可指向本次公开验收的下载目录。
 
 ```powershell
-python -I -B -X utf8 mobile/scripts/publish-cnb.py 0.6.36 --publish --switch
+python -I -B -X utf8 mobile/scripts/publish-cnb.py 0.6.37 --publish --switch
 ```
 
 去掉两个开关只做公开下载验证。仅传 `--publish` 会同步发行附件并验证，保留现有官网去向。脚本使用 Python 3.11 及以上、Git for Windows 的 wincred、curl 和 Android SDK Build Tools 36.0.0。GitHub 工作流仍负责原有的 R2 发布。CNB 与官网步骤由发布电脑执行，未给 GitHub 增加账号级令牌。

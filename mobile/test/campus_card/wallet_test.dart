@@ -332,6 +332,31 @@ void main() {
     expect(find.text('•••• 元'), findsNWidgets(3));
   });
 
+  testWidgets('沁湖只选一次栋层和房间，刷新时保留插座与空调两条路径', (t) async {
+    final dorm = DormFixture(qinhu: true)..missingRoom = true;
+    final card = setup(t, dorm);
+    await t.pumpWidget(card.page(wallet: true));
+    await t.pumpAndSettle();
+    for (final option in ['选择房间', '示例校区', '沁湖一舍CD栋', 'D栋5层']) {
+      await tapText(t, option);
+    }
+    expect(find.text('29501房间'), findsNothing);
+    await tapText(t, '9501房间');
+    expect(find.text('沁湖一舍D栋 · 9501室'), findsOneWidget);
+    expect(find.text('插座'), findsOneWidget);
+    expect(find.text('空调'), findsOneWidget);
+    expect(find.text('25.99 元'), findsOneWidget);
+    expect(find.text('74.07 元'), findsOneWidget);
+    await t.tap(find.byTooltip('刷新钱包'));
+    await t.pumpAndSettle();
+    expect(dorm.reads.map((r) => r['room']), [
+      '00S4',
+      '00AC7',
+      '00S4',
+      '00AC7',
+    ]);
+  });
+
   testWidgets('从选房只选一次楼层和房间，同一账号的钱包和一卡通复用选择和金额遮罩', (t) async {
     final dorm = DormFixture()..missingRoom = true;
     final card = setup(t, dorm);

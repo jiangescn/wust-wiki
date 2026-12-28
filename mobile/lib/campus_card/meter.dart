@@ -25,18 +25,28 @@ class MeterPlace {
     return (stem, tag.startsWith('空调') ? '空调' : '插座');
   }
 
-  // On the observed WUST floors, 照明3层 / 301房间 and 3层（空调） /
-  // 1301房间 name the same room. Only normalize a label on this specific pair
-  // of floor lists. Never rewrite an ID, strip a generic prefix, or apply
-  // the convention to a different floor or an unlabelled list.
-  static String? _airRoomFloor(MeterPlace? parent) {
+  // Old dorms use 1 + floor + two digits. Qinhu uses 2 + the socket
+  // label, including the extra 9 on B/D and both floor digits on A/C.
+  // Only normalize display labels, never the IDs submitted to the school.
+  static bool _qinhuWing(String building, String wing) =>
+      building == '沁湖一舍AB栋' && (wing == 'A栋' || wing == 'B栋') ||
+      building == '沁湖一舍CD栋' && (wing == 'C栋' || wing == 'D栋');
+
+  static String? _airRoomPrefix(MeterPlace? parent) {
     if (parent?.cooling == null || parent!.first.next != 'room') return null;
-    final normal = parent.first.label.split(' / ').last;
+    final parts = parent.first.label.split(' / ');
+    final match = RegExp(r'^([A-D]栋)?照明([1-9]|1[0-3])层$')
+        .firstMatch(parts.last);
+    if (match == null) return null;
+    final wing = match[1] ?? '';
+    final floor = match[2]!;
     final air = parent.cooling!.label.split(' / ').last;
-    final floor = RegExp(r'^照明([1-9])层$').firstMatch(normal)?.group(1);
-    if (floor == null || (air != '${floor}层（空调）' && air != '${floor}层(空调)'))
+    final base = '$wing${floor}层';
+    if (air != '$base（空调）' && air != '$base(空调)') return null;
+    if (wing.isEmpty) return floor.length == 1 ? '1$floor' : null;
+    if (parts.length < 2 || !_qinhuWing(parts[parts.length - 2], wing))
       return null;
-    return floor;
+    return wing == 'B栋' || wing == 'D栋' ? '29$floor' : '2$floor';
   }
 
   static List<MeterPlace> _merge(
@@ -45,9 +55,9 @@ class MeterPlace {
     List<CardLocation>? parallel,
   }) {
     final path = parent?.label;
-    final floor = _airRoomFloor(parent);
+    final prefix = _airRoomPrefix(parent);
     final literalRooms = {
-      if (floor != null)
+      if (prefix != null)
         for (final item in items) item.label.split(' / ').last,
     };
     final groups =
@@ -58,14 +68,14 @@ class MeterPlace {
         final circuit = tag ?? inherited;
         final type = item.steps.lastOrNull?['type'];
         final prefixed =
-            floor != null &&
+            prefix != null &&
             inherited == '空调' &&
             tag == null &&
             type == 'room' &&
             item.end &&
-            name.startsWith('1$floor') &&
+            name.startsWith(prefix) &&
             !literalRooms.contains(name) &&
-            RegExp(r'^1[0-9]{3}房间$').hasMatch(name);
+            RegExp(r'^[0-9]{2}房间$').hasMatch(name.substring(prefix.length));
         final stem = prefixed ? name.substring(1) : name;
         final key = (stem, type, item.end, item.next);
         (groups[key] ??= []).add((item, circuit));
@@ -263,7 +273,12 @@ class MeterSnapshot {
     final parts = address.split(' / ');
     if (parts.length < 3) return address;
     final room = parts.removeLast().trim();
-    if (parts.length > 2 &&
+    final wing = RegExp(r'^([A-D]栋)(?:照明)?\d+层(?:[（(]空调[）)])?$')
+        .firstMatch(parts.last)?[1];
+    if (wing != null && MeterPlace._qinhuWing(parts[parts.length - 2], wing)) {
+      parts.removeLast();
+      parts.last = '沁湖一舍$wing';
+    } else if (parts.length > 2 &&
         RegExp(r'^(?:照明|插座|空调)?第?[\d一二三四五六七八九十]+(?:楼|层|F)(?:[（(].*?[）)])?$')
             .hasMatch(parts.last)) {
       parts.removeLast();

@@ -105,6 +105,49 @@ void main() {
       );
     });
   }
+  for (final air in [false, true]) {
+    test('沁湖默认读数恢复双表，空调优先=$air', () async {
+      final dorm = DormFixture(qinhu: true)..airDefault = air;
+      final result = (await MeterPlace.current(
+        await liveFixture(dorm),
+        active,
+      ))!;
+      expect(result.shortAddress, '沁湖一舍D栋 · 9501室');
+      expect(result.accounts.map((m) => m.name), ['插座', '空调']);
+      expect(
+        dorm.reads.map((r) => r['room']),
+        air ? ['00AC7', '00S4'] : ['00S4', '00AC7'],
+      );
+    });
+  }
+
+  test('沁湖按栋、层和完整房号配对，不按返回顺序推断表号', () async {
+    for (final (building, wing, floor, room) in [
+      ('沁湖一舍AB栋', 'A栋', '1', '101'),
+      ('沁湖一舍AB栋', 'B栋', '3', '9301'),
+      ('沁湖一舍CD栋', 'C栋', '13', '1301'),
+      ('沁湖一舍CD栋', 'D栋', '6', '9601'),
+    ]) {
+      final client = _PathClient({
+        'root': ('building', 'level', {'b': building}),
+        'b': (
+          'level',
+          'room',
+          {'l': '${wing}照明${floor}层', 'k': '${wing}${floor}层（空调）'},
+        ),
+        'l': ('room', null, {'001': '${room}房间', '002': '401房间'}),
+        'k': ('room', null, {'09': '2401房间', '08': '2${room}房间'}),
+      });
+      final block = (await MeterPlace.choices(client, null, active)).single;
+      final level = (await MeterPlace.choices(client, block, active)).single;
+      final options = await MeterPlace.choices(client, level, active);
+      final pair = options.where((m) => m.cooling != null).single;
+      expect(pair.name, '${room}房间');
+      await pair.read(client, active);
+      expect(client.meters, ['b/l/001', 'b/k/08']);
+    }
+  });
+
   test('默认表 ID 变化或空调同名歧义，只读已知表', () async {
     for (final dorm in [
       DormFixture()..staleId = true,
