@@ -73,16 +73,16 @@
   <table>
     <tr>
       <td align="center" width="25%">
-        <img src="./docs/assets/preview/app-home.png" alt="首页" width="210" />
-        <br /><sub>首页</sub>
-      </td>
-      <td align="center" width="25%">
         <img src="./docs/assets/preview/app-schedule.png" alt="课表" width="210" />
         <br /><sub>课表</sub>
       </td>
       <td align="center" width="25%">
         <img src="./docs/assets/preview/app-wallet.png" alt="钱包" width="210" />
         <br /><sub>钱包</sub>
+      </td>
+      <td align="center" width="25%">
+        <img src="./docs/assets/preview/app-spending.png" alt="消费看板" width="210" />
+        <br /><sub>消费看板</sub>
       </td>
       <td align="center" width="25%">
         <img src="./docs/assets/preview/app-campus.png" alt="校园" width="210" />
