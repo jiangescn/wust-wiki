@@ -93,7 +93,7 @@ def stage(args):
 def download_public(url, destination):
     fetcher = Path(__file__).with_name("download-update.dart")
     result = subprocess.run(
-        ["dart", str(fetcher), url, str(destination)],
+        [shutil.which("dart") or "dart", str(fetcher), url, str(destination)],
         text=True, encoding="utf-8", capture_output=True, timeout=240,
     )
     if result.returncode:

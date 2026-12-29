@@ -1,5 +1,7 @@
 # Preserve byte-for-byte checksums on Windows checkouts and source archives.
-/assets/campus-card/charset.json text eol=lf
+/assets/campus-card/*.json text eol=lf
+/assets/campus-card/LICENSE-ddddocr.txt text eol=lf
+/mobile/android/app/src/main/assets/reader-images.properties text eol=lf
 /assets/campus-card/common.onnx binary
 /public/files/curricula/* binary
 /mobile/android/gradlew text eol=lf

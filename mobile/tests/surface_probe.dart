@@ -1,5 +1,6 @@
 // Deterministic, offline interaction workload. Counts builds, not GPU frames.
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,11 +21,13 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final anchor = DateTime.now();
+    var restores = 0;
     messenger.setMockMethodCallHandler(platform, (call) async {
       switch (call.method) {
         case 'loadAppearance':
           return {'theme': 'light', 'liquidGlass': true};
         case 'restore':
+          restores++;
           return {'localAvailable': true};
         case 'loadCountdowns':
           return jsonEncode([
@@ -42,8 +45,6 @@ void main() {
       }
     });
     addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
-    await t.pumpWidget(const WikiApp());
-    await t.pumpAndSettle();
     final previous = debugOnRebuildDirtyWidget;
     addTearDown(() => debugOnRebuildDirtyWidget = previous);
     int total = 0, labels = 0, created = 0;
@@ -55,6 +56,18 @@ void main() {
       final name = e.widget.runtimeType.toString();
       freq[name] = (freq[name] ?? 0) + 1;
     };
+    // The test process includes Flutter tooling, fixtures and the JIT.
+    // These counts describe work in this harness, never device startup or FPS.
+    final before = ProcessInfo.currentRss;
+    await t.pumpWidget(const WikiApp());
+    final settle = await t.pumpAndSettle(const Duration(milliseconds: 16));
+    final after = ProcessInfo.currentRss;
+    debugPrint(
+      'STARTUP builds=$total text=$labels settle-pumps=$settle '
+      'rss-before=$before rss-after=$after restores=$restores',
+    );
+    expect(restores, 1);
+
     Future<void> probe(String action, Finder target) async {
       total = labels = created = 0;
       freq.clear();
@@ -95,6 +108,7 @@ void main() {
     await probe('exam-reopen', find.text('共 4 场'));
     expect(find.text('模拟考试8'), findsOneWidget);
     expect(labels, 0, reason: 'Reopening the same exam list reuses its text.');
+    expect(restores, 1, reason: 'Tab changes must share the initial restore.');
     await t.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -65,3 +65,4 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze --no-pub --no-fatal-infos lib test
       - run: flutter test --no-pub
+      - run: flutter test --no-pub tests/surface_probe.dart tests/plan_gestures.dart
