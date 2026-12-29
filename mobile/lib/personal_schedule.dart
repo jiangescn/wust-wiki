@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'academic.dart' show Json, Lesson;
+import 'academic/models.dart' show Json, Lesson;
 
 const maxPersonalWeeks = 30;
 const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];

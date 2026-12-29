@@ -1,23 +1,10 @@
-import 'responsive_layout.dart';
-import 'training_plan_cache.dart';
-import 'training_plan_view.dart';
-import 'training_plan.dart';
-import 'school_operation_status.dart';
-
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-
-import 'wiki_motion.dart';
-
 import 'package:flutter/services.dart';
-import 'package:html/dom.dart' as dom;
-import 'package:html/parser.dart' as html;
 
 import 'academic.dart';
 import 'archive_motion.dart';
-import 'blog_surface.dart';
 import 'balanced_text.dart';
+import 'blog_surface.dart';
 import 'campus_service_views.dart';
 import 'delayed_loading.dart';
 import 'foundation/campus_parsers.dart'
@@ -25,6 +12,14 @@ import 'foundation/campus_parsers.dart'
 import 'foundation/client.dart';
 import 'foundation/progress.dart';
 import 'major_progress.dart';
+import 'responsive_layout.dart';
+import 'school_operation_status.dart';
+import 'school_service_privacy.dart' as privacy;
+import 'school_service_result.dart' as service;
+import 'training_plan.dart';
+import 'training_plan_cache.dart';
+import 'training_plan_view.dart';
+import 'wiki_motion.dart';
 import 'wiki_page.dart';
 
 enum _SchoolService {
@@ -75,8 +70,8 @@ class FoundationServicePage extends StatefulWidget {
 
 class _FoundationServicePageState extends State<FoundationServicePage> {
   late String _resource = widget.resource, _title = widget.title;
-  late Json _options = _withoutSecrets(widget.options);
-  Json? _result;
+  late Json _options = privacy.withoutSecrets(widget.options);
+  service.ServiceResult? _result;
   TrainingPlan? _plan;
   final _inputs = <String, TextEditingController>{};
   final _secretKeys = <String>{};
@@ -95,17 +90,29 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       widget.allPlans != null &&
       widget.options.isEmpty;
   TrainingPlanCache? _boundCache;
+  int? _resultAccount;
   bool _restoringPlan = false;
 
   void _accountChanged() {
-    final current = widget.store.trainingPlanCache;
-    if (identical(_boundCache, current)) return;
-    final hadAccount = _boundCache != null;
-    _boundCache = current;
-    if (!hadAccount) return;
+    if (_personalPlan) {
+      final current = widget.store.trainingPlanCache;
+      if (identical(_boundCache, current)) return;
+      final hadAccount = _boundCache != null;
+      _boundCache = current;
+      if (!hadAccount) return;
+    } else if (_resultAccount == null ||
+        _resultAccount == widget.store.accountRevision) {
+      return;
+    }
     // A different owner must not inherit the old page, even for one frame.
     ++_run;
+    _disposeInputs();
     setState(() {
+      _title = widget.title;
+      _resultAccount = null;
+      _fileError = null;
+      _schoolLink = null;
+      _noticeLogin = null;
       _restoringPlan = false;
       _busy = false;
       _waiting = null;
@@ -113,10 +120,14 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       _plan = null;
       _retry = null;
       _options = {};
-      _error = current == null ? '请登录学校统一认证' : null;
-      _requiresSchoolLogin = false;
+      _requiresSchoolLogin = !widget.store.hasLocalAccess;
+      _error = _requiresSchoolLogin
+          ? '请登录学校统一认证'
+          : _personalPlan
+          ? null
+          : '学校账号已切换，请重新查询。';
     });
-    if (current != null) _openPlan();
+    if (_personalPlan && _boundCache != null) _openPlan();
   }
 
   Future<void> _openPlan() async {
@@ -166,6 +177,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     if (_personalPlan) {
       _boundCache = widget.store.trainingPlanCache;
       _plan = _boundCache?.current;
+    }
+    if (DartFoundationClient.requiresSchoolLogin(widget.resource)) {
       widget.store.addListener(_accountChanged);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -201,240 +214,6 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       _result = null;
     });
     _query(resource, options);
-  }
-
-  static bool _sensitive(String key) => RegExp(
-    r'password|passwd|pwd|sms.?code|verify|token|secret|验证码|密码|口令',
-    caseSensitive: false,
-  ).hasMatch(key);
-
-  static Json _withoutSecrets(Json options, [Set<String> keys = const {}]) => {
-    for (final entry in options.entries)
-      if (!_sensitive(entry.key) && !keys.contains(entry.key))
-        entry.key: entry.value is Map
-            ? _withoutSecrets(_map(entry.value), keys)
-            : entry.value,
-  };
-
-  Json _rememberable(String resource, Json options) {
-    final safe = _withoutSecrets(options, _secretKeys);
-    if (resource == 'laundry-sms' || resource == 'laundry-login') {
-      safe.remove('action');
-    }
-    return safe;
-  }
-
-  static Json _map(Object? value) =>
-      value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
-
-  static List<Json> _records(Object? value) =>
-      value is List ? value.map((item) => _map(item)).toList() : <Json>[];
-
-  static String _text(Object? value) => value == null
-      ? ''
-      : value is String
-      ? value
-      : value is Map || value is List
-      ? jsonEncode(value)
-      : '$value';
-
-  static String _htmlText(String source) {
-    final fragment = html.parseFragment(source);
-    for (final node in fragment.querySelectorAll(
-      'script,style,noscript,template',
-    )) {
-      node.remove();
-    }
-    final out = StringBuffer();
-    void visit(dom.Node node) {
-      if (node is dom.Text) {
-        out.write(node.text);
-      } else {
-        final tag = node is dom.Element ? node.localName : '';
-        final block = const {
-          'p',
-          'div',
-          'section',
-          'article',
-          'li',
-          'tr',
-          'h1',
-          'h2',
-          'h3',
-          'h4',
-          'h5',
-          'h6',
-          'blockquote',
-          'pre',
-          'br',
-        }.contains(tag);
-        if (block) out.write('\n');
-        for (final child in node.nodes) {
-          visit(child);
-        }
-        if (tag == 'td' || tag == 'th') out.write('  ');
-        if (node is dom.Element && tag == 'a') {
-          final href = node.attributes['href'];
-          if (href != null && href != node.text) out.write(' ($href)');
-        }
-        if (block) out.write('\n');
-      }
-    }
-
-    visit(fragment);
-    return out.toString().replaceAll(RegExp(r'\n[ \t]*\n+'), '\n\n').trim();
-  }
-
-  static String _body(Json result) {
-    for (final key in ['body', 'text', 'html']) {
-      final value = result[key];
-      if (value is String && value.trim().isNotEmpty) {
-        return key == 'html' || RegExp(r'<[a-zA-Z][^>]*>').hasMatch(value)
-            ? _htmlText(value)
-            : value;
-      }
-      if (value is Map) {
-        final nested = _body(_map(value));
-        if (nested.isNotEmpty) return nested;
-      }
-    }
-    final detail = _map(result['detail']);
-    if (detail.isNotEmpty) {
-      final body = _body(detail);
-      if (body.isNotEmpty) return body;
-      if (detail['paragraphs'] is List) {
-        return (detail['paragraphs'] as List).map(_text).join('\n\n');
-      }
-    }
-    return '';
-  }
-
-  List<Json> _rows(Json result) {
-    if (result['rows'] is List) return _records(result['rows']);
-    if (result['fields'] is List) {
-      return [
-        {'title': result['title'] ?? _title, 'fields': result['fields']},
-      ];
-    }
-    final items = result['courses'] ?? result['lessons'];
-    if (items is! List) return [];
-    return _records(items)
-        .map(
-          (item) => <String, dynamic>{
-            'title': item['name'] ?? _title,
-            'fields':
-                item['fields'] ??
-                [
-                  for (final entry in item.entries)
-                    if (entry.key != 'name')
-                      {'name': entry.key, 'value': _text(entry.value)},
-                ],
-          },
-        )
-        .toList();
-  }
-
-  void _validate(Json result) {
-    if (![
-      'rows',
-      'fields',
-      'courses',
-      'lessons',
-      'body',
-      'html',
-      'text',
-      'detail',
-      'controls',
-      'actions',
-      'files',
-      'message',
-    ].any(result.containsKey)) {
-      throw const FormatException('服务没有返回可识别的内容。');
-    }
-    for (final key in [
-      'rows',
-      'fields',
-      'courses',
-      'lessons',
-      'controls',
-      'actions',
-      'files',
-    ]) {
-      if (result.containsKey(key) &&
-          (result[key] is! List ||
-              (result[key] as List).any((item) => item is! Map))) {
-        throw const FormatException('服务返回的数据结构无效。');
-      }
-    }
-    final keys = <String>{};
-    for (final control in _records(result['controls'])) {
-      final key = _text(control['key']);
-      if (key.isEmpty ||
-          !keys.add(key) ||
-          !['text', 'password', 'select'].contains(control['type'] ?? 'text')) {
-        throw const FormatException('服务返回了无法使用的查询控件。');
-      }
-      if (control['type'] == 'select') {
-        final choices = _records(control['options']);
-        final values = choices.map((choice) => _text(choice['value'])).toList();
-        final selected = control['value'];
-        if (choices.isEmpty ||
-            values.toSet().length != values.length ||
-            (selected != null && !values.contains(_text(selected)))) {
-          throw const FormatException('服务返回的默认选项无效。');
-        }
-      }
-    }
-    for (final row in _rows(result)) {
-      if (row['fields'] != null &&
-          (row['fields'] is! List ||
-              (row['fields'] as List).any((field) => field is! Map))) {
-        throw const FormatException('服务返回的记录字段无效。');
-      }
-    }
-  }
-
-  static Object? _redact(
-    Object? value,
-    List<String> secrets, [
-    Set<String> keys = const {},
-  ]) {
-    if (value is String) {
-      for (final secret in secrets) {
-        if (secret.isNotEmpty)
-          value = (value as String).replaceAll(secret, '••••');
-      }
-      return value;
-    }
-    if (value is List)
-      return value.map((v) => _redact(v, secrets, keys)).toList();
-    if (value is Map) {
-      final map = _map(value);
-      final sensitiveField = _sensitive(_text(map['name']));
-      final sensitiveControl =
-          map['type'] == 'password' ||
-          _sensitive(_text(map['key'])) ||
-          (map.containsKey('key') && _sensitive(_text(map['label'])));
-      return <String, dynamic>{
-        for (final entry in map.entries)
-          if (!_sensitive(entry.key) && !keys.contains(entry.key))
-            entry.key:
-                entry.key == 'value' && (sensitiveField || sensitiveControl)
-                ? ''
-                : const {
-                    'key',
-                    'type',
-                    'resource',
-                    'mime',
-                    'base64',
-                  }.contains(entry.key)
-                ? entry.value
-                : entry.key == 'options' && entry.value is Map
-                ? _withoutSecrets(_map(entry.value), keys)
-                : _redact(entry.value, secrets, keys),
-      };
-    }
-    return value;
   }
 
   void _clearSecrets() {
@@ -473,13 +252,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     final cache = defaultPlan ? widget.store.trainingPlanCache : null;
     final cacheRequest = cache?.begin();
     final quiet = defaultPlan && _plan?.isEmpty == false;
-    final remembered = _rememberable(resource, options);
-    final secrets = <String>[
-      for (final entry in options.entries)
-        if ((_sensitive(entry.key) || _secretKeys.contains(entry.key)) &&
-            entry.value is String)
-          entry.value as String,
-    ];
+    final remembered = privacy.retryOptions(resource, options, _secretKeys);
+    final secrets = privacy.submittedSecrets(options, _secretKeys);
     (String, Json)? laundryNext;
     _clearSecrets();
     void start() {
@@ -514,9 +288,9 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
         options: options,
       );
       if (!mounted || run != _run) return;
-      _validate(result);
-      final safe = _map(_redact(result, secrets, _secretKeys));
-      _validate(safe);
+      service.validate(result);
+      final safe = privacy.redactResult(result, secrets, _secretKeys);
+      service.validate(safe);
       TrainingPlan? nextPlan;
       if (resource == 'training-plan') {
         final parsed = TrainingPlan.fromResult(safe);
@@ -542,29 +316,22 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
               _error == null &&
               identical(nextPlan, _plan) &&
               !_planHasExtras(safe) &&
-              !_planHasExtras(_result)) {
+              !_planHasExtras(_result?.data)) {
             _retry = null;
             return;
           }
         }
       }
-      for (final input in _inputs.values) {
-        input.dispose();
-      }
-      _inputs.clear();
-      _secretKeys.clear();
-      for (final control in _records(safe['controls'])) {
-        final key = _text(control['key']);
-        final secret =
-            control['type'] == 'password' ||
-            _sensitive(key) ||
-            _sensitive(_text(control['label']));
+      _disposeInputs();
+      for (final control in service.records(safe['controls'])) {
+        final key = service.text(control['key']);
+        final secret = privacy.privateControl(control);
         if (secret) _secretKeys.add(key);
-        final choices = _records(control['options']);
+        final choices = service.records(control['options']);
         _inputs[key] = TextEditingController(
           text: secret
               ? ''
-              : _text(
+              : service.text(
                   control['value'] ??
                       (choices.isEmpty ? '' : choices.first['value']),
                 ),
@@ -572,10 +339,10 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       }
       setState(() {
         _resource = resource;
-        _options = _withoutSecrets(remembered, _secretKeys);
+        _options = privacy.withoutSecrets(remembered, _secretKeys);
         // The reader already owns the normalized grids and paragraphs.
         // Don't keep a second copy of long Word documents alive in the route.
-        _result = nextPlan == null
+        final retained = nextPlan == null
             ? safe
             : <String, dynamic>{
                 for (final key in const [
@@ -599,8 +366,15 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           'laundry' ||
           'laundry-sms' ||
           'laundry-login' when _laundryAccountRoute => '胖乖登录',
-          _ => _text(safe['title']).isEmpty ? _title : _text(safe['title']),
+          _ =>
+            service.text(safe['title']).isEmpty
+                ? _title
+                : service.text(safe['title']),
         };
+        _result = service.ServiceResult(retained, _title);
+        _resultAccount = DartFoundationClient.requiresSchoolLogin(resource)
+            ? widget.store.accountRevision
+            : null;
         _retry = null;
         _revision++;
       });
@@ -669,7 +443,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           'shuttle_image' => '学校发布的是图片，请到信息门户查看。',
           'invalid_response' when resource == 'shuttle' => '暂时无法读取校车信息，请稍后重试。',
           _ when notice != null => '此通知需登录后查看',
-          _ => link == null ? _text(_redact(message, secrets)) : '此服务需要学校授权',
+          _ =>
+            link == null ? privacy.redactText(message, secrets) : '此服务需要学校授权',
         };
         _schoolLink =
             resource == 'shuttle' &&
@@ -728,8 +503,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       ...values,
       if (base['fields'] is Map)
         'fields': {
-          ..._map(base['fields']),
-          for (final key in _map(base['fields']).keys)
+          ...service.record(base['fields']),
+          for (final key in service.record(base['fields']).keys)
             if (values.containsKey(key)) key: values[key],
         },
     };
@@ -754,17 +529,13 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
 
   Future<void> _act(Json action, {bool row = false, String? title}) async {
     if (_locked) return;
-    final target = _text(action['resource']);
+    final target = service.text(action['resource']);
     if (target.isEmpty) return;
-    final fixed = _map(action['options']);
+    final fixed = service.record(action['options']);
     final options = row
         ? fixed
         : {..._withInputs(target == _resource ? _options : {}), ...fixed};
-    final hasSecret = options.entries.any(
-      (e) =>
-          (_sensitive(e.key) || _secretKeys.contains(e.key)) &&
-          _text(e.value).isNotEmpty,
-    );
+    final hasSecret = privacy.submittedSecrets(options, _secretKeys).isNotEmpty;
     if (target == _resource ||
         hasSecret ||
         target == 'laundry-sms' ||
@@ -781,7 +552,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           builder: (_) => FoundationServicePage(
             store: widget.store,
             resource: target,
-            title: title ?? _text(action['label']),
+            title: title ?? service.text(action['label']),
             options: options,
           ),
         ),
@@ -793,7 +564,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
 
   Future<void> _file(Json file, String operation) async {
     if (_locked) return;
-    final name = _text(file['name']);
+    final name = service.text(file['name']);
     setState(() {
       _fileBusy = name;
       _fileError = null;
@@ -840,15 +611,20 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     }
   }
 
-  @override
-  void dispose() {
-    if (_personalPlan) widget.store.removeListener(_accountChanged);
-    _run++;
-    if (_busy) widget.store.cancelServiceQuery();
+  void _disposeInputs() {
     for (final input in _inputs.values) {
-      input.clear();
       input.dispose();
     }
+    _inputs.clear();
+    _secretKeys.clear();
+  }
+
+  @override
+  void dispose() {
+    widget.store.removeListener(_accountChanged);
+    _run++;
+    if (_busy) widget.store.cancelServiceQuery();
+    _disposeInputs();
     super.dispose();
   }
 
@@ -876,8 +652,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
 
   Uri? _protectedNotice(String resource, Json options) {
     final address = switch (resource) {
-      'notice-detail' => _text(options['url']),
-      'notice-file' => _text(options['sourceURL']),
+      'notice-detail' => service.text(options['url']),
+      'notice-file' => service.text(options['sourceURL']),
       _ => '',
     };
     final uri = Uri.tryParse(address);
@@ -931,7 +707,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
   }
 
   Widget _control(Json control, {VoidCallback? onSelect}) {
-    final key = _text(control['key']), label = _text(control['label']);
+    final key = service.text(control['key']),
+        label = service.text(control['label']);
     final input = _inputs[key]!;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -942,10 +719,10 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
               isExpanded: true,
               decoration: InputDecoration(labelText: label),
               items: [
-                for (final choice in _records(control['options']))
+                for (final choice in service.records(control['options']))
                   DropdownMenuItem(
-                    value: _text(choice['value']),
-                    child: Text(_text(choice['label'])),
+                    value: service.text(choice['value']),
+                    child: Text(service.text(choice['label'])),
                   ),
               ],
               onChanged: _locked
@@ -979,25 +756,26 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
 
   Widget _row(Json row) => _panel([
     ArchiveText(
-      _text(row['title']).isEmpty ? _title : _text(row['title']),
+      service.text(row['title']).isEmpty ? _title : service.text(row['title']),
       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
     ),
-    for (final field in _records(row['fields']))
-      if (!_sensitive(_text(field['name'])) && _text(field['value']).isNotEmpty)
+    for (final field in service.records(row['fields']))
+      if (!privacy.sensitive(service.text(field['name'])) &&
+          service.text(field['value']).isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: ArchiveLabel(
             child: SelectableText(
-              '${_text(field['name'])}：${_text(field['value'])}',
+              '${service.text(field['name'])}：${service.text(field['value'])}',
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(height: 1.4),
             ),
           ),
         ),
-    if (_body(row).isNotEmpty)
+    if (_result?.rowBody(row) case final String body when body.isNotEmpty)
       Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: ArchiveLabel(child: SelectableText(_body(row))),
+        child: ArchiveLabel(child: SelectableText(body)),
       ),
     if (row['action'] is Map)
       Align(
@@ -1006,25 +784,27 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           onPressed: _locked
               ? null
               : () => _act(
-                  _map(row['action']),
+                  service.record(row['action']),
                   row: true,
-                  title: _text(row['title']),
+                  title: service.text(row['title']),
                 ),
           icon: const Icon(Icons.chevron_right),
           label: ArchiveText(
-            _text(_map(row['action'])['label']).isEmpty
+            service.text(service.record(row['action'])['label']).isEmpty
                 ? '查看详情'
-                : _text(_map(row['action'])['label']),
+                : service.text(service.record(row['action'])['label']),
           ),
         ),
       ),
   ]);
 
   Widget _noticeRow(Json row) {
-    final action = _map(row['action']);
-    if (_text(action['resource']) != 'notice-detail') return _row(row);
-    final title = _text(row['title']);
-    final date = _text(_map(action['options'])['publishedDate']);
+    final action = service.record(row['action']);
+    if (service.text(action['resource']) != 'notice-detail') return _row(row);
+    final title = service.text(row['title']);
+    final date = service.text(
+      service.record(action['options'])['publishedDate'],
+    );
     final theme = Theme.of(context);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -1042,8 +822,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     final directions = <(String, String), List<Json>>{};
     for (final departure in departures) {
       final direction = (
-        _text(departure['origin']),
-        _text(departure['destination']),
+        service.text(departure['origin']),
+        service.text(departure['destination']),
       );
       (directions[direction] ??= []).add(departure);
     }
@@ -1089,7 +869,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                                 fit: BoxFit.scaleDown,
                                 alignment: AlignmentDirectional.centerStart,
                                 child: ArchiveText(
-                                  _text(departure['departureTime']),
+                                  service.text(departure['departureTime']),
                                   maxLines: 1,
                                   softWrap: false,
                                   style: theme.textTheme.titleMedium?.copyWith(
@@ -1105,14 +885,17 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (_text(departure['operatingDays'])
+                                  if (service
+                                      .text(departure['operatingDays'])
                                       .isNotEmpty)
                                     ArchiveText(
-                                      _text(departure['operatingDays']),
+                                      service.text(departure['operatingDays']),
                                     ),
-                                  if (_text(departure['route']).isNotEmpty)
+                                  if (service
+                                      .text(departure['route'])
+                                      .isNotEmpty)
                                     BalancedText(
-                                      _text(departure['route']),
+                                      service.text(departure['route']),
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
                                             color: colors.onSurfaceVariant,
@@ -1140,7 +923,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     List<Json> actions,
   ) {
     if (result == null) return null;
-    final page = _map(result['page']);
+    final page = service.record(result['page']);
     final pagination = actions
         .where((action) => const {'上一页', '下一页'}.contains(action['label']))
         .toList();
@@ -1152,18 +935,18 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           for (final action in pagination)
             TextButton(
               onPressed: _locked ? null : () => _act(action),
-              child: ArchiveText(_text(action['label'])),
+              child: ArchiveText(service.text(action['label'])),
             ),
         ],
       ),
     );
     if (_resource == 'library') {
-      final circulation = _map(result['circulation']);
+      final circulation = service.record(result['circulation']);
       if (circulation.isEmpty) return null;
       return [
         LibraryCirculation(
-          current: _map(circulation['current']),
-          dueSoon: _map(circulation['dueSoon']),
+          current: service.record(circulation['current']),
+          dueSoon: service.record(circulation['dueSoon']),
           onMore: (dueOnly) => _act({
             'label': dueOnly ? '即将到期' : '当前借阅',
             'resource': 'library-loans',
@@ -1173,12 +956,12 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       ];
     }
     if (_resource == 'library-profile' && result['statistics'] is Map) {
-      return [LibraryAccount(_map(result['statistics']))];
+      return [LibraryAccount(service.record(result['statistics']))];
     }
     if (_resource == 'library-loans' && page['items'] is List) {
       return [
         LibraryLoanList(
-          _records(page['items']),
+          service.records(page['items']),
           empty: _options['kind'] == 'overdue' ? '暂无即将到期的图书' : '暂无借阅',
         ),
         if (pagination.isNotEmpty) paging(),
@@ -1187,21 +970,23 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     if (_resource == 'laundry-shops') {
       if (result['shops'] is! List) return [const ArchiveText('洗衣点加载失败')];
       return [
-        if (_text(result['shopQueryArea']).isNotEmpty)
+        if (service.text(result['shopQueryArea']).isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: ArchiveText(
-              _text(result['shopQueryArea']),
+              service.text(result['shopQueryArea']),
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
         LaundryShops(
-          _records(result['shops']),
+          service.records(result['shops']),
           onOpen: (index) {
             if (_locked || index >= rows.length) return;
-            final options = _map(_map(rows[index]['action'])['options']);
-            final id = _text(options['shopId']);
-            final name = _text(options['shopName']);
+            final options = service.record(
+              service.record(rows[index]['action'])['options'],
+            );
+            final id = service.text(options['shopId']);
+            final name = service.text(options['shopName']);
             if (id.isEmpty || name.isEmpty) return;
             if (widget.onLaundryShopSelected != null) {
               widget.onLaundryShopSelected!(options);
@@ -1228,10 +1013,10 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           : null;
       return [
         LaundryMachines(
-          _records(result['availableDevices']),
-          shopId: _text(_options['shopId']),
-          shopName: _text(result['title']),
-          inventory: _records(result['allDevices']),
+          service.records(result['availableDevices']),
+          shopId: service.text(_options['shopId']),
+          shopName: service.text(result['title']),
+          inventory: service.records(result['allDevices']),
           filter: saved?.filter ?? '',
           onFilterChanged: saved != null
               ? (filter) => widget.store.rememberLaundryShop(
@@ -1267,12 +1052,15 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: LaundryOrderCard(
-                title: _text(row['title']),
+                title: service.text(row['title']),
                 fields: _namedFields(row),
                 onOpen: _locked || row['action'] is! Map
                     ? null
-                    : () =>
-                          _act(_map(row['action']), row: true, title: '洗衣订单详情'),
+                    : () => _act(
+                        service.record(row['action']),
+                        row: true,
+                        title: '洗衣订单详情',
+                      ),
               ),
             ),
         ]),
@@ -1286,7 +1074,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
           _panel([const ArchiveText('订单详情加载失败')])
         else
           LaundryOrderCard(
-            title: _text(row['title']),
+            title: service.text(row['title']),
             fields: _namedFields(row),
             detail: true,
           ),
@@ -1295,10 +1083,11 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     if (_showLaundryLogin) {
       return [
         _panel([
-          for (final control in _records(result['controls'])) _control(control),
+          for (final control in service.records(result['controls']))
+            _control(control),
           if (_resource == 'laundry-sms' &&
               _error == null &&
-              _text(result['message']).isNotEmpty)
+              service.text(result['message']).isNotEmpty)
             const ArchiveText('验证码已发送'),
           const SizedBox(height: 8),
           Row(
@@ -1335,9 +1124,9 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
   }
 
   static Map<String, String> _namedFields(Json row) => {
-    for (final field in _records(row['fields']))
-      if (_text(field['value']).isNotEmpty)
-        _text(field['name']): _text(field['value']),
+    for (final field in service.records(row['fields']))
+      if (service.text(field['value']).isNotEmpty)
+        service.text(field['name']): service.text(field['value']),
   };
 
   Widget _creditProgress(
@@ -1460,24 +1249,24 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
       ];
     }
     if (_resource == 'second-class') {
-      final transcript = _map(result['transcript']);
+      final transcript = service.record(result['transcript']);
       if (transcript.isEmpty) {
         return [const ListTile(title: ArchiveText('暂无第二课堂成绩'))];
       }
       return [
         _creditProgress(
           '累计学分',
-          earned: _text(transcript['earnedCredits']),
-          detail: _text(transcript['evaluation']),
+          earned: service.text(transcript['earnedCredits']),
+          detail: service.text(transcript['evaluation']),
         ),
         ...WikiResultRows.group(context, [
-          for (final category in _records(transcript['categories']))
+          for (final category in service.records(transcript['categories']))
             _creditProgress(
-              _text(category['name']),
-              earned: _text(category['earnedCredits']),
-              required: _text(category['requiredCredits']),
+              service.text(category['name']),
+              earned: service.text(category['earnedCredits']),
+              required: service.text(category['requiredCredits']),
               detail: [
-                for (final rule in _records(category['requirements']))
+                for (final rule in service.records(category['requirements']))
                   '${rule['kind'] == 'required' ? '必修' : '选修'}${rule['isCompleted'] == true ? '已达标' : '还差 ${rule['remainingCredits']} 学分'}',
               ].join(' · '),
             ),
@@ -1488,18 +1277,20 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
   }
 
   static bool _planHasExtras(Json? result) =>
-      _records(result?['controls'])
+      service
+          .records(result?['controls'])
           .any((c) => !const {'courseName', 'termID'}.contains(c['key'])) ||
-      _records(result?['actions']).isNotEmpty ||
-      _records(result?['files']).isNotEmpty ||
-      _text(result?['message']).isNotEmpty;
+      service.records(result?['actions']).isNotEmpty ||
+      service.records(result?['files']).isNotEmpty ||
+      service.text(result?['message']).isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
-    final result = _result;
-    final rows = result == null || _plan != null ? <Json>[] : _rows(result);
-    final controls = _records(result?['controls']);
-    final actions = _records(result?['actions']);
+    final view = _result;
+    final result = view?.data;
+    final rows = view == null || _plan != null ? <Json>[] : view.rows;
+    final controls = view?.controls ?? const <Json>[];
+    final actions = view?.actions ?? const <Json>[];
     final campusSections = _campusSections(result, rows, actions);
     final studentSections = _studentSections(result, rows);
     final libraryMenu = _resource == 'library' && campusSections != null
@@ -1511,7 +1302,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
     final noticeDetail = _resource == 'notice-detail';
     final headline = _title == '通知详情' ? widget.title : _title;
     final noticeRows = WikiResultRows(context, rows.length);
-    final noticePage = _map(result?['page']);
+    final noticePage = service.record(result?['page']);
     final schoolLink = _schoolLink;
     final noticeLogin = _noticeLogin;
     final currentPage = noticePage['currentPage'];
@@ -1534,24 +1325,24 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                 _resource != 'laundry' || action['resource'] != 'laundry-shops',
           );
     final shuttle = _resource == 'shuttle'
-        ? _map(result?['schedule'])
+        ? service.record(result?['schedule'])
         : const <String, dynamic>{};
-    final departures = _records(shuttle['departures']);
-    final shuttleText = _text(shuttle['sourceText']);
-    final shuttleTitle = _text(shuttle['title']);
-    final files = _records(result?['files']);
+    final departures = service.records(shuttle['departures']);
+    final shuttleText = service.text(shuttle['sourceText']);
+    final shuttleTitle = service.text(shuttle['title']);
+    final files = view?.files ?? const <Json>[];
     final personalReader = _personalPlan && _options.isEmpty && _plan != null;
     final plan =
         _resource == 'training-plan' && (personalReader || _error == null)
         ? _plan
         : null;
-    final body = result == null || plan != null ? '' : _body(result);
+    final body = view == null || plan != null ? '' : view.body;
     final bodyInRows =
         body.isNotEmpty &&
         rows.any(
-          (row) =>
-              _records(row['fields'])
-                  .any((field) => _text(field['value']) == body),
+          (row) => service
+              .records(row['fields'])
+              .any((field) => service.text(field['value']) == body),
         );
     return Scaffold(
       appBar: AppBar(
@@ -1627,7 +1418,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                 for (final action in libraryMenu)
                   PopupMenuItem(
                     value: action,
-                    child: Text(_text(action['label'])),
+                    child: Text(service.text(action['label'])),
                   ),
               ],
             ),
@@ -1679,18 +1470,21 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                         for (final action in actions)
                           OutlinedButton(
                             onPressed: _locked ? null : () => _act(action),
-                            child: Text(_text(action['label'])),
+                            child: Text(service.text(action['label'])),
                           ),
                       ]),
-                    if (result != null && _text(result['message']).isNotEmpty)
+                    if (result != null &&
+                        service.text(result['message']).isNotEmpty)
                       _panel([
                         ArchiveLabel(
-                          child: SelectableText(_text(result['message'])),
+                          child: SelectableText(
+                            service.text(result['message']),
+                          ),
                         ),
                       ]),
                     for (final file in files)
                       ListTile(
-                        title: ArchiveText(_text(file['name'])),
+                        title: ArchiveText(service.text(file['name'])),
                         trailing: const Icon(Icons.file_download_outlined),
                         onTap: _locked ? null : () => _file(file, 'exportFile'),
                       ),
@@ -1847,7 +1641,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                                     onPressed: _locked
                                         ? null
                                         : () => _act(action),
-                                    child: Text(_text(action['label'])),
+                                    child: Text(service.text(action['label'])),
                                   ),
                               ],
                             ),
@@ -1876,10 +1670,13 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                             ),
-                          if (!notices && _text(result['message']).isNotEmpty)
+                          if (!notices &&
+                              service.text(result['message']).isNotEmpty)
                             _panel([
                               ArchiveLabel(
-                                child: SelectableText(_text(result['message'])),
+                                child: SelectableText(
+                                  service.text(result['message']),
+                                ),
                               ),
                             ]),
                           if (body.isNotEmpty && !bodyInRows)
@@ -1920,7 +1717,7 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                                             ? null
                                             : () => _act(action),
                                         child: ArchiveText(
-                                          _text(action['label']),
+                                          service.text(action['label']),
                                         ),
                                       ),
                                   ],
@@ -1961,12 +1758,12 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                               controls.isEmpty &&
                               actions.isEmpty &&
                               files.isEmpty &&
-                              _text(result['message']).isEmpty)
+                              service.text(result['message']).isEmpty)
                             _panel([const ArchiveText('当前没有相关记录。')]),
                           for (final file in files)
                             _panel([
                               ArchiveText(
-                                _text(file['name']),
+                                service.text(file['name']),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -1983,7 +1780,8 @@ class _FoundationServicePageState extends State<FoundationServicePage> {
                                     icon: const Icon(Icons.download_outlined),
                                     label: const Text('导出文件'),
                                   ),
-                                  if (_text(file['mime'])
+                                  if (service
+                                          .text(file['mime'])
                                           .split(';')
                                           .first
                                           .trim()

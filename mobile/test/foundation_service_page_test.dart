@@ -70,6 +70,58 @@ Future<void> _tap(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('退出后即使页面未关闭，也清除学校返回的资料和表单', (tester) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(platform, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
+    final store = _Store()
+      ..token = 'local'
+      ..respond = (resource, options) async => {
+        'message': '旧账号的个人信息',
+        'controls': [_text('filter', '上次查询')],
+      };
+    await _mount(tester, store, resource: 'calendar');
+    expect(find.text('旧账号的个人信息'), findsOneWidget);
+    expect(find.text('上次查询'), findsOneWidget);
+    await store.remember('', 0);
+    await tester.pump();
+    expect(find.text('旧账号的个人信息'), findsNothing);
+    expect(find.text('上次查询'), findsNothing);
+    expect(find.text('学校统一认证'), findsOneWidget);
+    expect(store.calls, hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    store.dispose();
+  });
+
+  testWidgets('嵌套的表单密码可用于首次提交，但错误提示和重试不保留密码', (tester) async {
+    final store = _Store()
+      ..respond = (resource, options) async {
+        if ((options['fields'] as List).first.containsKey('password')) {
+          throw const FormatException('无法提交 nested-fixture');
+        }
+        return {'rows': <Json>[]};
+      };
+    await _mount(
+      tester,
+      store,
+      resource: 'library',
+      options: {
+        'fields': [
+          {'password': 'nested-fixture', 'page': '2'},
+        ],
+      },
+    );
+    expect(store.calls.single.$2['fields'][0]['password'], 'nested-fixture');
+    expect(find.textContaining('nested-fixture'), findsNothing);
+    await _tap(tester, '重试查询');
+    expect(store.calls.last.$2, {
+      'fields': [
+        {'page': '2'},
+      ],
+    });
+  });
+
   testWidgets('记住洗衣点后也能打开我的订单，订单页只展示可读信息', (tester) async {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

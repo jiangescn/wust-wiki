@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -88,6 +89,70 @@ void main() {
   tearDown(() {
     messenger.setMockMethodCallHandler(platform, null);
     store.dispose();
+  });
+
+  test('启动恢复晚于退出时只接收设备偏好，不恢复旧账号和课表', () async {
+    final restore = Completer<Json>();
+    messenger.setMockMethodCallHandler(platform, (call) async {
+      if (call.method == 'restore') return restore.future;
+      return null;
+    });
+    final started = store.init();
+    await store.logout();
+    final at = now.millisecondsSinceEpoch;
+    restore.complete({
+      ...saved,
+      'campus': 'qingshan',
+      'snapshot': jsonEncode({
+        'fetchedAt': at,
+        'expiresAt': at + const Duration(days: 7).inMilliseconds,
+        'result': {
+          'lessons': <Json>[
+            {'name': '旧账号课程'},
+          ],
+        },
+      }),
+    });
+    await started;
+    expect(store.campus, 'qingshan');
+    expect(store.localAvailable, isTrue);
+    expect(store.token, isEmpty);
+    expect(store.localSaved, isFalse);
+    expect(store.canRecoverLocal, isFalse);
+    expect(store.schedule, isNull);
+    expect(store.lessons, isEmpty);
+    await store.ensureExamSchedule();
+    expect(school.actions, isEmpty);
+  });
+
+  testWidgets('退出时成绩页撤掉旧结果与图表入口，不触发额外登录', (tester) async {
+    await store.init();
+    store.gradeCourses = <Json>[];
+    await tester.pumpWidget(MaterialApp(home: AcademicQuery(store, 'grades')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('图表统计'), findsOneWidget);
+    await store.logout();
+    await tester.pump();
+    expect(find.byTooltip('图表统计'), findsNothing);
+    expect(find.byTooltip('刷新成绩'), findsNothing);
+    expect(school.actions, ['logout']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('图表打开后切换账号，不继续显示旧统计', (tester) async {
+    await store.init();
+    store.gradeCourses = <Json>[];
+    await tester.pumpWidget(MaterialApp(home: AcademicQuery(store, 'grades')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('图表统计'));
+    await tester.pumpAndSettle();
+    await store.logout();
+    await tester.pumpAndSettle();
+    expect(find.text('学校账号已切换，请返回重新查询。'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('图表统计'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   for (final lostMarker in [false, true]) {
