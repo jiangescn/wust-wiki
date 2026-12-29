@@ -7,6 +7,7 @@ import 'dock_editor.dart';
 import 'motion_editor.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'balanced_text.dart';
 import 'color_picker.dart';
@@ -18,6 +19,7 @@ import 'wiki_style.dart';
 class DesignEditor extends StatefulWidget {
   const DesignEditor({
     required this.initial,
+    required this.onApply,
     this.lowPerformance = false,
     this.layout = const HomeLayout(),
     this.systemSeed,
@@ -27,6 +29,7 @@ class DesignEditor extends StatefulWidget {
   });
 
   final WikiDesign initial;
+  final Future<void> Function(WikiDesign) onApply;
   final bool lowPerformance;
   final HomeLayout layout;
   final Color? systemSeed;
@@ -38,8 +41,54 @@ class DesignEditor extends StatefulWidget {
 
 class _DesignEditorState extends State<DesignEditor> {
   late WikiDesign draft = widget.initial;
+  bool picking = false;
+  bool saving = false;
 
   void change(WikiDesign next) => setState(() => draft = next);
+
+  Future<void> pickBackground() async {
+    if (picking || saving) return;
+    setState(() => picking = true);
+    try {
+      final bytes = await const MethodChannel('wiki/native')
+          .invokeMethod<Uint8List>('pickBackground');
+      if (!mounted || bytes == null) return;
+      change(
+        draft.copyWith(
+          background: WikiBackground(
+            bytes,
+            opacity: draft.background?.opacity ?? WikiBackground.defaultOpacity,
+          ),
+        ),
+      );
+    } on Exception catch (error) {
+      if (mounted) {
+        final unavailable =
+            error is PlatformException && error.code == 'picker_unavailable';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(unavailable ? '无法打开系统图片选择器' : '无法读取这张图片，请选择其他图片'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => picking = false);
+    }
+  }
+
+  Future<void> apply() async {
+    if (picking || saving) return;
+    setState(() => saving = true);
+    try {
+      await widget.onApply(draft);
+      if (mounted) Navigator.pop(context);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => saving = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('样式保存失败，请重试')));
+    }
+  }
 
   Future<void> colorPicker() async {
     final current =
@@ -192,10 +241,73 @@ class _DesignEditorState extends State<DesignEditor> {
 
   Widget themePage() {
     final seed = draft.seed;
+    final photo = draft.background;
+    final highContrast = MediaQuery.highContrastOf(context);
     return ListView(
       key: const PageStorageKey('design-theme'),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
+        heading('背景图片'),
+        card([
+          ListTile(
+            key: const ValueKey('pick-background'),
+            leading: picking
+                ? const SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : photo == null
+                ? const Icon(Icons.add_photo_alternate_outlined)
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.memory(
+                      photo.bytes,
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.broken_image_outlined),
+                    ),
+                  ),
+            title: BalancedText(photo == null ? '从相册选择' : '更换图片'),
+            subtitle: BalancedText(
+              highContrast ? '高对比度模式下隐藏背景' : '五个主页面共用，图片仅存本机',
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: picking ? null : pickBackground,
+          ),
+          if (photo != null) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('不透明度 ${photo.opacity}%'),
+                  TextButton(
+                    key: const ValueKey('clear-background'),
+                    onPressed: picking
+                        ? null
+                        : () => change(draft.copyWith(clearBackground: true)),
+                    child: const Text('恢复默认背景'),
+                  ),
+                ],
+              ),
+            ),
+            Slider(
+              key: const ValueKey('background-opacity'),
+              min: WikiBackground.minOpacity.toDouble(),
+              max: WikiBackground.maxOpacity.toDouble(),
+              divisions: WikiBackground.maxOpacity - WikiBackground.minOpacity,
+              value: photo.opacity.toDouble(),
+              semanticFormatterCallback: (v) => '背景图片不透明度 ${v.round()}%',
+              onChanged: (value) => change(
+                draft.copyWith(background: photo.withOpacity(value.round())),
+              ),
+            ),
+          ],
+        ]),
         heading('主题色'),
         card([
           Padding(
@@ -560,7 +672,7 @@ class _DesignEditorState extends State<DesignEditor> {
     final tablet = WikiPageWidth.tablet(context);
     Widget paired(Widget controls) =>
         tablet ? withPreview(controls, sampleTheme) : controls;
-    return DefaultTabController(
+    final editor = DefaultTabController(
       length: 5,
       child: Scaffold(
         appBar: AppBar(
@@ -570,7 +682,7 @@ class _DesignEditorState extends State<DesignEditor> {
             IconButton(
               tooltip: '恢复默认样式',
               icon: const Icon(Icons.restart_alt_rounded),
-              onPressed: () => change(const WikiDesign()),
+              onPressed: picking ? null : () => change(const WikiDesign()),
             ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -579,8 +691,8 @@ class _DesignEditorState extends State<DesignEditor> {
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
-                onPressed: () => Navigator.pop(context, draft),
-                child: const Text('完成'),
+                onPressed: picking || saving ? null : apply,
+                child: Text(saving ? '保存中' : '完成'),
               ),
             ),
           ],
@@ -626,6 +738,10 @@ class _DesignEditorState extends State<DesignEditor> {
           ),
         ),
       ),
+    );
+    return PopScope(
+      canPop: !saving,
+      child: AbsorbPointer(absorbing: saving, child: editor),
     );
   }
 }

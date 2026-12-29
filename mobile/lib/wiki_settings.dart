@@ -49,7 +49,11 @@ class WikiAppearance extends ChangeNotifier {
       );
       if (values['systemSeed'] case final int value) _systemSeed = Color(value);
       systemColor = values['systemColor'] == true;
-      design = WikiDesign.restore(values['wikiDesign']);
+      final photo = values['backgroundBytes'];
+      design = WikiDesign.restore(
+        values['wikiDesign'],
+        backgroundBytes: photo is Uint8List ? photo : null,
+      );
       classicStyle = values['classicStyle'] == true;
       liquidGlass = values['liquidGlass'] == true;
       lowPerformance = values['lowPerformance'] == true;
@@ -65,6 +69,7 @@ class WikiAppearance extends ChangeNotifier {
     try {
       final values = await _platform.invokeMapMethod<String, dynamic>(
         'loadAppearance',
+        {'paletteOnly': true},
       );
       if (values?['systemSeed'] case final int value when !_disposed) {
         final next = Color(value);
@@ -87,17 +92,14 @@ class WikiAppearance extends ChangeNotifier {
   Future<void> change({
     ThemeMode? theme,
     bool? systemColor,
-    WikiDesign? design,
     bool? classicStyle,
     bool? liquidGlass,
     bool? lowPerformance,
     bool? openScheduleOnLaunch,
   }) async {
     _edited = true;
-    this.design = design ?? this.design;
     animatePalette =
-        classicStyle == null &&
-        (theme != null || systemColor != null || design != null);
+        classicStyle == null && (theme != null || systemColor != null);
     this.theme = theme ?? this.theme;
     this.systemColor = systemColor ?? this.systemColor;
     this.classicStyle = classicStyle ?? this.classicStyle;
@@ -107,7 +109,7 @@ class WikiAppearance extends ChangeNotifier {
         openScheduleOnLaunch ?? this.openScheduleOnLaunch;
     notifyListeners();
     try {
-      await _saveAppearance(this.design);
+      await _saveAppearance(design);
     } on Exception {
       return;
     }
@@ -117,7 +119,11 @@ class WikiAppearance extends ChangeNotifier {
     await _platform.invokeMethod<void>('saveAppearance', {
       'theme': this.theme.name,
       'wikiDesign': style.encode(),
-      if (hasSystemColor) 'systemColor': this.systemColor,
+      if (hasSystemColor)
+        'systemColor': systemColor && style.seed == design.seed,
+      // An omitted key leaves the file alone. An explicit null removes it.
+      if (!identical(style.background?.bytes, design.background?.bytes))
+        'backgroundBytes': style.background?.bytes,
       'classicStyle': this.classicStyle,
       'liquidGlass': this.liquidGlass,
       'lowPerformance': this.lowPerformance,
@@ -125,11 +131,15 @@ class WikiAppearance extends ChangeNotifier {
     });
   }
 
-  /// Commit a panel or timetable edit before dismissing its editor.
+  /// Keep the previous design active until Android accepts the entire draft.
   Future<void> saveDesign(WikiDesign next) async {
     await _saveAppearance(next);
     if (_disposed) return;
     _edited = true;
+    if (next.seed != design.seed) {
+      systemColor = false;
+      animatePalette = true;
+    }
     design = next;
     notifyListeners();
   }

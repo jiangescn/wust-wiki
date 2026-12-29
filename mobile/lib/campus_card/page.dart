@@ -19,6 +19,7 @@ import '../third_party/flclash_dashboard_edit.dart';
 import '../expressive.dart';
 import '../home_tools.dart' show WikiToolGrid, WikiToolTile;
 import '../wiki_glass.dart';
+import '../wiki_background.dart';
 import '../wiki_motion.dart';
 import '../wiki_style.dart';
 import 'access.dart';
@@ -771,7 +772,10 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
             ),
           );
     final boardWidth = WikiPageWidth.results(context, compact: 1080);
-    final page = Scaffold(
+    final scaffold = Scaffold(
+      backgroundColor: widget.wallet && context.design.background != null
+          ? Colors.transparent
+          : null,
       appBar: AppBar(
         toolbarHeight:
             MediaQuery.viewInsetsOf(context).bottom > 0 &&
@@ -910,6 +914,9 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
         ),
       ),
     );
+    final page = widget.wallet
+        ? WikiBackgroundSurface(child: scaffold)
+        : scaffold;
     return PopScope(
       canPop: !detail && !_editing,
       onPopInvokedWithResult: (didPop, _) {

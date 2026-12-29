@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -251,11 +252,28 @@ class AreaColors {
   Color get emphasis => readableAccent(fill, accent);
 }
 
+/// Only the opacity belongs in the settings JSON. The Android host supplies
+/// a bounded, metadata-free still image separately from the preferences.
+class WikiBackground {
+  WikiBackground(this.bytes, {int opacity = defaultOpacity})
+    : opacity = opacity.clamp(minOpacity, maxOpacity);
+
+  final Uint8List bytes;
+  final int opacity;
+  static const defaultOpacity = 25;
+  static const minOpacity = 5;
+  static const maxOpacity = 40;
+
+  WikiBackground withOpacity(int value) =>
+      WikiBackground(bytes, opacity: value);
+}
+
 /// Personalization is independent of authentication and home layout. The
 /// default values leave existing Material and classic themes intact.
 class WikiDesign {
   const WikiDesign({
     this.seed,
+    this.background,
     this.areas = const {},
     this.radius,
     this.density = ViewDensity.standard,
@@ -274,6 +292,7 @@ class WikiDesign {
     this.coloredIcons = true,
   });
   final int? seed;
+  final WikiBackground? background;
   final Map<String, AreaStyle> areas;
   final double? radius;
   final ViewDensity density;
@@ -335,6 +354,8 @@ class WikiDesign {
   WikiDesign copyWith({
     int? seed,
     bool clearSeed = false,
+    WikiBackground? background,
+    bool clearBackground = false,
     Map<String, AreaStyle>? areas,
     double? radius,
     bool resetRadius = false,
@@ -355,6 +376,7 @@ class WikiDesign {
     bool? coloredIcons,
   }) => WikiDesign(
     seed: clearSeed ? null : seed ?? this.seed,
+    background: clearBackground ? null : background ?? this.background,
     areas: areas == null ? this.areas : Map.unmodifiable(areas),
     radius: resetRadius ? null : radius ?? this.radius,
     density: density ?? this.density,
@@ -380,6 +402,7 @@ class WikiDesign {
 
   String encode() => jsonEncode({
     if (seed != null) 'seed': seed,
+    if (background != null) 'backgroundOpacity': background!.opacity,
     'areas': areas,
     'radius': radius,
     'density': density.name,
@@ -399,7 +422,7 @@ class WikiDesign {
     'coloredIcons': coloredIcons,
   });
 
-  factory WikiDesign.restore(Object? raw) {
+  factory WikiDesign.restore(Object? raw, {Uint8List? backgroundBytes}) {
     if (raw is! String) return const WikiDesign();
     try {
       final data = jsonDecode(raw);
@@ -415,8 +438,15 @@ class WikiDesign {
           }
         }
       }
+      final opacity = data['backgroundOpacity'];
       return WikiDesign(
         seed: _rgb(data['seed']),
+        background:
+            backgroundBytes != null &&
+                backgroundBytes.isNotEmpty &&
+                opacity is int
+            ? WikiBackground(backgroundBytes, opacity: opacity)
+            : null,
         areas: Map.unmodifiable(<String, AreaStyle>{
           if (areas is Map)
             for (final e in areas.entries)

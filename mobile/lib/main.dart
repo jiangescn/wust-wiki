@@ -21,6 +21,7 @@ import 'tab_deck.dart';
 import 'wiki_motion.dart';
 import 'page_effect.dart';
 import 'wiki_settings.dart';
+import 'wiki_background.dart';
 import 'school_key_page.dart';
 import 'school_key_reminder.dart';
 import 'wiki_page.dart';
@@ -390,10 +391,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             .toSet()
             .toList()
           ..sort();
-    final result = await Navigator.of(context).push<WikiDesign>(
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (context) => DesignEditor(
           initial: original,
+          onApply: appearance.saveDesign,
           lowPerformance: appearance.lowPerformance,
           layout: store.homeLayout,
           systemSeed: appearance.seed,
@@ -404,11 +406,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           courses: courses,
         ),
       ),
-    );
-    if (!mounted || result == null) return;
-    await appearance.change(
-      design: result,
-      systemColor: result.seed != original.seed ? false : null,
     );
   }
 
@@ -1573,7 +1570,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     return WikiSlidingPanes(
       showSecond: loggingIn,
       keepSecond: false,
-      first: content,
+      first: WikiBackgroundSurface(child: content),
       second: AcademicQuery(
         store,
         'login',
@@ -1601,7 +1598,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     if (!_tabBodies.containsKey(page) ||
         (page == tab && _dirtyTabs.contains(page))) {
       _dirtyTabs.remove(page);
-      _tabBodies[page] = body(page);
+      final child = body(page);
+      // Profile has a second, opaque login pane. The wallet owns its scaffold.
+      _tabBodies[page] = page == WikiTab.profile
+          ? child
+          : WikiBackgroundSurface(child: child);
     }
     return _tabBodies[page]!;
   }

@@ -46,8 +46,20 @@
 ### 外观、动效与设备适配
 
 - **三套界面风格**：支持交互玻璃（`liquid_glass_widgets` + `prism_ui` 弹出菜单）、纯 Material 3 Expressive 与经典布局切换。可在「个人 → 配色与样式」独立调整主题色、底栏项目、圆角间距与转场动效。
+- 在「个人 → 配色与样式 → 主题」中可**自定义背景图片**。点「从相册选择」，预览后点「完成」。首页、钱包、课表、校园和个人共用这张图。不透明度默认为 25%，可在 5% 到 40% 之间调整。高对比度模式会暂时隐藏背景。
 - **高刷新率与无障碍**：接入高刷控制器自动请求设备支持的最高刷新率（vivo 设备需在系统设置中对「武科大 Wiki」开启高刷）。开启低性能模式或系统“减少动态效果”时自动简化动画并关闭实时玻璃折射。
 - **平板与横屏分栏**：大屏横屏下首页支持七天课表并排预览，成绩、作息、培养方案正文与附表、一卡通账单筛选均自动切换为双栏布局，窗口收窄或字号放大时自动收回单栏。
+
+<details>
+<summary>查看背景设置和课表效果</summary>
+
+| 默认背景 | 调整不透明度 | 应用背景后 |
+| --- | --- | --- |
+| ![默认课表](../docs/assets/preview/app-background-before.png) | ![配色与样式中的背景图片设置](../docs/assets/preview/app-background-editor.png) | ![同一课表使用自定义背景](../docs/assets/preview/app-background-after.png) |
+
+示例使用模拟课表和绘制的风景图。应用通过系统照片或文件选择器读取所选图片，在本机的应用私有目录保留一份静态 JPEG 副本，长边最多 1920 像素。直接返回会放弃本次修改。点「恢复默认背景」再点「完成」可删除副本，保留其他配色和样式。
+
+</details>
 
 ## 跑测试
 
@@ -102,6 +114,7 @@ T3 设备面板需要带 `libx264` 的 FFmpeg。在设备宿主机的 PATH 中�
 | 任务 | 入口 |
 | --- | --- |
 | 首页、导航、外观 | [main.dart](lib/main.dart)、[native_pages.dart](lib/native_pages.dart)、[界面布局](reference-layout.md) |
+| 背景图片 | [样式编辑器](lib/design_editor.dart)、[页面背景](lib/wiki_background.dart)、[系统选图与本地存储](android/app/src/main/java/com/wustacm/wiki/BackgroundPhotos.java) |
 | 教务和登录 | [页面入口](lib/academic.dart)、[状态和缓存](lib/academic/)、[服务协议](lib/foundation/)、[接口说明](migration/api.md) |
 | 成绩与绩点图表 | [成绩归组](lib/grade_results.dart)、[统计计算](lib/grade_statistics.dart)、[图表页面](lib/grade_statistics_page.dart) |
 | 校园查询和培养方案 | [查询页](lib/foundation_service_page.dart)、[结果模型](lib/school_service_result.dart)、[敏感字段](lib/school_service_privacy.dart)、[培养方案](lib/training_plan_view.dart) |

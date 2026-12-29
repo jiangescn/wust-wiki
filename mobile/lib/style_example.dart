@@ -14,6 +14,7 @@ import 'home_layout.dart';
 import 'home_tools.dart';
 import 'navigation_catalog.dart';
 import 'wiki_glass.dart';
+import 'wiki_background.dart';
 import 'wiki_style.dart';
 
 /// Draft colors, brightness, motion and the example data stay inside this
@@ -172,6 +173,15 @@ class StyleExample extends StatelessWidget {
               )
             else
               card,
+            // Leave enough of the photo exposed to judge opacity next to
+            // the cards. A live dock still needs its full touch target.
+            if (design.background != null &&
+                !MediaQuery.highContrastOf(context))
+              SizedBox(
+                height: box.hasBoundedHeight
+                    ? (box.maxHeight - 176).clamp(0.0, 56.0)
+                    : 56,
+              ),
             if (overview) ...[
               SizedBox(height: design.spacing(6)),
               course(context),
@@ -355,20 +365,23 @@ class StyleExample extends StatelessWidget {
               color: theme.scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(24),
               clipBehavior: liveDock ? Clip.none : Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: LayoutBuilder(
-                  builder: (context, bounds) {
-                    // Keep a phone-width canvas even inside narrow pickers.
-                    // A live lens must use the same logical dimensions as its
-                    // hit region and its backdrop. Scale the clock only.
-                    if (liveDock || bounds.maxWidth >= 348)
-                      return content(context);
-                    return FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: SizedBox(width: 348, child: content(context)),
-                    );
-                  },
+              child: WikiBackgroundSurface(
+                radius: BorderRadius.circular(24),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: LayoutBuilder(
+                    builder: (context, bounds) {
+                      // Keep a phone-width canvas even inside narrow pickers.
+                      // A live lens must use the same logical dimensions as its
+                      // hit region and its backdrop. Scale the clock only.
+                      if (liveDock || bounds.maxWidth >= 348)
+                        return content(context);
+                      return FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(width: 348, child: content(context)),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

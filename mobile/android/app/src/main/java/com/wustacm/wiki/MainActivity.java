@@ -18,6 +18,7 @@ public final class MainActivity extends FlutterActivity {
     private SharedPreferences countdowns;
     private NativeCapabilities capabilities;
     private WikiUpdateInstaller updater;
+    private BackgroundPhotos backgrounds;
     private HighRefreshRateController refreshRate;
     @Override protected void onCreate(Bundle savedInstanceState) {
         String theme = getSharedPreferences("native-wiki", MODE_PRIVATE)
@@ -63,6 +64,7 @@ public final class MainActivity extends FlutterActivity {
         prefs = getSharedPreferences("native-wiki", MODE_PRIVATE);
         countdowns = getSharedPreferences("wiki-countdowns", MODE_PRIVATE);
         updater = new WikiUpdateInstaller(this);
+        backgrounds = new BackgroundPhotos(this);
         try { capabilities = new NativeCapabilities(this); }
         catch(Exception error) { throw new IllegalStateException("无法初始化安卓能力插件",error); }
         BinaryMessenger messenger = engine.getDartExecutor().getBinaryMessenger();
@@ -78,6 +80,7 @@ public final class MainActivity extends FlutterActivity {
                     }); break;
                 }
                 case "restore": restore(result); break;
+                case "pickBackground": backgrounds.pick(result); break;
                 case "loadAppearance": {
                     Map<String,Object> appearance = new java.util.HashMap<>();
                     appearance.put("theme", prefs.getString("appearanceTheme", "dark"));
@@ -90,22 +93,30 @@ public final class MainActivity extends FlutterActivity {
                     appearance.put("liquidGlass", prefs.getBoolean("liquidGlass", true));
                     appearance.put("lowPerformance", prefs.getBoolean("lowPerformance", false));
                     appearance.put("openScheduleOnLaunch", prefs.getBoolean("openScheduleOnLaunch", false));
-                    result.success(appearance);
+                    if (prefs.getBoolean("hasBackground", false) && !Boolean.TRUE.equals(call.argument("paletteOnly"))) {
+                        backgrounds.load(appearance, result);
+                    } else {
+                        result.success(appearance);
+                    }
                     break;
                 }
                 case "saveAppearance":
                     String theme = call.argument("theme");
                     if (!"light".equals(theme) && !"dark".equals(theme)) theme = "system";
-                    prefs.edit()
+                    SharedPreferences.Editor settings = prefs.edit()
                         .putString("appearanceTheme", theme)
                         .putString("wikiDesign", call.argument("wikiDesign"))
                         .putBoolean("systemColor", Boolean.TRUE.equals(call.argument("systemColor")))
                         .putBoolean("classicStyle", Boolean.TRUE.equals(call.argument("classicStyle")))
                         .putBoolean("liquidGlass", !Boolean.FALSE.equals(call.argument("liquidGlass")))
                         .putBoolean("lowPerformance", Boolean.TRUE.equals(call.argument("lowPerformance")))
-                        .putBoolean("openScheduleOnLaunch", Boolean.TRUE.equals(call.argument("openScheduleOnLaunch")))
-                        .apply();
-                    result.success(null);
+                        .putBoolean("openScheduleOnLaunch", Boolean.TRUE.equals(call.argument("openScheduleOnLaunch")));
+                    if (call.hasArgument("backgroundBytes")) {
+                        backgrounds.save(call.argument("backgroundBytes"), settings, result);
+                    } else {
+                        settings.apply();
+                        result.success(null);
+                    }
                     break;
                 case "wikiUpdateInfo": updater.info(result); break;
                 case "recordWikiUpdateCheck": updater.recordCheck(); result.success(null); break;
@@ -252,11 +263,13 @@ public final class MainActivity extends FlutterActivity {
         return value;
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        if(backgrounds!=null && backgrounds.onActivityResult(requestCode,resultCode,data)) return;
         if(updater!=null && updater.onActivityResult(requestCode)) return;
         if(capabilities!=null && capabilities.onActivityResult(requestCode,resultCode,data)) return;
         super.onActivityResult(requestCode,resultCode,data);
     }
     @Override protected void onDestroy() {
+        if(backgrounds!=null)backgrounds.close();
         if (refreshRate != null) { refreshRate.stop(); refreshRate = null; }
         if(capabilities!=null)capabilities.close();
         super.onDestroy();
