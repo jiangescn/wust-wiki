@@ -1,34 +1,27 @@
-# 校友博客简介来源
+# 校友博客资料与来源记录
 
-核对日期：2026-09-26。简介优先使用站点自己的文案，不根据文章列表推测作者身份或经历。名单数据位于 `app/data/coder/blog.json`，卡片直接复用 blog-v3 FeedCard，在悬浮框中展示 `desc`。
+校友博客名单存放在 `app/data/coder/blog.json`，由 `/coder/blog` 页面通过 `app/components/content/WustBlogList.vue` 装配，并复用 `blog-v3` 的 `FeedCard` 组件渲染卡片与悬浮信息框。
 
-| 条目 | 采用的简介 | 来源与处理 |
-| --- | --- | --- |
-| scandi | 心怀暖阳，步履生风 | 用户提供的原友链截图与后续纠正；标题为“scandi的小屋”。爱好介绍单独存入 `comment`，右上角使用 `archs: ["Hexo", "服务器"]`，直接复用原组件。 |
-| Jianges | 留此一方素纸，待岁生苔 | [首页](https://blog.jianges.com/)站点副标题，去除末尾装饰符 `\|`。 |
-| WUSTACM | 武汉科技大学 ACM 俱乐部博客，记录程序设计训练、竞赛题解、算法笔记、社团文档与技术分享。 | [首页](https://blog.wustacm.com/)的 meta description，原样采用。 |
-| Everlasting | 记录编程、学习与生活 | [站点首页](https://blog.everlasting.xin/)的 meta description，原样采用；博客列表页的“博客文章与归档”仅描述页面用途。 |
-| Ichooooooo | 我能吞下玻璃而不伤身体。 | 2026-09-27 改用[关于页](https://blog.icovo.workers.dev/about)明确提供的友链简介；原标题更新为其友链名称“icovo blog”。 |
-| Chord | 记录学习、创作与生活的个人博客。 | [首页](https://blog.songline-blog.com/)的 meta description，原样采用。 |
-| ListFX的Blog | 这里是FengXi的博客鸭～ | 用户于 2026-09-26 提供，保留投稿原文。 |
+收录原则：优先采用各博客自身的首页标题、`meta description`、关于页或友链页自述，以及作者本人投稿。不根据文章内容自行推测作者年级、学院或个人经历，未知字段统一留空。
 
-其余五个站点的描述已从公开 HTML 核对。scandi 按用户提供的截图与原文纠正，备注完整保留“矮个子篮球爱好者,瘦小足球爱好者,羸弱羽毛球爱好者,短腿跑步爱好者,不会<成都>的吉他爱好者”，以纯文本显示。架构标识来源为用户提供资料，不作为服务器部署现状的独立核验。年级、学院等未知信息仍留空。
+## 条目简介与技术栈核对（2026-09-26 / 09-27）
 
-展示适配位于 `app/components/content/WustBlogList.vue`：将博客数据及已提供的 `comment`、`archs` 映射为 FeedEntry，现有头像同时作为浮层小图标，不猜测未提供的技术架构、备注或日期；列表网格参照原 FeedGroup 的桌面/手机布局，保留既有随机排序按钮。原 FeedCard 仅增加可选日期判断与 `focusin` 触发，样式、渐变边框、悬浮动画和浮层结构直接复用；使用 `.blog-components` 接入原样式，不套用 XUPT 浮层样式。
+| 索引名 | 展示标题与采用简介 | 备注（`comment`）与来源依据 | 技术栈标识（`archs`） | 订阅源 |
+| --- | --- | --- | --- | --- |
+| `scandi` | **scandi的小屋**<br>心怀暖阳，步履生风 | 按作者投稿截图及后续修正收录。`comment` 原样保留作者提供的五项兴趣自述（纯文本渲染） | `Hexo`、`服务器`（依投稿填写） | 未公开声明 |
+| `Jianges` | **Jiangse**<br>留此一方素纸，待岁生苔 | 简介取自[首页](https://blog.jianges.com/)副标题（去掉末尾竖线）。备注取自首页完整 `meta description` | `Nuxt`、`Vercel`、`Cloudflare`（据页面声明及响应头 `x-vercel-id`、`server: cloudflare`） | `/atom.xml`（已核实返回 Atom XML） |
+| `WUSTACM` | **WUSTACM**<br>武汉科技大学 ACM 俱乐部博客，记录程序设计训练、竞赛题解、算法笔记、社团文档与技术分享。 | 简介取自[首页](https://blog.wustacm.com/) `meta description`。备注摘自[关于页](https://blog.wustacm.com/about) | `Nuxt`、`Cloudflare`（据首页声明与响应头。仅使用 GitHub 构建不能确认托管在 GitHub Pages，故不填后者） | `/atom.xml`（已核实返回 Atom XML） |
+| `Everlasting` | **Everlasting Pages**<br>记录编程、学习与生活 | 标题见[友链页](https://blog.everlasting.xin/links/)。[主页](https://blog.everlasting.xin/)、头像、备注和 GitHub 用户名按[仓库更新](https://github.com/jiangescn/wust-wiki/commit/e6ff8646ae872260df90af52a1bce6fc9ed038d3)记录 | `Astro`、服务器 | `/rss.xml` |
+| `Ichooooooo` | **icovo blog**<br>我能吞下玻璃而不伤身体。 | 标题、友链简介与两句自述均取自[关于页](https://blog.icovo.workers.dev/about) | `Astro`、`Cloudflare`（`generator` 为 Astro v6.3.7，使用 `.workers.dev` 域名） | 未找到公开声明 |
+| `Chord` | **Welcome home**<br>记录学习、创作与生活的个人博客。 | 标题与简介取自[首页](https://blog.songline-blog.com/)。备注取自[站内个人页](https://blog.songline-blog.com/friends/songline/)。主页未声明站点图标，头像暂用其默认文章配图 | `Hugo`（`generator` 为 Hugo 0.166.0。响应头仅见 `nginx`，无法确认托管平台） | 未找到公开声明 |
+| `ListFX的Blog` | **ListFX的Blog**<br>这里是FengXi的博客鸭～ | 保留作者投稿指定的标题与简介。备注取自[首页](https://www.listfx.top/)作者签名“紫华舞霓裳，佳人临玉钫” | `Hexo`、`Vercel`（据页脚 Hexo 8.1.2 与响应头 `x-vercel-id`） | 未找到公开声明 |
 
-浮层样式对照 [Jiangse 原博客友链页](https://blog.jianges.com/link)的实际 CSS 和已归档 blog-v3 源码：原 `.tippy-box` 使用 `0.8rem` 字号、`0.5em` 圆角、`--c-text-2` 文字与 `--ld-bg-card` 背景，FeedCard 自身将外层 padding 置零。原站全局 reset 将内容 padding 置零，并提供正文和等宽字体；Wiki 接入时仅在 FeedCard 浮层范围恢复这些规则。Tippy 默认 CSS 应在博客样式之前加载。回归入口：`scripts/qa-feed-style.cjs`（需要 Playwright 与 Edge，可用 `WIKI_QA_URL` 指定预览）。
+说明：响应头中的 `Cloudflare` 仅反映公开接入层，不代表源站服务器位置。其他友链站上的收录日期不作为本站收录日期（`FeedCard` 已做无日期隐藏处理）。
 
-## 2026-09-27 完整资料补充
+## 组件与浮层样式适配
 
-按用户要求补齐其余六项的标题、备注和可确认架构。`comment` 使用站点自己的介绍或摘录，不将其他站主的评价改成 Wiki 的评价。作者索引名称和访问地址保留，用户指定的 ListFX 标题与简介优先于当前主页元描述。没有把原友链站的添加日期当作 Wiki 收录日期。
+- **数据映射**：`WustBlogList.vue` 将博客条目映射为 `FeedEntry`，头像同时作为悬浮卡片的小图标，保留原有的随机排序按钮（支持 `?shuffle=false` 固定顺序以便测试）。
+- **浮层细节**：`FeedCard` 在上游组件基础上仅补充了无日期条件判断与键盘 `focusin` 触发。浮层外观对齐 `blog-v3` 原版样式（`0.8rem` 字号、`0.5em` 圆角、`--c-text-2` 文字色与 `--ld-bg-card` 底色，外层内边距清零），通过 `.blog-components` 作用域加载，同时确保 Tippy 默认 CSS 在博客样式之前引入。
+- **回归测试**：运行 `scripts/qa-feed-style.cjs`（需本地 Playwright + Edge，通过 `WIKI_QA_URL` 指定预览服务地址）。
 
-| 条目 | 标题与备注来源 | 架构依据 | 订阅源 |
-| --- | --- | --- | --- |
-| Jianges | [首页](https://blog.jianges.com/)标题 Jiangse；备注使用完整 meta description“兹将心事……” | 页面声明 Nuxt；响应含 `x-vercel-id`、`x-vercel-cache` 与 `server: cloudflare`，标识 Nuxt、Vercel、Cloudflare | 首页声明 `/atom.xml`，已确认返回 Atom XML |
-| WUSTACM | [关于页](https://blog.wustacm.com/about)摘录“围绕程序设计、算法竞赛、训练交流和技术分享进行内容沉淀。” | 首页技术信息声明 Nuxt；响应 `server: cloudflare`。GitHub 构建不等同于 GitHub Pages 托管，因此不填写后者 | 首页声明 `/atom.xml`，已确认返回 Atom XML |
-| Everlasting | [友链页](https://blog.everlasting.xin/links/)声明名称 Everlasting Pages；备注摘录[首页](https://blog.everlasting.xin/)完整自我介绍 | generator 为 Astro v6.2.1，首页响应 `server: GitHub.com`，采用 Astro、GitHub Pages | 首页声明 `/rss.xml`，已确认返回 RSS XML |
-| Ichooooooo | [关于页](https://blog.icovo.workers.dev/about)声明名称 icovo blog、专用简介及两句自述 | generator 为 Astro v6.3.7，公开地址使用 Cloudflare Workers 域名，采用 Astro、Cloudflare | 未找到公开声明，保持空白 |
-| Chord | [首页](https://blog.songline-blog.com/)标题 Welcome home；[站内个人页](https://blog.songline-blog.com/friends/songline/)介绍“希望各位都能在这里安个家awa” | generator 为 Hugo 0.166.0。响应仅显示 nginx，不能确认托管方式，因此只填 Hugo | 未找到公开声明，保持空白 |
-| ListFX | 保留用户投稿名称和简介；[首页](https://www.listfx.top/)作者介绍“紫华舞霓裳，佳人临玉钫”作为备注 | generator 与页脚声明 Hexo 8.1.2；响应 `server: Vercel`、`x-vercel-id`，采用 Hexo、Vercel | 未找到公开声明，保持空白 |
-
-这些是核对当日的公开证据；Cloudflare 标识仅说明公开服务接入，不证明源站托管平台。旧参考友链中的 Everlasting、Icho 与 WUSTACM 域名及异常标记未覆盖当前数据。
+浮层样式参考 [Jiangse 原博客友链页](https://blog.jianges.com/link)与仓库中的 blog-v3 快照。

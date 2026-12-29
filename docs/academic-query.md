@@ -1,73 +1,58 @@
-# 成绩与课表共用学校统一认证
+# Web 课表、成绩与课程统计统一认证协议
 
-用户要求将“学业成绩”和“学分绩点”合并，并允许登录态保留一天。2026-09-24 授权发布：先更新现有 `schedule.wiki.jianges.com` 后端至 `20260924-1`，再通过 GitHub main 发布 Wiki；无需另建服务器、域名或前端网站。
+Web 端的课程安排（`/study/curriculum`）、成绩与绩点（`/study/grades`）以及课程成绩统计中的“我的课程”（`/study/course-grade-stats`）共用同一套学校统一认证会话接口 `POST /api/academic`（正式后端部署在 `https://schedule.wiki.jianges.com`，运维细节见 [课表后端部署说明](./schedule-deployment.md)）。
 
-## 页面与数据
+## 前端页面与交互分工
 
-- `/study/grades`：`content/2.study/3.grades.md` 装配 `GradeQuery.vue`，查询、学期筛选、课程搜索、成绩表及原有学分绩点说明。
-- `/study/gpa`：`app/pages/study/gpa.vue` 跳转到合并页；静态生成输出 meta refresh。原学分绩点卡改指向成绩与绩点，侧栏只保留一个条目。
-- `/study/curriculum`：`AcademicSchedule.vue` 复用原 `ScheduleBoard.vue` 和七天课程缓存。先加载缓存再装配扫码组件，避免已有课表时抢先生成二维码。
-- `SchoolAcademicQuery.vue` 共用登录、串行轮询、退出、恢复和错误处理。用微信或企业微信扫描网页上的学校二维码并确认，Wiki 自动读取结果。首次立即轮询，后续至少间隔约 3.1 秒。已有课表缓存时继续展示缓存，点击刷新才查询课表。
-- 查询输入框和课表下拉框参照顶部搜索框，统一 34px 高、14px 字号、6px 圆角。
+- **共享登录组件（`SchoolAcademicQuery.vue`）**：负责请求学校微信登录二维码、串行轮询扫码状态（首次立即查询，后续间隔约 `3.1 秒`）、会话恢复、多标签页同步退出与错误提示。
+- **课表查询（`/study/curriculum`）**：由 `AcademicSchedule.vue` 配合 `ScheduleBoard.vue` 渲染。优先读取浏览器本地的七天课表缓存（`wust-wiki:schedule:v1`），缓存有效时不自动拉起二维码，仅在用户主动点击刷新时才请求后端（见 [课表正式版说明](./schedule-production.md)）。
+- **成绩查询与绩点计算（`/study/grades`）**：
+  - 原独立路径 `/study/gpa` 自动跳转至本页合并展示。上方 `GradeQuery.vue` 提供学期筛选、课程搜索与原始成绩单展示。下方 `GradeQuery`（`calculator-only` 模式）挂载 `GradeGpaCalculator.vue`，共享当前页面内存中的成绩记录。
+  - **重修与补考归组（`app/utils/gpa.ts`）**：直接采用教务返回的课程绩点做学分加权（公式由 KaTeX 渲染，不自行将百分制分数折算为绩点）。同课程编号的重复记录优先取最新补重学期、其次取最新开课学期，同学期内补考/重修优先于正考。若先后顺序无法自动判定则提示手动勾选。无编号课程单列，缺少有效学分或绩点的记录不计入，`0` 绩点正常计入。
+- **课程成绩统计（`/study/course-grade-stats`）**：
+  - **公开搜索**：`CourseGradeStats.vue` 支持按教师名、课程名或“教师 课程”空格组合检索目录。点击单条查询时消费一次极验 GT4 验证凭据，样本不足时显示「样本不足」，已查结果在当前标签页内复用。
+  - **我的课程**：登录后首轮并行读取成绩单与本学期课表（本学期课程自动展示历年统计汇总），并从最早有成绩的学期向上学期逐期补齐历史课表中的任课教师（遇限流即停并保留已有数据）。切换统计学期或查询未缓存组合时单条触发极验。
 
-“学分与绩点”栏目由第二个 `GradeQuery`（`calculator-only`）装配 `GradeGpaCalculator.vue`，与上方查询共享当前页面内存结果；退出登录或离开查询页时清除。点击计算按教务返回的课程绩点进行学分加权，不将分数自行换算成绩点。`app/utils/gpa.ts` 按课程编号合并重复记录，优先按补重学期、其次按开课学期选择最新；同学期标为补考/重修的记录优先于正常考试。先后不明确时要求手动选择，不按最高分或接口顺序猜测。无编号的课程独立保留，缺少有效学分/绩点的课程不计入，0 绩点正常计入。支持取消勾选课程；修改选择后需重新计算。界面注明“绩点计算仅供参考，请以学校通知为准”。
+## 教务成绩解析与会话安全边界
 
-课程选择按当前采用记录的补重学期（无则开课学期）分组，各学期可批量全选/取消，支持部分选中的中间态；同课程仍只计入一条记录。加权公式使用项目已有的 remark-math/KaTeX 渲染 LaTeX 分式，不新增公式库。
+### 教务成绩源页面
 
-教务官网的实际成绩页面为 `https://bkjx.wust.edu.cn/jsxsd/kscj/cjcx_frm`，嵌套 `cjcx_query` 和 `cjcx_list`，这些地址没有 `.do` 后缀。2026-09-24 已从用户打开的实际官网页面核对，再通过扫码建立的服务端会话 GET `cjcx_list`。使用 `parse5` 按表头映射课程、学期、编号、成绩、学分、绩点、课程性质、考核方式、考试性质、成绩标识、分组和补重学期；保留非数字成绩和重复考试记录，不自行转分、不去重、不计算学校总 GPA。未知表格与登录页面不能当作空成绩。
+服务端通过已认证会话请求教务系统 `https://bkjx.wust.edu.cn/jsxsd/kscj/cjcx_list`（嵌套于 [cjcx_frm](https://bkjx.wust.edu.cn/jsxsd/kscj/cjcx_frm) 与 `cjcx_query`，注意路径无 `.do` 后缀）。使用 `parse5` 按表头提取课程名、学期、课程编号、成绩、学分、绩点、课程性质、考核方式、考试性质、成绩标识、分组与补重学期。保留等级制/非数字成绩与多次考试原貌，遇到登录跳转页或未知表格结构时明确报错，绝不误判为空成绩单。
 
-## 会话边界
+### 会话与存储隔离（`server/utils/academic-store.mjs`）
 
-`server/utils/academic-store.mjs` 复用学校扫码适配器、受限来源 HTTP 客户端和独立 Cookie jar。
+1. **凭据隔离**：正式后端在服务端加密持久化已认证的教务 Cookie 与学校续期凭据。校方 Cookie、票据等敏感材料绝不下发给前端。浏览器 `localStorage` 仅按 API 域名隔离存储本服务签发的 **256 位随机 Bearer 令牌**、到期时间和学校管理标记，请求必须匹配创建会话时的 `Origin`。
+2. **有效期与自动换票**：待扫二维码有效期 3 分钟。未开启持久化存储的临时环境认证后保留会话 24 小时，正式后端按学校授权状态与续期凭据自动换票重试一次，若学校拒绝续期或要求二次验证则返回 `401` 并销毁会话。
+3. **前端隐私清理**：个人成绩单仅保存在当前页面内存中，离开页面或退出登录立即清空（服务端对同一查询结果仅做 60 秒内存短缓存以减轻教务系统压力）。本地七天课表缓存与登录态相互独立，通过「清除本机课表」单独清理。
+4. **限流容量保护**：服务端默认限制最多 20 个待认证会话、内存中最多 200 个会话，并启用 HTTPS、Host、CORS Origin 与请求体大小校验（教务接口上限 `2 KiB`，课程统计接口上限 `8 KiB`）。
 
-- 二维码最多保留 3 分钟。未启用持久化的服务在认证后保留会话 24 小时。已持久化的会话由服务端按学校授权状态处理。
-- 正式后端加密保存已认证的教务 Cookie 和学校签发的续期凭据。密码、待验证会话及查询结果留在当次处理或内存，校方凭据不返回给 Wiki。
-- 浏览器 localStorage 只保存本服务随机 256 位 bearer 令牌及固定到期时间，键按 API base 隔离。令牌可访问该用户的教务结果，属于登录凭据，不放 URL 或日志。请求必须匹配创建会话时的 Origin。
-- 教务会话失效时，后端有可用学校续期凭据就尝试换票并重试查询一次。学校要求验证或拒绝续期时返回 401 并删除会话。退出立即撤销会话。服务重启后，可按原令牌恢复已保存的会话。正式后端以学校的实际会话和续期结果判断是否需要重新登录。
-- 成绩只在当前页面内存显示，离页即释放；后端每种查询结果短暂复用 60 秒，减轻学校负担。课表的七天缓存独立于登录态，退出不会删除已保存课表，“清除本机课表”独立操作。
-- 多标签页同步退出/切换登录，取消和退出后的迟到响应不能恢复成绩。页面关闭不销毁已认证会话，仅销毁尚未完成的二维码会话。
-- 正式 HTTP 服务沿用原 HTTPS/CORS/Host/限流检查，最多 20 个待扫码、200 个总会话；这些是保护配置，不是压测结果。
+## `/api/academic` 网页扫码流程
 
-## 接口
+请求方式：`POST /api/academic`（`Content-Type: application/json`，浏览器 `credentials: 'omit'`，响应头固定 `Cache-Control: private, no-store`）。除 `start` 外，其余动作均通过请求头 `Authorization: Bearer <sessionToken>` 传递会话令牌。
 
-POST `/api/academic`，JSON，后续带 `Authorization: Bearer <sessionToken>`，浏览器 `credentials: omit`。返回 `Cache-Control: private, no-store`。
-
-| action | 附加参数 | 结果 |
+| `action` | 附加参数 | 返回结果与状态说明 |
 | --- | --- | --- |
-| start | `sessionPolicy: "school"`；不带旧令牌 | 二维码、扫码确认地址（兼容现有客户端）、三分钟到期时间及 sessionToken |
-| poll | 可选 `sessionPolicy: "school"` | `waiting`、`scanned`、`authenticated`、`expired` 或 `needs_action`。后端保存会话后返回 `schoolManaged: true` |
-| inspect | 无 | 现有会话状态，不延长有效期 |
-| query | resource: grades 或 schedule | complete + result + fetchedAt；上游格式变化返回 needs_adapter |
-| logout | 无 | 销毁会话 |
+| `start` | `sessionPolicy: "school"` | 创建新会话，返回学校微信二维码、确认链接、3 分钟过期时间与 `sessionToken` |
+| `poll` | 可选 `sessionPolicy: "school"` | 返回 `waiting`、`scanned`、`authenticated`、`expired` 或 `needs_action`（后端持久化成功后附带 `schoolManaged: true`） |
+| `inspect` | 无 | 查询当前令牌是否有效（不会顺延过期时间） |
+| `query` | `resource: "grades" \| "schedule"` | 成功返回 `complete`、`result` 与 `fetchedAt`。若学校页面结构变更无法解析则返回 `needs_adapter` |
+| `logout` | 无 | 立即撤销并删除服务端会话 |
 
-保留旧 `/api/login-template` 及三种实验模板的行为，供兼容与回归。原 `ScheduleQuery.vue` 和相应旧调度测试属于旧短期会话入口，新正式装配使用上述共享组件。
+（注：早期实验用的 `/api/login-template` 接口仍保留兼容，供本地登录模板回归测试。）
 
-## 课程成绩统计
+## 本地开发与回归检查
 
-`/study/course-grade-stats` 通过 `CourseGradeStats.vue` 查询匿名汇总。搜索框接受完整教师姓名、课程关键词和用空格组合的教师与课程。组合支持教师在前和课程在前，无结果时按整段输入分别搜索教师和课程。后端合并并去重，仅返回课程和教师名称。单条查询先创建绑定课程、教师和统计学期的请求，再由后端一次性消费极验 GT4 凭据。`available: false` 显示「样本不足」。手动查询的结果保留在当前浏览器标签页会话内。
+### 环境变量与凭据配置
 
-`SchoolAcademicQuery.vue` 通过 `/api/academic` 登录。「我的课程」按开课学期从新到旧显示课表和本人教务成绩。首批响应包含成绩单和本学期课表。往期课表从成绩单最早有记录的学期查到上学期，补充对应课程的教师。遇到限流时结束本轮查询，并保留已显示的成绩。可对应的成绩按原文显示，补考或重修附教务标记，缺少考试或成绩用 `--`。无法确认对应课堂的成绩保留在同一学期中。本人分数留在登录后的页面内存，退出时清除。
+- **本地开发**：运行 `pnpm dev:login`（或局域网 `pnpm dev:login:lan`），除 `3017` 预览端口外会额外启动监听 `127.0.0.1:3019` 的独立开发会话进程，避免 Nuxt 代码热更新冲掉已登录状态。课程统计开发凭据从环境变量 `COURSE_GRADE_STATS_TOKEN`、`GEETEST_CAPTCHA_ID`、`GEETEST_CAPTCHA_KEY` 读取。
+- **生产容器**：从宿主机只读挂载的 JSON 文件（由 `COURSE_GRADE_STATS_CREDENTIALS_FILE` 指定路径）读取 `token`、`captchaId` 与 `captchaKey`。极验组件运行在教务后端提供的受限同源/白名单 iframe 中。
 
-「我的课程」的「统计学期」默认选「历年汇总」，也可选择具体学期。此选项用于四项课程统计，本人成绩按开课学期分组。登录后，本学期课表课程自动显示历年汇总。其他未查过的课程、教师和统计学期组合用单条极验查询，结果按所选统计学期复用。中位数取自第三方 `median`。学校返回的学期要与请求一致，教务课表查询缓存按学期隔开。
+### 检查命令
 
-开发时用 `pnpm dev:login` 将两个接口转发到同一个教务进程。开发环境从 `COURSE_GRADE_STATS_TOKEN`、`GEETEST_CAPTCHA_ID` 和 `GEETEST_CAPTCHA_KEY` 读取凭据。正式部署从 `COURSE_GRADE_STATS_CREDENTIALS_FILE` 指定的 JSON 文件读取 `token`、`captchaId` 和 `captchaKey`。把文件保存在宿主机的私有目录，并以只读方式挂载到容器。轮换凭据后重建容器，沿用已挂载的教务会话数据库和密钥卷。
-
-极验沿用宿舍查询的 Wiki 场景。验证组件运行于教务服务提供的隔离 iframe，只允许配置中的 Wiki 来源嵌入。反向代理允许 `/api/course-grade-stats` 接收 8 KiB 请求体。Node 对原教务接口仍采用 2 KiB 上限。
-
-## 本地运行与验证
-
-`pnpm dev:login:lan` 继续使用 3017，另启动仅监听 `127.0.0.1:3019` 的开发会话进程。Nuxt `/api/academic` 在开发且明确启用时转发到它。该进程不会因 Nuxt 热更新而丢失登录；只对成绩解析模块按文件版本加载，方便核对学校结构。这个开发入口不打包到正式后端。退出开发命令会停止两个子进程。
-
-- `pnpm check:academic`：跨原 24 小时边界恢复、本地临时会话期限、来源隔离、退出撤销、迟到结果、缓存、非数字成绩、字段顺序、共享组件恢复与轮询节奏。
-- `pnpm check:schedule`：原扫码/课表行为与解析回归。
-- `pnpm check:content`、`pnpm typecheck`、`pnpm generate`：内容、类型和静态构建。
-- 真实扫码：本地获取23条成绩，课程名、成绩、学分、绩点逐行与官网对比一致；学期筛选10条、课程搜索2条验证；成绩→课表刷新→成绩均不需要再次扫码。测试未将个人成绩或认证材料写入仓库。
-- 手机实际390px视口验证：23条成绩正常显示，整页不横向溢出，成绩表在组件内部横向滚动；输入和下拉框均为34px高。桌面深色模式与筛选操作已检查。
-
-后端更新文件由 `scripts/package-schedule-service.mjs` 白名单打包。发布时必须同时核对 `/api/academic` 和 Wiki 调用版本；保留旧版 `/api/login-template` 供兼容。
-
-## 2026-09-24 发布检查
-
-- 后端 `20260924-1` 容器健康检查通过；公网 HTTPS 已验证 Wiki Origin 预检、二维码创建、等待轮询、退出撤销，未登录和其他来源分别返回 401、403。
-- 16 项教务测试、30 项课表测试、类型检查、内容及迁移校验通过；隔离快照静态生成 107 条路由。快照因共用依赖 junction 需显式指定独立 `buildDir`，不改变正式构建配置。
-- 成绩页标为 `published`，本次前端经 GitHub main → Vercel 发布。服务器上的真实扫码后成绩读取仍需用户确认；本地真实读取已通过上文核对。
+```powershell
+pnpm check:academic   # 校验会话有效期、Origin 隔离、退出撤销、迟到响应拦截、绩点归组与课程统计逻辑
+pnpm check:schedule   # 校验课表解析、周次节次规则、七天缓存与轮询性能
+pnpm check:content
+pnpm typecheck
+pnpm generate
+```
