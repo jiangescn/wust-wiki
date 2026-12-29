@@ -21,9 +21,12 @@
     "preview:static": "node scripts/serve-static.mjs",
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
+    "check": "node scripts/check-content.mjs && node scripts/check-xupt-source.mjs && node scripts/check-competitions.mjs && node scripts/check-public-curricula.mjs --index-only",
+    "check:site": "node scripts/check-search-index.mjs && node --test \"scripts/*.test.mjs\" \"mobile/scripts/*.test.mjs\"",
     "check:content": "node scripts/check-content.mjs",
     "build:curricula": "node scripts/build-curricula-catalog.mjs",
     "check:curricula": "node scripts/build-curricula-catalog.mjs --check",
+    "check:curricula:public": "node scripts/check-public-curricula.mjs",
     "check:xupt": "node scripts/check-xupt-source.mjs"
   },
   "dependencies": {

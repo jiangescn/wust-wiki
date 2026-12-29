@@ -1,0 +1,67 @@
+name: Quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  NUXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  web:
+    name: Site and offline reader
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.14.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm check:curricula:public
+      - run: pnpm typecheck
+      - run: pnpm generate
+      - run: pnpm check:site
+      - name: Regenerate the Android reader from this checkout
+        run: |
+          node mobile/scripts/build-native-data.mjs
+          node mobile/scripts/build-tools.mjs
+          python3 -B mobile/scripts/build-reader.py
+          git diff --exit-code -- mobile/assets/native.json mobile/android/app/src/main/assets/reader-images.properties
+
+  mobile:
+    name: Flutter analysis and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          # pubspec, fixtures and checked-in native data are self-contained.
+          sparse-checkout: |
+            mobile
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-pub --no-fatal-infos lib test
+      - run: flutter test --no-pub

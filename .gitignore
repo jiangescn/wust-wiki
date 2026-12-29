@@ -44,3 +44,7 @@ secrets.json
 *.idsig
 /WUSTFoundation-android/
 /docs/academic-password-api.md
+
+# Local Python tooling.
+__pycache__/
+*.py[cod]

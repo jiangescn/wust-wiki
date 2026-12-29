@@ -56,7 +56,10 @@ test('a failed upstream image stream does not terminate the static preview', { t
     assert.equal(child.exitCode, null, stderr)
     assert.equal((await fetch(address + '/')).status, 200)
   } finally {
-    child.kill()
-    await once(child, 'exit')
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, 'exit')
+      child.kill()
+      await exited
+    }
   }
 })
