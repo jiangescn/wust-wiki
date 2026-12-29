@@ -1,5 +1,21 @@
 # 后续 Agent 工作指引
 
+今后安卓正式版下载安装优先使用 CNB。官网短链和应用内升级按 mobile/migration/cnb-release.md 核验，保留 R2 清单和备用包。预览版仅本地交付，未经授权不公开发布。
+
+## 安卓 CNB 分发（2026-12-28）
+
+正式签名与 R2 更新流程沿用原工作流。用户授权正式发布后，按 mobile/migration/cnb-release.md 使用 mobile/scripts/publish-cnb.py 同步至 wust-wiki/android，验证后切换官网短链。CNB 的 Git 用户名是 cnb，本机通过 Windows wincred 读取授权。不要把带跳转的 CNB 地址填进旧客户端使用的 latest.json。
+
+## 安卓官网下载短链（2026-12-27）
+
+本机的短链令牌保存在当前用户的 Windows 凭据管理器中。后续获授权发布时，可通过 %LOCALAPPDATA%\wust-wiki\Private\wiki_redirect_credential.py 的 read_redirect_token() 直接在进程内读取。用 --check 检查是否可用，避免打印令牌或写入项目文件。确认公开清单和两个正式 APK 验签通过后，更新 download.wust.club 的 /wiki 与 /wiki/ 共用的重定向目标，核对两条路径返回 302 并验算下载文件的 SHA-256。
+
+## 日常协作与验证（0.7.0）
+
+先看 [贡献说明](CONTRIBUTING.md)、[维护速查](docs/maintenance-index.md)和[移动端说明](mobile/README.md)。设备状态、考试缓存与洗衣关注分在 `mobile/lib/academic/`。查询结果与敏感输入处理分在 `school_service_result.dart` 和 `school_service_privacy.dart`。沿用旧调用入口，切换账号时检查过期请求和缓存。只在本机保留实验和含个人资料的样本，提交前核对跟踪清单。
+
+日常 PR 使用 [Quality](.github/workflows/quality.yml)。站点依赖版本以 `package.json` 为准。公开目录运行 `pnpm check:curricula:public`，`pnpm check:curricula` 需维护者另有采集归档。安卓预览运行 `python -I -B -X utf8 mobile/scripts/build-local-preview.py --abi both`。优先在独立构建目录生成站点，避免覆盖已有交付物。
+
 ## 安卓 0.6.32 补充（2026-12-10）
 
 0.6.32新增原生课程统计，入口默认在首页学习区，更多工具和校园学习分类同时保留。`mobile/lib/course_grade_stats_page.dart` 通过现有AcademicStore通知跟随课表更新，移除手动刷新；统计服务使用独立传输，不转发学校凭据。正式后端尚无captchaId字段时，从绑定当前挑战的既有验证页读取公开ID；私钥和供应商令牌仍只在服务器。

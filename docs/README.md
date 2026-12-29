@@ -51,13 +51,15 @@ pnpm dev
 
 ## 维护说明与出处
 
+首次提交请看[协作指南](../CONTRIBUTING.md)。按任务查找[源码入口](maintenance-index.md)，了解[数据与代码边界](architecture.md)、[后续计划](roadmap.md)和[隐私反馈方式](../SECURITY.md)。
+
 项目维护入口：[维护速查](./maintenance-index.md)、[维护手册与项目记录](./maintenance-handbook.md)、[文档总目录](./documentation-catalog.md)。
 
 `docs/` 存的是维护说明和资料来源，写文章不需要全看。常见几张表：
 
 | 想了解 | 看这里 |
 | --- | --- |
-| 培养方案的目录、附件和来源 | [curricula-directory.md](./curricula-directory.md)、[curricula/](./curricula/README.md) |
+| 培养方案的目录、附件和来源 | [curricula-directory.md](./curricula-directory.md)、[公开附件清单](./curricula-public-manifest.json) |
 | 课表与成绩的扫码登录、后端接口 | [schedule-production.md](./schedule-production.md)、[academic-query.md](./academic-query.md)、[schedule-deployment.md](./schedule-deployment.md) |
 | 本科专业卡片怎么填写 | [major-editing-guide.md](./major-editing-guide.md)、[major-mvp-sources.md](./major-mvp-sources.md) |
 | 导航链接的来源与核对 | [navigation-sources.md](./navigation-sources.md)、[navigation-discovery-sources.md](./navigation-discovery-sources.md) |

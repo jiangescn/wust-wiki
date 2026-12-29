@@ -25,6 +25,23 @@
 - 2025 级资源智能提取双学士项目的目录标题写 2024 级、课程表写 2025 级，原件还存在中英文总学分差异；版本需学院确认。
 - 本科索引中网络工程行的核对说明原有未转义英文逗号，本次仅补齐 CSV 引号，保留原文。
 
+## 公开仓库验证
+
+在仓库根目录运行 `pnpm check` 可校验目录、来源和引用关系。完整检出还可以对照白名单检查每个附件的名称、大小和 SHA-256，无需原始采集归档。
+
+```sh
+pnpm check:curricula:public
+```
+
+若想评估独立托管，可在本地新建一个镜像并再次验证。下面两条命令在根目录执行，先确保 `.cache/` 存在并且目标目录尚未创建。示例需要约 705 MiB 可用空间。
+
+```sh
+pnpm check:curricula:public --stage .cache/curricula-mirror
+pnpm check:curricula:public --dir .cache/curricula-mirror
+```
+
+[脚本](../scripts/check-public-curricula.mjs)先核对源目录，复制清单中的文件，再核对目标目录。遇到已有目录、文件不齐或摘要变化即停止。镜像仅用于验证，不上传文件，不改页面链接。删除测试镜像即可撤销这一步。正式迁移前还要确认托管许可、原路径对应关系、历史链接和回退方式。
+
 ## 更新
 
 2026-12-22：收录 FGFRN 在 [议题 #6](https://github.com/jiangescn/wust-wiki/issues/6) 提供的[智能建造专业培养方案](https://github.com/user-attachments/files/36304597/08.pdf)。原件共 18 页，第 10、11 页标明四年制本科 2025 级，归入城市建设学院主修条目。微专业项目单列，学院最终印发版本待核。

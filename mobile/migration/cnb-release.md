@@ -13,13 +13,22 @@
 3. 从 CNB 匿名下载两个 APK 和校验文件，验证完整字节、签名和 ARM64 断点续传。启用 `--switch` 后，再更新 `/wiki` 和 `/wiki/` 共用的 302 规则，复查官网整包和分段请求。其他规则保持不变。不会把 CNB 的临时签名链接写入官网。
 4. 回读 R2 清单，验证旧 App 可以通过原域名的版本地址直接下载和续传。将结果写入对应版本的发布记录。CNB 暂时不可用时可继续用 R2，在恢复后重新执行同一命令。
 
-在项目根目录执行。把示例版本换成已发布的实际版本。默认从 `dist/android` 读取两个已验签 APK，使用 `--source-dir` 也可指向本次公开验收的下载目录。
+示例在完整仓库根目录执行。将 `ANDROID_HOME` 指向 SDK，确保 `dart` 在 PATH 中，保留上次正式发布时已核对的清单。下面的 `--previous` 指向旧清单，`--output` 必须是未创建的新目录。首次没有可信旧清单时省略 `--previous`，单独记录缺少的升级连续性检查。
 
 ```powershell
-python -I -B -X utf8 mobile/scripts/publish-cnb.py 0.6.38 --publish --switch
+python -I -B -X utf8 mobile/scripts/verify-r2.py --previous dist/android/WUST-Wiki-0.6.38-latest.json --output .cache/verified-0.7.0
+python -I -B -X utf8 mobile/scripts/publish-cnb.py 0.7.0 --source-dir .cache/verified-0.7.0 --publish --switch
 ```
 
-去掉两个开关只做公开下载验证。仅传 `--publish` 会同步发行附件并验证，保留现有官网去向。脚本使用 Python 3.11 及以上、Git for Windows 的 wincred、curl 和 Android SDK Build Tools 36.0.0。GitHub 工作流仍负责原有的 R2 发布。CNB 与官网步骤由发布电脑执行，未给 GitHub 增加账号级令牌。
+第一条[只读回验](../scripts/verify-r2.py)核对正式证书、包名、递增版本码、应用内清单、APK 摘要、16 KiB 对齐、两个架构的离线正文和按需图片，成功后保留 APK、清单和解包的 `reader/`。第二条仅在已获正式发布授权且第一条成功后执行。脚本默认从 `dist/android` 读取已验证的 APK，也可以像示例一样指定目录。
+
+去掉 `--publish --switch` 只做公开下载验证。加上 `--verify-website` 同时只读检查两个官网入口的首跳、整包 SHA-256 和分段响应。仅传 `--publish` 会同步发行附件并验证，保留现有官网去向。脚本使用 Python 3.11 及以上、Git for Windows 的 wincred、curl 和 Android SDK Build Tools 36.0.0。GitHub 工作流仍负责原有的 R2 发布。CNB 与官网步骤由发布电脑执行，未给 GitHub 增加账号级令牌。
+
+### 发布后回读
+
+确认 `/wiki` 和 `/wiki/` 首跳均为 302 且指向当前 CNB ARM64 稳定地址。两条路径均下载整包并与清单 SHA-256 一致。保留上一版源码副本，在该副本的 `mobile/` 运行 `flutter test --no-pub tests/update_cnb_live.dart`。该联网测试会下载两个架构，检查续传和三次失败后的备用线路，不安装到设备。为降低日志风险，只记录稳定链接、结果和摘要。
+
+如需复查正式包内的文章，设置 `WIKI_READER_DIR` 为第一步得到的 `reader/` 绝对路径，在能解析 Playwright 且已安装 Edge 的环境中执行 `node mobile/scripts/qa-offline-reader.cjs`。保留标签对应的源码归档、两个 APK、清单、检查记录与校验值，避免站点重建时覆盖。
 
 ## 兼容性与权限
 

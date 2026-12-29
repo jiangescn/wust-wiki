@@ -1,15 +1,15 @@
 # WUST Wiki 维护速查
 
-基线：2026-12-01。详细操作见 [维护手册与项目记录](maintenance-handbook.md)，逐文件入口见 [文档总目录](documentation-catalog.md)。
+首次提交请看[协作指南](../CONTRIBUTING.md)。当前数据流见[代码边界](architecture.md)，后续分工见[维护计划](roadmap.md)。[维护手册](maintenance-handbook.md)与[文档目录](documentation-catalog.md)保留历史基线。
 
 ## 当前状态
 
 - Web：Docus 5.13.0、Nuxt 4.5.2、Content 3.15.2；Node >=26.14 <27、pnpm 12.26.0（2026-12-08 验证），静态输出 `.output/public/`。
-- Android：`mobile/pubspec.yaml` 为 `0.6.16+41`。业务在 `mobile/lib/foundation/`，Java 提供系统能力；Swift 目录用于追溯。
+- Android：版本见 [pubspec.yaml](../mobile/pubspec.yaml)。Flutter 负责界面，Dart 负责业务，Android 原生层提供系统能力。详见[移动端说明](../mobile/README.md)。
 - 教务：Web 调用独立 `/api/academic`；Android 本机入口直接连接学校，统一认证 SSO 与各业务 Cookie 分层保存。
-- 培养方案：333 个目录条目、403 个公开附件、4 份全校汇编。关联材料含历史和专项，不等于当年完整方案覆盖数。
+- 培养方案：用 `pnpm check:curricula:public` 读取当前目录及附件数量。历史和专项材料与当年方案分开统计。
 - 竞赛：默认 2025 版 224 项，另保留 2024 版 253 项。俱乐部 21 条、博客 7 条。
-- `dist` 指向 `.output/public`，重新生成前备份 `dist/android`。
+- 若本地 `dist` 指向 `.output/public`，重新生成前备份 `dist/android`。
 
 ## 按任务找入口
 
@@ -26,10 +26,13 @@
 | 改周边地点或地图 | `app/data/nearby.ts`、`NearbyMap.client.vue`、`NearbyPlaces.vue` | [地图说明](nearby-map.md) |
 | 修 Web 登录、课表、成绩 | `SchoolAcademicQuery.vue`、`server/utils/academic-store.mjs` 及对应解析模块 | [教务协议](academic-query.md)、[手册第 8 节](maintenance-handbook.md#8-web-教务接口与会话) |
 | 维护教务部署 | `server/schedule-service.mjs`、`deploy/schedule/`、打包脚本 | [部署记录](schedule-deployment.md) |
+| 修成绩、考试缓存与退出 | `mobile/lib/academic.dart`、`mobile/lib/academic/` | [数据边界](architecture.md)、[回归](../mobile/migration/release-0.7.0.md) |
+| 修校园查询表单与重试 | `mobile/lib/foundation_service_page.dart`、`school_service_result.dart`、`school_service_privacy.dart` | [隐私约定](../SECURITY.md) |
+| 修一卡通、账单或宿舍电费 | `mobile/lib/campus_card/` | [移动端说明](../mobile/README.md) |
 | 修 Android 认证或校园业务 | `mobile/lib/foundation/` | [接口总册](../mobile/migration/api.md)、[统一认证](../mobile/migration/unified-0.6.3.md) |
 | 改 Android 课表或本机课 | `week.dart`、`personal_schedule.dart`、`course_editor.dart` | [移动端说明](../mobile/README.md)、[源码地图](maintenance-handbook.md#91-界面和源码入口) |
-| 改阅读器、主题、动效 | `article_reader.dart`、`archive_motion.dart`、`wiki_motion.dart` | [布局记录](../mobile/reference-layout.md)、[动效研究](../research/wenku8-flutter-motion-audit-2026-11-23.md) |
-| 构建或发布 Android | `mobile/scripts/`、`.github/workflows/android-release.yml` | [构建与更新](maintenance-handbook.md#10-android-构建交付与更新) |
+| 改阅读器、主题、动效 | `article_reader.dart`、`archive_motion.dart`、`wiki_motion.dart` | [布局记录](../mobile/reference-layout.md)、[动效实绘](../mobile/migration/motion-2070.md) |
+| 构建或发布 Android | `mobile/scripts/`、`.github/workflows/android-release.yml` | [预览构建](../mobile/README.md#构建本地预览包)、[正式分发](../mobile/migration/cnb-release.md) |
 | 查过往变化或冲突说明 | `research/`、`mobile/migration/`、来源文档 | [变更记录](maintenance-handbook.md#12-项目变更记录)、[差异表](maintenance-handbook.md#13-文档差异与待补记录) |
 
 ## 常用命令
@@ -44,12 +47,11 @@ pnpm dev
 按改动范围选用检查：
 
 ```powershell
-pnpm check:content
-pnpm check:xupt
+pnpm check
+pnpm check:curricula:public
 pnpm typecheck
 pnpm generate
-pnpm check:curricula
-node scripts/check-competitions.mjs
+pnpm check:site
 pnpm check:academic
 pnpm check:schedule
 ```
@@ -61,7 +63,7 @@ $env:PORT = '4178'
 pnpm preview:static
 ```
 
-Android 先在根目录生成网页和随包资源，再在 `mobile/` 执行 Flutter。完整顺序见手册第 10 节。浏览器 QA 使用 `WIKI_QA_URL` 指向实际服务；按功能选择 [验证矩阵](maintenance-handbook.md#111-按改动选择检查) 中的脚本。
+Android 可单独运行 [Flutter 测试](../mobile/README.md#跑测试)。构建 APK 时按[完整步骤](../mobile/README.md#构建本地预览包)生成网页和随包资源。浏览器 QA 使用 `WIKI_QA_URL` 指向实际服务；按功能选择 [验证矩阵](maintenance-handbook.md#111-按改动选择检查) 中的脚本。
 
 ## 必须保持的约定
 

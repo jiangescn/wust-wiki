@@ -1,5 +1,7 @@
 # WUST Wiki 维护手册与项目记录
 
+> 本文保存 2026 年 12 月初的维护记录。当前目录、测试、构建和正式更新请先看[维护速查](maintenance-index.md)、[移动端开发](../mobile/README.md)和[正式版分发](../mobile/migration/cnb-release.md)。
+
 维护基线：2026-12-01，工作目录 `E:\blog\WUST wiki`。本文汇总 Web、教务后端、Android、资料归档、组件来源、验证和发布流程。按任务查找文件用 [维护速查](maintenance-index.md)，查阅全部文档用 [文档总目录](documentation-catalog.md)。
 
 ## 1. 项目组成与当前基线
@@ -268,7 +270,7 @@ status: draft
 
 ### 6.3 最近的归档结论
 
-11 月 30 日与 12 月 1 日记录是当前增补入口，详见 [11 月 30 日记录](../research/curricula-followup-2026-11-30.md) 和 [12 月 1 日记录](../research/curricula-followup-2026-12-01.md)。
+11 月 30 日和 12 月 1 日的跟进记录留在本地研究目录。公开增补流程见[培养方案页面](curricula-directory.md)。
 
 | 材料 | 归档处理 |
 | --- | --- |
@@ -335,7 +337,7 @@ Web 宿舍入口使用 `dormitoryEmbedUrl` 的桥接页。Android 的 `dorm.dart
 
 `/study/curriculum` 经 `ScheduleCurriculum.vue` 装配 `AcademicSchedule.vue`、`SchoolAcademicQuery.vue` 和 `ScheduleBoard.vue`。`/study/grades` 使用 `GradeQuery.vue`，绩点计算器共享页面内成绩。旧 `/study/gpa` 跳转到合并页。
 
-`/previews/schedule-login` 保留三种实验方式，旧 `ScheduleQuery.vue` 和 `/api/login-template` 保留兼容回归。当前正式接口合同见 [academic-query.md](academic-query.md)，本机旧密码接口记录见 [academic-password-api.md](academic-password-api.md)。
+`/previews/schedule-login` 保留三种实验方式，旧 `ScheduleQuery.vue` 和 `/api/login-template` 保留兼容回归。当前正式接口合同见 [academic-query.md](academic-query.md)，本机旧密码接口记录见 `academic-password-api.md`（本地留档）。
 
 ### 8.2 请求和状态
 

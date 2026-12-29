@@ -7,7 +7,7 @@
 武汉科技大学非官方校园生活指南。
 
 [![在线访问](https://img.shields.io/badge/在线访问-wiki.wustacm.com-2563eb?style=flat-square)](https://wiki.wustacm.com/)
-[![Android 下载](https://img.shields.io/badge/Android-v0.6.38-16a34a?style=flat-square)](https://download.wust.club/wiki)
+[![Android 下载](https://img.shields.io/badge/Android-v0.7.0-16a34a?style=flat-square)](https://download.wust.club/wiki)
 [![Nuxt 4 + Docus](https://img.shields.io/badge/Web-Nuxt%204%20%2B%20Docus-00dc82?style=flat-square)](https://nuxt.com/)
 [![Flutter](https://img.shields.io/badge/App-Flutter-02569b?style=flat-square)](https://flutter.dev/)
 
@@ -106,7 +106,7 @@
 
 ### Android 客户端（[下载 APK](https://download.wust.club/wiki)）
 
-基于 Flutter 编写（当前版本 `0.6.38`，支持应用内更新）：
+基于 Flutter 编写（当前版本 `0.7.0`，支持应用内更新）：
 
 - **首页**：今日课表、考试倒计时、常用工具入口
 - **钱包**：一卡通余额、宿舍电费、消费账单
@@ -119,7 +119,7 @@
 
 ## 参与贡献
 
-欢迎纠错和补充资料，不会写代码也可以直接提 Issue。
+欢迎纠错和补充资料，不会写代码也可以直接提 Issue。首次参与开发请看[协作指南](./CONTRIBUTING.md)、[维护速查](./docs/maintenance-index.md)和[后续计划](./docs/roadmap.md)。涉及账号或个人信息请先看[隐私反馈说明](./SECURITY.md)。
 
 ### 提交 Issue
 
@@ -166,6 +166,8 @@ pnpm dev
 | 命令                  | 说明                                 |
 | --------------------- | ------------------------------------ |
 | `pnpm dev`            | 本地开发服务                         |
+| `pnpm check`          | 检查内容、组件来源、竞赛与培养方案索引 |
+| `pnpm check:site`     | 生成站点后检查搜索索引并运行 Node 测试 |
 | `pnpm check:content`  | 检查文章、元数据与站内链接           |
 | `pnpm check:xupt`     | 校验 Coder 迁移清单与样式            |
 | `pnpm typecheck`      | TypeScript 类型检查                  |
@@ -174,22 +176,22 @@ pnpm dev
 
 ### Android
 
-先在根目录生成网页和随包资源，再到 `mobile/` 下构建：
+只改移动端可以[跳过网站大附件](./CONTRIBUTING.md#只改安卓)。在 `mobile/` 下用 Flutter 3.50.4 执行测试，无需签名和学校账号。
 
-```bash
-# 根目录生成站点与移动端资源
+```sh
+flutter pub get --enforce-lockfile
+flutter test --no-pub
+```
+
+构建本地预览时，使用完整仓库并在根目录执行。若 `dist` 指向 `.output/public/`，生成站点前先保留其中的交付物。
+
+```sh
 pnpm install --frozen-lockfile
 pnpm generate
-node mobile/scripts/build-native-data.mjs
-node mobile/scripts/build-tools.mjs
-python mobile/scripts/build-reader.py
-
-# 构建 APK
-cd mobile
-flutter pub get
-flutter test
-flutter build apk --release
+python -I -B -X utf8 mobile/scripts/build-local-preview.py --abi both
 ```
+
+预览包输出至 `.cache/android-preview/`，可与正式版共存。详见[移动端开发说明](./mobile/README.md)和[正式版分发流程](./mobile/migration/cnb-release.md)。
 
 <details>
 <summary>更多说明：隔离预览、Windows 路径与 Bing 收录</summary>
