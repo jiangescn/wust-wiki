@@ -20,7 +20,11 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final anchor = DateTime.now();
+    // Use Flutter's simulated time for the clock as well as its timers.
+    // Otherwise a wall-clock minute can tick halfway through exam-reopen.
+    final anchor = DateTime(2026, 12, 29, 14);
+    final start = t.binding.clock.now();
+    DateTime now() => anchor.add(t.binding.clock.now().difference(start));
     var restores = 0;
     messenger.setMockMethodCallHandler(platform, (call) async {
       switch (call.method) {
@@ -59,7 +63,7 @@ void main() {
     // The test process includes Flutter tooling, fixtures and the JIT.
     // These counts describe work in this harness, never device startup or FPS.
     final before = ProcessInfo.currentRss;
-    await t.pumpWidget(const WikiApp());
+    await t.pumpWidget(WikiApp(now: now));
     final settle = await t.pumpAndSettle(const Duration(milliseconds: 16));
     final after = ProcessInfo.currentRss;
     debugPrint(
@@ -108,6 +112,17 @@ void main() {
     await probe('exam-reopen', find.text('共 4 场'));
     expect(find.text('模拟考试8'), findsOneWidget);
     expect(labels, 0, reason: 'Reopening the same exam list reuses its text.');
+    // Separate real minute refresh work from the animation-only measurement.
+    HomeExamAgenda agenda() => t.widget(find.byType(HomeExamAgenda));
+    final previousMinute = agenda().now;
+    final boundary = anchor.add(const Duration(minutes: 1));
+    const millisecond = Duration(milliseconds: 1);
+    await t.pump(boundary.difference(now()) - millisecond);
+    expect(agenda().now, previousMinute);
+    await t.pump(millisecond);
+    await t.pump();
+    expect(agenda().now, boundary);
+    expect(find.text('模拟考试8'), findsOneWidget);
     expect(restores, 1, reason: 'Tab changes must share the initial restore.');
     await t.pumpWidget(const SizedBox.shrink());
   });

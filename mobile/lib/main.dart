@@ -62,7 +62,8 @@ void main() {
 }
 
 class WikiApp extends StatefulWidget {
-  const WikiApp({super.key});
+  const WikiApp({this.now = DateTime.now, super.key});
+  final DateTime Function() now;
   ThemeData theme(Brightness brightness, {Color? systemSeed}) =>
       expressiveTheme(brightness, systemSeed: systemSeed);
 
@@ -140,6 +141,7 @@ class _WikiAppState extends State<WikiApp> {
       return ListenableBuilder(
         listenable: appearance,
         child: Dashboard(
+          now: widget.now,
           appearance: appearance,
           initialTab: appearance.openScheduleOnLaunch
               ? WikiTab.schedule
@@ -178,7 +180,14 @@ class _WikiAppState extends State<WikiApp> {
 }
 
 class Dashboard extends StatefulWidget {
-  const Dashboard({this.appearance, this.initialTab = WikiTab.home, super.key});
+  const Dashboard({
+    this.appearance,
+    this.initialTab = WikiTab.home,
+    this.now = DateTime.now,
+    super.key,
+  });
+  // Keep minute scheduling and the agenda on the same time source.
+  final DateTime Function() now;
   final WikiAppearance? appearance;
   final WikiTab initialTab;
   @override
@@ -306,7 +315,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void _scheduleMinute() {
     timer?.cancel();
     if (!_foreground) return;
-    final now = DateTime.now();
+    final now = widget.now();
     timer = Timer(
       Duration(milliseconds: 60000 - now.second * 1000 - now.millisecond),
       tick,
@@ -506,7 +515,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   );
 
   DateTime get beijingNow =>
-      DateTime.now().toUtc().add(const Duration(hours: 8));
+      widget.now().toUtc().add(const Duration(hours: 8));
 
   Widget homeTitle(AreaColors bar) {
     final now = beijingNow;
@@ -1022,7 +1031,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   }
 
   Widget examsCard(HomeLayout layout, WikiDesign style) {
-    final now = DateTime.now();
+    final now = widget.now();
     final filter = layout.exams;
     final examColors = style.resolve(
       ColorZone.exams,
