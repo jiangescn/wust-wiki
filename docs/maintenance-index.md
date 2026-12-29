@@ -1,52 +1,47 @@
 # WUST Wiki 维护速查
 
-首次提交请看[协作指南](../CONTRIBUTING.md)。当前数据流见[代码边界](architecture.md)，后续分工见[维护计划](roadmap.md)。[维护手册](maintenance-handbook.md)与[文档目录](documentation-catalog.md)保留历史基线。
+首次参与请看[协作指南](../CONTRIBUTING.md)、[数据与代码边界](architecture.md)和[维护计划](roadmap.md)。完整架构与排障细节见 [维护手册与项目记录](./maintenance-handbook.md)，仓库全部说明文件清单见 [文档总目录](./documentation-catalog.md)。
 
-## 当前状态
+## 当前技术基线
 
-- Web：Docus 5.13.0、Nuxt 4.5.2、Content 3.15.2；Node >=26.14 <27、pnpm 12.26.0（2026-12-08 验证），静态输出 `.output/public/`。
-- Android：版本见 [pubspec.yaml](../mobile/pubspec.yaml)。Flutter 负责界面，Dart 负责业务，Android 原生层提供系统能力。详见[移动端说明](../mobile/README.md)。
-- 教务：Web 调用独立 `/api/academic`；Android 本机入口直接连接学校，统一认证 SSO 与各业务 Cookie 分层保存。
-- 培养方案：用 `pnpm check:curricula:public` 读取当前目录及附件数量。历史和专项材料与当年方案分开统计。
-- 竞赛：默认 2025 版 224 项，另保留 2024 版 253 项。俱乐部 21 条、博客 7 条。
-- 若本地 `dist` 指向 `.output/public`，重新生成前备份 `dist/android`。
+- **Web 站点**：Docus `5.13.0`、Nuxt `4.5.2`、Nuxt Content `3.15.2`。运行环境要求 Node.js `>=26.14.0 <27`、pnpm `12.26.0`，静态构建输出至 `.output/public/`。
+- **Android 客户端**：`mobile/pubspec.yaml` 当前版本 `0.7.0+67`（Flutter `>=3.50.0`，验证版本 `3.50.4`）。教务、一卡通与校内业务全部由 Dart 实现（`mobile/lib/foundation/`、`mobile/lib/campus_card/`），Android 原生层处理设备能力、模型推理和安装交接。
+- **认证与后端**：Web 端调用独立教务服务 `POST /api/academic` 与 `/api/course-grade-stats`。Android 端本机登录直连学校统一认证（支持 OTP 与本机通行密钥），SSO 与各业务 Cookie 分层管理。
+- **结构化数据规模**：本科专业 22 院 76 卡。培养方案 333 条目录、404 个公开附件、4 份全校汇编。学科竞赛默认 2025 版 224 项（保留 2024 版 253 项）。武科大导航 12 类 78 项。俱乐部 21 条、校友博客 7 条。
+- **正式下载**优先使用 CNB，R2 保留更新清单和备用包。[0.7.0 发布记录](../mobile/migration/release-0.7.0.md) · [Windows 模拟器](../mobile/README.md#windows-模拟器)
 
 ## 按任务找入口
 
-| 要做的事 | 修改入口 | 详细说明 |
+| 维护任务 | 主要修改位置 | 参考说明 |
 | --- | --- | --- |
-| 改文章、元数据、侧栏 | `content/`、`content.config.ts`、`app/app.vue` | [手册第 4 节](maintenance-handbook.md#4-文章导航与普通页面)、[贡献指南](../content/contributing.md) |
-| 改首页和下载卡片 | `app/data/wiki.ts`、`app/pages/index.vue`、`WikiAndroidDownload.vue` | [文件定位](maintenance-handbook.md#42-常用修改位置) |
-| 调整正文组件和排版 | `app/clarity/`、`app/utils/blog-prose.ts`、`app/assets/blog-components.scss` | [组件维护](maintenance-handbook.md#5-原版组件与样式维护)、[blog-v3 迁移](../vendor/blog-v3/README.md) |
-| 补本科专业 | `app/data/majors.ts`、`content/1.campus/2.major.md` | [填写指南](major-editing-guide.md)、[来源](major-mvp-sources.md) |
-| 补培养方案 | 本地 `docs/curricula/`、`docs/curricula-supplement.json` | [归档链路](maintenance-handbook.md#62-培养方案归档链路)、[页面说明](curricula-directory.md) |
-| 更新竞赛年度 | `app/data/competitions-*.json`、`CompetitionDirectory.vue` | [竞赛来源](competition-catalog-sources.md) |
-| 补导航、俱乐部、博客 | `app/data/navigation*.ts`、`app/data/coder/` | [导航来源](navigation-sources.md)、[博客来源](coder-blog-sources.md) |
-| 维护美食接口 | `FoodDirectory.vue`、`server/utils/food-proxy.mjs` | [美食接入](food-integration.md) |
-| 改周边地点或地图 | `app/data/nearby.ts`、`NearbyMap.client.vue`、`NearbyPlaces.vue` | [地图说明](nearby-map.md) |
-| 修 Web 登录、课表、成绩 | `SchoolAcademicQuery.vue`、`server/utils/academic-store.mjs` 及对应解析模块 | [教务协议](academic-query.md)、[手册第 8 节](maintenance-handbook.md#8-web-教务接口与会话) |
-| 维护教务部署 | `server/schedule-service.mjs`、`deploy/schedule/`、打包脚本 | [部署记录](schedule-deployment.md) |
+| 修改文章正文、元数据与侧栏分类 | `content/`、`app/data/article-categories.ts`、`app/app.vue` | [手册第 4 节](./maintenance-handbook.md#4-文章导航与普通页面) · [文章目录说明](./article-directory.md) · [贡献指南](../content/contributing.md) |
+| 修改首页入口与安卓下载卡片 | `app/data/wiki.ts`、`app/pages/index.vue`、`app/components/WikiAndroidDownload.vue` | [常用修改位置](./maintenance-handbook.md#42-常用修改位置) |
+| 调整博客正文组件与排版样式 | `app/clarity/`、`app/utils/blog-prose.ts`、`app/assets/blog-components.scss` | [原版组件维护](./maintenance-handbook.md#5-原版组件与样式维护) · [blog-v3 说明](../vendor/blog-v3/README.md) |
+| 补充本科专业卡片 | `app/data/majors.ts`、`content/1.campus/2.major.md` | [专业填写指南](./major-editing-guide.md) · [专业来源记录](./major-mvp-sources.md) |
+| 归档与生成培养方案 | 本地 `docs/curricula/`、`docs/curricula-supplement.json` | [培养方案归档链路](./maintenance-handbook.md#62-培养方案归档链路) · [页面说明](./curricula-directory.md) |
+| 更新学科竞赛年度目录 | `app/data/competitions-*.json`、`app/components/content/CompetitionDirectory.vue` | [竞赛目录说明](./competition-catalog-sources.md) |
+| 维护导航、俱乐部与校友博客 | `app/data/navigation*.ts`、`app/data/coder/` | [导航来源](./navigation-sources.md) · [俱乐部来源](./coder-lab-sources.md) · [博客来源](./coder-blog-sources.md) |
+| 维护三维校园、周边地图或美食页 | `CampusScene.client.vue`、`NearbyMap.client.vue`、`FoodDirectory.vue`、`server/utils/food-proxy.mjs` | [三维校园](./campus-model.md) · [周边地图](./nearby-map.md) · [美食接入](./food-integration.md) |
+| 修改 Web 扫码登录、课表与成绩 | `SchoolAcademicQuery.vue`、`server/utils/academic-store.mjs` 及解析模块 | [统一认证协议](./academic-query.md) · [手册第 8 节](./maintenance-handbook.md#8-web-教务接口与会话) |
+| 运维独立课表与教务后端 | `server/schedule-service.mjs`、`deploy/schedule/`、`scripts/package-schedule-service.mjs` | [后端部署说明](./schedule-deployment.md) |
 | 修成绩、考试缓存与退出 | `mobile/lib/academic.dart`、`mobile/lib/academic/` | [数据边界](architecture.md)、[回归](../mobile/migration/release-0.7.0.md) |
 | 修校园查询表单与重试 | `mobile/lib/foundation_service_page.dart`、`school_service_result.dart`、`school_service_privacy.dart` | [隐私约定](../SECURITY.md) |
 | 修一卡通、账单或宿舍电费 | `mobile/lib/campus_card/` | [移动端说明](../mobile/README.md) |
-| 修 Android 认证或校园业务 | `mobile/lib/foundation/` | [接口总册](../mobile/migration/api.md)、[统一认证](../mobile/migration/unified-0.6.3.md) |
-| 改 Android 课表或本机课 | `week.dart`、`personal_schedule.dart`、`course_editor.dart` | [移动端说明](../mobile/README.md)、[源码地图](maintenance-handbook.md#91-界面和源码入口) |
-| 改阅读器、主题、动效 | `article_reader.dart`、`archive_motion.dart`、`wiki_motion.dart` | [布局记录](../mobile/reference-layout.md)、[动效实绘](../mobile/migration/motion-2070.md) |
-| 构建或发布 Android | `mobile/scripts/`、`.github/workflows/android-release.yml` | [预览构建](../mobile/README.md#构建本地预览包)、[正式分发](../mobile/migration/cnb-release.md) |
-| 查过往变化或冲突说明 | `research/`、`mobile/migration/`、来源文档 | [变更记录](maintenance-handbook.md#12-项目变更记录)、[差异表](maintenance-handbook.md#13-文档差异与待补记录) |
+| 修改 Android 认证或洗衣关注 | `mobile/lib/foundation/`、`mobile/lib/academic/laundry_preferences.dart`、`mobile/lib/laundry_page.dart` | [移动端说明](../mobile/README.md) · [接口总册](../mobile/migration/api.md) |
+| 修改 Android 界面、课表或离线阅读器 | `mobile/lib/main.dart`、`week.dart`、`home_editor.dart`、`native_pages.dart` | [界面和源码入口](./maintenance-handbook.md#91-界面和源码入口) |
+| 构建与发布 Android 更新 | `mobile/scripts/`、`.github/workflows/android-release.yml` | [Android 构建与更新](./maintenance-handbook.md#10-android-构建交付与更新) |
+| 查阅演进历史与待办边界 | `docs/`、`mobile/migration/` | [变更记录](./maintenance-handbook.md#12-项目变更记录) · [差异与待办](./maintenance-handbook.md#13-文档差异与待补记录) |
 
-## 常用命令
+## 常用开发与检查命令
 
-在项目根目录执行 Web 命令，生成相关操作串行运行：
+在仓库根目录执行（注意 `typecheck` 与 `generate` 会改写 `.nuxt/`，执行前请关闭共享目录的 `pnpm dev`，或改用 `node scripts/dev-preview.mjs` 隔离预览）：
 
 ```powershell
+# 安装与启动开发
 pnpm install --frozen-lockfile
 pnpm dev
-```
 
-按改动范围选用检查：
-
-```powershell
+# 按改动范围运行校验
 pnpm check
 pnpm check:curricula:public
 pnpm typecheck
@@ -54,30 +49,20 @@ pnpm generate
 pnpm check:site
 pnpm check:academic
 pnpm check:schedule
-```
 
-静态预览：
-
-```powershell
+# 预览静态生成产物
 $env:PORT = '4178'
 pnpm preview:static
 ```
 
-Android 可单独运行 [Flutter 测试](../mobile/README.md#跑测试)。构建 APK 时按[完整步骤](../mobile/README.md#构建本地预览包)生成网页和随包资源。浏览器 QA 使用 `WIKI_QA_URL` 指向实际服务；按功能选择 [验证矩阵](maintenance-handbook.md#111-按改动选择检查) 中的脚本。
+浏览器自动化回归脚本（`scripts/qa-*.cjs`）依赖本机 Playwright 与 Edge，运行前将环境变量 `WIKI_QA_URL` 指向已启动的预览地址（详见 [验证矩阵](./maintenance-handbook.md#111-按改动选择检查)）。
 
-## 必须保持的约定
+公开检出按[公开仓库验证](curricula-directory.md#公开仓库验证)检查附件。`pnpm check:curricula` 用于有采集归档的维护环境。安卓开发见[离线测试](../mobile/README.md#跑测试)、[本地预览](../mobile/README.md#构建本地预览包)和[正式分发](../mobile/migration/cnb-release.md)。
 
-- 普通文章用 `blog-` 前缀；保留正文渲染容器、行内代码桥接和 `:where(.blog-components)`。
-- 左侧导航保留 `exact: true`；长目录只设一层滚动；尊重减少动态效果。
-- 专业、专项、辅修、微专业和历史版本分别归档；来源年份不能用下载日期替换。
-- Web 七天课表缓存与学校登录态独立；Android 业务过期先复用 SSO，明确密码拒绝后立即停止。
-- `vendor` 来源快照与运行副本分别维护，部分 vendor 样式和插件仍参与构建。
-- 本地原始归档、密钥和签名材料不随公共仓库发布。推送和部署按明确授权执行。
+## 关键维护约束
 
-## 接手时优先核对
-
-1. 当前分支和未提交修改，特别是其他任务正在维护的数据与文档。
-2. `pubspec.yaml`、实际 APK 版本和更新清单是否对应。
-3. 本地培养方案归档是否齐全，公开附件清单是否与目录一致。
-4. 旧文档的 TGT、固定一天会话、Swift 构建与失效链接，统一参照手册差异表。
-5. 校车 `invalid_schedule`、当前版本手机验收及未取得的培养方案，保留为具体待办。
+1. **排版与组件作用域**：普通文章使用 `::blog-` 前缀组件。保留 `.blog-components .article.md-tech` 正文容器、`BlogInlineCodeBridge.vue` 行内代码桥接以及 `:where(.blog-components)` 低优先级样式包装。
+2. **导航与无障碍**：左侧文档树必须保留递归 `exact: true` 精确高亮。右侧长目录只保留单层滚动容器。所有新增动效需兼容 `prefers-reduced-motion`。
+3. **资料真实性**：主修、专项、辅修、微专业和历史年级方案分开归档。来源年份按原件落款记录，不用抓取或下载日期代替。未知联系方式、楼栋或域名保持留空或 `待核实`。
+4. **会话与凭据安全**：Web 七天课表缓存与教务登录态独立。Android 遇到明确密码错误、账号锁定或密码过期时立即停止自动重试并清除失效密码。任何密钥、签名证书和真实个人学业数据均不进入版本库。
+5. **本地构建产物保护**：若本地将 `dist` 设为指向 `.output/public` 的目录联接，重新运行 `pnpm generate` 前请先备份 `dist/android` 下的本地安装包交付物。

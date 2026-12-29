@@ -4,7 +4,7 @@
 
 # WUST Wiki
 
-武汉科技大学非官方校园生活指南。
+武汉科技大学非官方校园生活指南，包含 Web 站点与 Android 客户端。
 
 [![在线访问](https://img.shields.io/badge/在线访问-wiki.wustacm.com-2563eb?style=flat-square)](https://wiki.wustacm.com/)
 [![Android 下载](https://img.shields.io/badge/Android-v0.7.0-16a34a?style=flat-square)](https://download.wust.club/wiki)
@@ -22,7 +22,7 @@
 </div>
 
 > [!NOTE]
-> 本站由在校同学维护，与学校各部门无隶属关系。入学安排、培养方案、学籍政策和收费标准请以学校及学院当期通知为准。
+> 本站由在校同学维护，与学校各部门无隶属关系。部分页面仍在补充，入学安排、培养方案、学籍政策和收费标准请以学校及学院当期通知为准。
 
 ## 界面预览
 
@@ -96,13 +96,13 @@
 
 ### Web 站点（[wiki.wustacm.com](https://wiki.wustacm.com/)）
 
-| 分类       | 内容                                                   | 入口                                                                                                                                                           |
-| ---------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 了解学校   | 学校简介、本科专业、黄家湖三维校园                     | [学校简介](https://wiki.wustacm.com/campus) · [本科专业](https://wiki.wustacm.com/campus/major) · [三维校园](https://wiki.wustacm.com/campus/map)              |
-| 新生入学   | 报到准备、校园网与水电、防骗指南                       | [入学办理](https://wiki.wustacm.com/campus/enrollment) · [防骗指南](https://wiki.wustacm.com/campus/anti-fraud)                                                |
-| 学习与学业 | 课表与成绩查询、课程成绩统计、培养方案、竞赛目录       | [课程安排](https://wiki.wustacm.com/study/curriculum) · [培养方案](https://wiki.wustacm.com/study/status) · [竞赛目录](https://wiki.wustacm.com/study/contest) |
-| 校园生活   | 住宿与寝室查询、常用 APP、快递外卖、食堂美食、周边地图 | [住宿生活](https://wiki.wustacm.com/campus/accommodation) · [美食推荐](https://wiki.wustacm.com/life/food) · [周边去处](https://wiki.wustacm.com/life/nearby)  |
-| 导航与社区 | 校内外常用网站、校园俱乐部、校友博客、QQ 兴趣群        | [武科大导航](https://wiki.wustacm.com/navigation) · [俱乐部](https://wiki.wustacm.com/coder) · [个人博客](https://wiki.wustacm.com/coder/blog)                 |
+| 分类 | 内容 | 入口 |
+| --- | --- | --- |
+| 了解学校 | 学校简介、本科专业、黄家湖三维校园 | [学校简介](https://wiki.wustacm.com/campus) · [本科专业](https://wiki.wustacm.com/campus/major) · [三维校园](https://wiki.wustacm.com/campus/map) |
+| 新生入学 | 报到准备、校园网与水电、防骗指南 | [入学办理](https://wiki.wustacm.com/campus/enrollment) · [防骗指南](https://wiki.wustacm.com/campus/anti-fraud) |
+| 学习与学业 | 课表与成绩查询、课程成绩统计、培养方案、竞赛目录 | [课程安排](https://wiki.wustacm.com/study/curriculum) · [培养方案](https://wiki.wustacm.com/study/status) · [竞赛目录](https://wiki.wustacm.com/study/contest) |
+| 校园生活 | 住宿与寝室查询、常用 APP、快递外卖、食堂美食、周边地图 | [住宿生活](https://wiki.wustacm.com/campus/accommodation) · [美食推荐](https://wiki.wustacm.com/life/food) · [周边去处](https://wiki.wustacm.com/life/nearby) |
+| 导航与社区 | 校内外常用网站、校园俱乐部、校友博客、QQ 兴趣群 | [武科大导航](https://wiki.wustacm.com/navigation) · [俱乐部](https://wiki.wustacm.com/coder) · [个人博客](https://wiki.wustacm.com/coder/blog) |
 
 ### Android 客户端（[下载 APK](https://download.wust.club/wiki)）
 
@@ -123,25 +123,25 @@
 
 ### 提交 Issue
 
-| 类型     | 入口                                                                                             | 填写建议                                                   |
-| -------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| 内容纠错 | [提交纠错](https://github.com/jiangescn/wust-wiki/issues/new?template=01-content-correction.yml) | 页面地址、错误位置、更正依据                               |
-| 内容补充 | [补充资料](https://github.com/jiangescn/wust-wiki/issues/new?template=02-content-supplement.yml) | 资料内容、来源链接、适用年级或校区                         |
-| 功能出错 | [反馈问题](https://github.com/jiangescn/wust-wiki/issues/new?template=03-bug-report.yml)         | 平台、复现步骤（截图前请遮挡学号、密码、二维码等隐私信息） |
-| 功能建议 | [提出建议](https://github.com/jiangescn/wust-wiki/issues/new?template=04-feature-request.yml)    | 场景和想法                                                 |
+| 类型 | 入口 | 填写建议 |
+| --- | --- | --- |
+| 内容纠错 | [提交纠错](https://github.com/jiangescn/wust-wiki/issues/new?template=01-content-correction.yml) | 页面地址、错误位置、更正依据 |
+| 内容补充 | [补充资料](https://github.com/jiangescn/wust-wiki/issues/new?template=02-content-supplement.yml) | 资料内容、来源链接、适用年级或校区 |
+| 功能出错 | [反馈问题](https://github.com/jiangescn/wust-wiki/issues/new?template=03-bug-report.yml) | 平台、复现步骤（截图前请遮挡学号、密码、二维码等隐私信息） |
+| 功能建议 | [提出建议](https://github.com/jiangescn/wust-wiki/issues/new?template=04-feature-request.yml) | 场景和想法 |
 
 ### 直接修改（PR）
 
 少量改动可以直接在 GitHub 网页上编辑对应文件并提交 PR 到 `main` 分支，说明改动内容和信息来源即可。
 
-| 要改的内容             | 位置                                                       | 说明                                                     |
-| ---------------------- | ---------------------------------------------------------- | -------------------------------------------------------- |
-| 校园 / 学习 / 生活文章 | `content/1.campus/`、`content/2.study/`、`content/3.life/` | 数字前缀只用来排序，不进入 URL                           |
-| 本科专业卡片           | `app/data/majors.ts`                                       | 修改前先看 [专业填写指南](./docs/major-editing-guide.md) |
-| 武科大导航             | `app/data/navigation.ts`、`app/data/navigation-extra.ts`   | 使用本地 Lucide 图标                                     |
-| 俱乐部与校友博客       | `app/data/coder/labs.json`、`app/data/coder/blog.json`     | 未知字段留空                                             |
-| 兴趣群列表             | `app/data/interest-groups.ts`                              | 仅收录同意公开的群聊                                     |
-| 文章分类与排序         | `app/data/article-categories.ts`                           | 见 [文章目录维护说明](./docs/article-directory.md)       |
+| 要改的内容 | 位置 | 说明 |
+| --- | --- | --- |
+| 校园 / 学习 / 生活文章 | `content/1.campus/`、`content/2.study/`、`content/3.life/` | 数字前缀只用来排序，不进入 URL |
+| 本科专业卡片 | `app/data/majors.ts` | 修改前先看 [专业填写指南](./docs/major-editing-guide.md) |
+| 武科大导航 | `app/data/navigation.ts`、`app/data/navigation-extra.ts` | 使用本地 Lucide 图标 |
+| 俱乐部与校友博客 | `app/data/coder/labs.json`、`app/data/coder/blog.json` | 未知字段留空 |
+| 兴趣群列表 | `app/data/interest-groups.ts` | 仅收录同意公开的群聊 |
+| 文章分类与排序 | `app/data/article-categories.ts` | 见 [文章目录维护说明](./docs/article-directory.md) |
 
 写作规范、元数据（`status`、`updated`）和扩展组件用法见 [贡献指南](./content/contributing.md) 与 [正文组件示例](https://wiki.wustacm.com/blog-components)。
 
