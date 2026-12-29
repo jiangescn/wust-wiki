@@ -37,6 +37,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm generate
       - run: pnpm check:site
+      - run: python3 -I -B mobile/scripts/test_release_checks.py
       - name: Regenerate the Android reader from this checkout
         run: |
           node mobile/scripts/build-native-data.mjs

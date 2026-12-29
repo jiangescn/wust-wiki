@@ -207,8 +207,13 @@ def download(url, target, byte_range=None, first_redirect=None):
     headers, _, code = result.stdout.decode("latin-1").rpartition("\n")
     require(code == ("206" if byte_range else "200"), f"Unexpected HTTP {code} for {target.name}")
     if first_redirect:
-        links = re.findall(r"^Location:\s*(.*)$", headers, re.I | re.M)
-        require(links and links[0].strip() == first_redirect, "Website points to another file")
+        # curl can include a proxy's "200 Connection established" preface.
+        # Check status and Location on the same first redirect, not the CDN hop.
+        blocks = re.split(r"\r?\n\r?\n", headers)
+        first = next((b for b in blocks if re.match(r"HTTP/\S+ 3\d\d\b", b)), "")
+        location = re.search(r"^Location:[ \t]*(.+)$", first, re.I | re.M)
+        require(re.match(r"HTTP/\S+ 302\b", first) and location and
+                location[1].strip() == first_redirect, "Unexpected website redirect")
     if byte_range:
         start, end, total = byte_range
         ranges = re.findall(r"^Content-Range:\s*bytes\s+(\d+)-(\d+)/(\d+)", headers, re.I | re.M)
@@ -293,12 +298,24 @@ def switch_redirect(info, target):
     print("Website redirect switched to", target)
 
 
+def verify_website(public, arm, work):
+    expected = digest(arm)
+    for suffix, name in (("", "website.apk"), ("/", "website-slash.apk")):
+        content = download(R2 + suffix, work / name, first_redirect=public)
+        require(digest(content) == expected, f"Website APK mismatch for {name}")
+    part = download(R2 + "/", work / "website.part", byte_range=(0, 65535, len(arm)),
+                    first_redirect=public)
+    require(part == arm[:65536], "Trailing slash shortcut range mismatch")
+    print("Both website redirects and SHA-256 verified:", expected)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="Already released version on the production R2 feed")
     parser.add_argument("--source-dir", type=Path, default=ROOT / "dist/android")
     parser.add_argument("--publish", action="store_true", help="Create or finish the matching draft on CNB")
     parser.add_argument("--switch", action="store_true", help="Switch the website after anonymous verification")
+    parser.add_argument("--verify-website", action="store_true", help="Also verify both current website shortcuts")
     args = parser.parse_args()
     info = manifest(args.version)
     files = release_files(info, args.source_dir)
@@ -309,9 +326,8 @@ def main():
         public, arm = verify_cnb(info, files, work)
         if args.switch:
             switch_redirect(info, public)
-            require(download(R2, work / "website.apk", first_redirect=public) == arm, "Website APK mismatch")
-            require(download(R2 + "/", work / "website.part", (0, 65535, len(arm)), public) == arm[:65536],
-                    "Trailing slash shortcut mismatch")
+        if args.switch or args.verify_website:
+            verify_website(public, arm, work)
         require(manifest(args.version) == info, "The app update feed changed")
         print("Verified", public)
 
