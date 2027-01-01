@@ -14,6 +14,7 @@
 
 | 维护任务 | 主要修改位置 | 参考说明 |
 | --- | --- | --- |
+| 调整新 Issue 的默认负责人 | [自动指派工作流](../.github/workflows/assign-issue.yml) | 主仓库新建 Issue 时追加 `@jiangescn`，保留已有负责人。重新打开时不触发。 |
 | 修改文章正文、元数据与侧栏分类 | `content/`、`app/data/article-categories.ts`、`app/app.vue` | [手册第 4 节](./maintenance-handbook.md#4-文章导航与普通页面) · [文章目录说明](./article-directory.md) · [贡献指南](../content/contributing.md) |
 | 修改首页入口与安卓下载卡片 | `app/data/wiki.ts`、`app/pages/index.vue`、`app/components/WikiAndroidDownload.vue` | [常用修改位置](./maintenance-handbook.md#42-常用修改位置) |
 | 调整博客正文组件与排版样式 | `app/clarity/`、`app/utils/blog-prose.ts`、`app/assets/blog-components.scss` | [原版组件维护](./maintenance-handbook.md#5-原版组件与样式维护) · [blog-v3 说明](../vendor/blog-v3/README.md) |

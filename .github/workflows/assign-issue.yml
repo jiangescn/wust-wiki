@@ -1,0 +1,23 @@
+name: Assign new issues
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  assign:
+    if: github.repository == 'jiangescn/wust-wiki'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Add jiangescn as an assignee
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/assignees" \
+            -f 'assignees[]=jiangescn' |
+            jq -e 'any(.assignees[]; .login == "jiangescn")'
