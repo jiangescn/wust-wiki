@@ -18,6 +18,21 @@ env:
   NUXT_TELEMETRY_DISABLED: '1'
 
 jobs:
+  commits:
+    name: Commit subjects
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/check-commits.mjs
+      - run: node scripts/check-commits.mjs
+
   web:
     name: Site and offline reader
     runs-on: ubuntu-24.04
