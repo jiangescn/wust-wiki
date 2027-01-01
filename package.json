@@ -33,6 +33,7 @@
     "@bikariya/image-viewer": "0.0.8",
     "@bikariya/modals": "0.0.8",
     "@bikariya/shiki": "0.0.8",
+    "@vercel/analytics": "^2.0.1",
     "@iconify-json/catppuccin": "^1.2.17",
     "@iconify-json/line-md": "^1.2.16",
     "@iconify-json/ph": "^1.2.2",

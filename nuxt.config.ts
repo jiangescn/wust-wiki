@@ -33,7 +33,7 @@ export default defineNuxtConfig({
     },
   },
   // Nuxt deliberately excludes vendor from automatic scans; register originals explicitly.
-  modules: ['@pinia/nuxt', '@vueuse/nuxt', '@nuxt/image', '@bikariya/image-viewer', '@bikariya/modals', '@bikariya/shiki', () => {
+  modules: ['@pinia/nuxt', '@vueuse/nuxt', '@nuxt/image', '@bikariya/image-viewer', '@bikariya/modals', '@bikariya/shiki', '@vercel/analytics', () => {
     for (const file of readdirSync(fileURLToPath(new URL('./app/clarity/components', import.meta.url)))) {
       const name = file.replace(/\.vue$/, '')
       addComponent({ name: `Blog${name}`, filePath: fileURLToPath(new URL(`./app/clarity/components/${name}.vue`, import.meta.url)).replaceAll('\\', '/'), global: true })
