@@ -41,6 +41,8 @@
 ### 离线 Wiki 阅读与美食数据
 
 - 构建时将 Wiki 文章、编译后的页面组件、样式、字体和路由数据打包进 APK `assets/wiki-reader/`，打开文章按需加载，无需首次联网整包下载。
+- 普通文章先显示随包排好的正文，浏览器有机会绘制后再启动 Nuxt，启用表格等交互。网页构建产物中的预取和模块预加载提示只在[安卓打包时](scripts/build-reader.py)移除。需要脚本生成首屏的目录与组件示例仍等组件就绪。打开文章时沿用页面底色，超过一秒才显示加载提示。
+- 修改[首屏时序](scripts/reader-links.js)或[阅读页](lib/article_reader.dart)后，在 `mobile/` 下运行 `flutter test test/article_reader_test.dart`。安装 Edge 和 Playwright 的环境还可将 `WIKI_READER_DIR` 指向解压后的 `wiki-reader.zip` 目录，从仓库根目录运行 `node mobile/scripts/qa-offline-reader.cjs`，检查脚本延迟时的正文、按钮、首屏位置和图片重试。
 - 黄家湖校区示意图、教一楼外观图等大图在首次浏览时按需下载并缓存。食堂菜单与评价（`/api/food/`）通过阅读器代理访问线上公开接口，需联网加载（见 [美食接入说明](../docs/food-integration.md)）。
 
 ### 外观、动效与设备适配

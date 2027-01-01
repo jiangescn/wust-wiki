@@ -12,6 +12,7 @@ import 'countdown.dart';
 import 'course_grade_stats_page.dart';
 import 'delayed_loading.dart';
 import 'dorm.dart';
+import 'expressive.dart';
 import 'foundation/api.dart';
 import 'foundation_resource_page.dart';
 import 'foundation_service_page.dart';
@@ -25,7 +26,6 @@ import 'tools/campus_times.dart';
 import 'tools/manual_gpa.dart';
 import 'tools/nearby.dart';
 import 'tools/study_directory.dart';
-import 'wiki_motion.dart';
 import 'wiki_page.dart';
 
 Future<void> openNative(
@@ -233,7 +233,7 @@ class _NativeState extends State<NativePage> {
               )
             : s.hasError
             ? const Center(child: ArchiveText('随包数据读取失败'))
-            : const DelayedLoading(child: WikiSkeleton()),
+            : const DelayedLoading(child: Center(child: ExpressiveLoader())),
       ),
     ),
   );

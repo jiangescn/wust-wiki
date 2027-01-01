@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'delayed_loading.dart';
+import 'expressive.dart';
 import 'wiki_motion.dart';
 
 class ArticleReader extends StatefulWidget {
@@ -101,9 +103,22 @@ class _ReaderState extends State<ArticleReader> {
           ),
         )
       else if (!ready)
-        // Keep one opaque surface throughout the slide and layout. A timer
-        // would flash a skeleton on pages that finish just after its cutoff.
-        const WikiSkeleton(article: true),
+        // Blend into the page during the transition, keeping an unpainted
+        // WebView texture out of sight. Most offline reads need no indicator.
+        ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: DelayedLoading(
+            delay: const Duration(seconds: 1),
+            child: Center(
+              child: Semantics(
+                liveRegion: true,
+                label: '正在加载正文',
+                excludeSemantics: true,
+                child: const ExpressiveLoader(size: 28),
+              ),
+            ),
+          ),
+        ),
     ],
   );
 }

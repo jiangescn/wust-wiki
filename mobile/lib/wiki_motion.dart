@@ -96,12 +96,9 @@ Future<T?> showWikiDialog<T>(BuildContext context, WidgetBuilder builder) =>
       animationStyle: WikiMotion.menuStyle(context, surface: true),
     );
 
-/// Compact placeholders use the same surface and typography rhythm as the
-/// loaded list or article. The loading owner decides when to hand it off.
+/// Compact placeholder for lists that do not yet have local data.
 class WikiSkeleton extends StatelessWidget {
-  const WikiSkeleton({super.key, this.article = false});
-
-  final bool article;
+  const WikiSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +106,7 @@ class WikiSkeleton extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      label: article ? '正在加载正文' : '正在加载',
+      label: '正在加载',
       child: ColoredBox(
         color: Theme.of(context).scaffoldBackgroundColor,
         child: LayoutBuilder(
@@ -131,7 +128,7 @@ class WikiSkeleton extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               children: [
                 for (var group = 0; group < 3; group++) ...[
-                  bar(group == 0 ? .62 : .46, article ? 20 : 17),
+                  bar(group == 0 ? .62 : .46, 17),
                   const SizedBox(height: 14),
                   bar(1, 11),
                   const SizedBox(height: 9),

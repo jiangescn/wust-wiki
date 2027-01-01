@@ -69,6 +69,70 @@ runCheck(async ({ browser, errors, watch }) => {
     return route.fulfill({ path: file, contentType: mime[path.extname(file)] })
   })
   const opacity = () => page.evaluate(() => getComputedStyle(document.body).opacity)
+
+  // Block the real Nuxt entry. The pre-rendered text must be ready without
+  // forcing Android's timeout path or starting the component bundle early.
+  const entry = new URL('/campus/accommodation', origin)
+  let release, requested = false
+  const gate = new Promise(resolve => { release = resolve })
+  const holdModule = async route => {
+    requested = true
+    await gate
+    await route.fallback()
+  }
+  await page.route('**/_nuxt/*.js*', holdModule)
+  const initialLayout = () => {
+    const article = document.querySelector('article.md-tech')
+    return [...article.children].slice(0, 6).map(el =>
+      [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight])
+  }
+  let initial
+  try {
+    await page.goto(entry.href, { waitUntil: 'commit' })
+    await page.waitForFunction(() => window.wikiReaderPrepare?.(true, false))
+    assert.equal(await page.evaluate(() => !!document.querySelector('#__nuxt')?.__vue_app__), false)
+    assert.equal(await page.locator('head link[rel="prefetch"],head link[rel="modulepreload"]').count(), 0)
+    assert.equal(requested, false)
+    const started = page.waitForRequest('**/_nuxt/*.js*')
+    await page.evaluate(() => window.wikiReaderPlay(true))
+    await started
+    assert.equal(await opacity(), '1')
+    assert.ok(await page.getByRole('heading', { name: '寝室区域概览' }).isVisible())
+    initial = await page.evaluate(initialLayout)
+  } finally {
+    release()
+    await page.unroute('**/_nuxt/*.js*', holdModule)
+  }
+  const dorm = page.locator('a[href="/tools/dorm"]')
+  await dorm.waitFor({ state: 'visible' })
+  assert.deepEqual(await page.evaluate(initialLayout), initial)
+  const table = page.getByRole('button', { name: '表格显示方式' }).first()
+  await table.click()
+  assert.equal(await table.getAttribute('aria-expanded'), 'true')
+  await table.click()
+  assert.equal(await table.getAttribute('aria-expanded'), 'false')
+  assert.deepEqual(errors, [])
+  console.log('PASS offline text precedes Nuxt startup, dorm link and table work after delayed hydration')
+
+  // Android can release the page before app-reader.js has been evaluated.
+  // The component loader must recover even without a second play callback.
+  await page.addInitScript(() => {
+    if (location.hash === '#early-release') window.__wikiReaderStarted = true
+  })
+  await page.goto(entry.href + '?native#early-release', { waitUntil: 'domcontentloaded' })
+  await dorm.waitFor({ state: 'visible' })
+  assert.equal(await opacity(), '1')
+  assert.equal(await page.locator('head script[data-reader-entry]').count(), 0)
+  assert.deepEqual(errors, [])
+  console.log('PASS early native release still starts article components')
+
+  for (const name of ['coder', 'coder/blog', 'blog-components', 'previews/example']) {
+    const html = fs.readFileSync(path.join(root, name, 'index.html'), 'utf8')
+    assert.doesNotMatch(html, /data-reader-entry=/, name)
+    assert.match(html, /<script type="module" src="\/_nuxt\//, name)
+  }
+  console.log('PASS interactive directories and showcases retain their normal entry script')
+
   for (const mode of ['light', 'dark', 'reduced']) {
     const reduced = mode === 'reduced'
     const colorScheme = mode === 'light' ? 'light' : 'dark'
@@ -84,8 +148,7 @@ runCheck(async ({ browser, errors, watch }) => {
         assert.deepEqual(checks, { count: reduced ? 0 : 1, hidden: 0, backwards: 0, top: 1, layouts: 1, clipped: 0, overflow: false })
         assert.ok(await page.evaluate(mode => document.documentElement.classList.contains(mode), colorScheme))
         if (article.endsWith('accommodation')) {
-          const dorm = page.locator('a[href="/tools/dorm"]')
-          assert.ok(await dorm.isVisible())
+          await dorm.waitFor({ state: 'visible' })
           assert.equal(await page.locator('.dormitory-lookup-frame').count(), 0)
         }
         assert.deepEqual(errors, [])

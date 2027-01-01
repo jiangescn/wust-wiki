@@ -12,6 +12,11 @@ site = Path(os.environ.get("WIKI_READER_SITE", mobile.parent / ".output/public")
 images = reader_images(site)
 # A distant map must not hold up the article's load event on a slow connection.
 lazy_image = re.compile(r'<img\b(?=[^>]*\bsrc="/(?:' + '|'.join(map(re.escape, images)) + r')")(?![^>]*\bloading=)')
+# WebView opens one document at a time. The browser will load the module
+# graph through Nuxt's entry script. Leave styles, fonts and the page payload
+# intact, without queuing JS for other routes ahead of the local article.
+speculative_link = re.compile(r'<link\b(?=[^>]*\srel="(?:prefetch|modulepreload)")[^>]*>')
+entry_module = re.compile(r'<script type="module" src="(/_nuxt/[a-zA-Z0-9_.-]+\.js)" crossorigin></script>')
 catalog = json.loads((mobile / "assets/native.json").read_text(encoding="utf-8"))["articles"]
 native = {"/study/clubs", "/navigation", "/study/status", "/study/curriculum", "/study/grades", "/study/contest", "/life/nearby"}
 routes = sorted(set(catalog) - native | {"/previews/example"})
@@ -28,16 +33,28 @@ with ZipFile(output.with_suffix(".partial"), "w", compression=ZIP_DEFLATED) as b
     for route in routes:
         folder = site / route.lstrip("/")
         html = (folder / "index.html").read_text(encoding="utf-8")
-        html = lazy_image.sub('<img loading="lazy"', html)
         target = ("main.blog-showcase" if route in ("/blog-components", "/previews/example")
                   else "main.xupt-coder-page" if route in ("/coder", "/coder/blog")
                   else "article.md-tech")
+        head, separator, body = html.partition("</head>")
+        head = speculative_link.sub("", head)
+        # Only postpone a known, single Nuxt bootstrap. Unrecognized output
+        # keeps the original load order, as do the two interactive layouts.
+        if target == "article.md-tech" and len(entry_module.findall(head)) == 1:
+            head = entry_module.sub(r'<script type="module" data-reader-entry="\1"></script>', head)
+        html = head + separator + body
+        html = lazy_image.sub('<img loading="lazy"', html)
         style = f"""<style id="app-article">
         #__nuxt:has({target}) > :not(:has({target})):not({target}),
         #__nuxt :has({target}) > :not(:has({target})):not({target}) {{display:none!important}}
         #__nuxt :has({target}) {{margin:0!important;padding:0!important;min-height:0!important;display:block!important}}
         article.md-tech {{padding:8px 16px 32px}}
-        .dormitory-lookup,.bed-demo {{display:none!important}}
+        .bed-demo {{display:none!important}}
+        /* Vue swaps the web form for the native dorm link on mount. */
+        .dormitory-lookup {{visibility:hidden;height:3rem;overflow:hidden;margin:1rem 0!important;padding:0!important;border:0!important}}
+        /* Match CardList.vue before its scoped reset takes precedence over prose. */
+        article.md-tech .card-list :is(ol,ul):not([class]) {{margin:0;padding-inline-start:0;list-style:none}}
+        article.md-tech .card-list :is(ol,ul):not([class]) > li {{margin:0}}
         /* Preserve the preview's LinkList spacing before Vue loads the scoped Link styles. */
         .xupt-coder .link-list .link.card {{margin:0}}
         .blog-showcase article.md-tech {{padding:0}} .showcase-header,.xupt-coder-page .wiki-breadcrumbs {{display:none!important}}

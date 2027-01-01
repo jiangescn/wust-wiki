@@ -44,13 +44,34 @@
     failures.delete(target)
   }, true)
 
+  // Keep the first paint independent of the full interactive application.
+  // Only the offline packager can defer the original local Nuxt module.
+  function startComponents() {
+    const deferred = document.head.querySelector('script[data-reader-entry]')
+    if (!deferred) return
+    const script = document.createElement('script')
+    script.type = 'module'
+    script.crossOrigin = 'anonymous'
+    script.src = deferred.dataset.readerEntry
+    deferred.replaceWith(script)
+  }
+  function hasBody(article) {
+    return article?.matches('article.md-tech') && !article.closest('main.blog-showcase') &&
+      article.querySelector(':scope > :is(p,h1,h2,h3,h4,h5,h6)')?.textContent.trim()
+  }
+
   let playArticle
   window.wikiReaderPrepare = (disableMotion, allowBeforeHydration) => {
     if (document.readyState === 'loading') return false
     const article = document.querySelector('article.md-tech, main.xupt-coder-page')
     if (!article) return allowBeforeHydration
-    const nuxt = document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt
-    if ((!nuxt || nuxt.isHydrating) && !allowBeforeHydration) return false
+    // Ordinary pages already have their styled article in the APK. Nuxt can
+    // attach interactions after the first frame. Keep the old readiness gate
+    // for client-rendered directories and the component showcase.
+    if (!hasBody(article) && !allowBeforeHydration) {
+      const nuxt = document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt
+      if (!nuxt || nuxt.isHydrating) return false
+    }
     if (!allowBeforeHydration && document.fonts?.status === 'loading') return false
     mountTools()
     if (playArticle || disableMotion || typeof IntersectionObserver !== 'function') return true
@@ -149,9 +170,10 @@
     articlePlayed = true
     document.documentElement.removeAttribute('data-reader-pending')
     playArticle?.(disableMotion)
+    // Give the browser a paint opportunity before requesting the module graph.
+    requestAnimationFrame(() => requestAnimationFrame(startComponents))
   }
-  // This script runs in <head>. Stage both SSR and the hydrated layout
-  // behind the same surface until Flutter releases the prepared first frame.
+  // Keep the first frame hidden only until its entrance animation is staged.
   if (!window.__wikiReaderStarted) document.documentElement.setAttribute('data-reader-pending', '')
 
   // Use the original Vue/Tippy actions without depending on hover in WebView.
@@ -227,6 +249,11 @@
     }
   }
   document.addEventListener('DOMContentLoaded', () => {
+    // On a slow load the native fallback can fire before this script runs.
+    // There will be no second play callback in that case.
+    if ((window.__wikiReaderStarted && !articlePlayed) || !hasBody(document.querySelector('article.md-tech'))) {
+      startComponents()
+    }
     let frame = 0
     const scan = () => {
       if (frame) return

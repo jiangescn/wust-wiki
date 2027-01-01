@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/academic.dart';
 import 'package:wust_wiki/archive_motion.dart';
+import 'package:wust_wiki/article_reader.dart';
 import 'package:wust_wiki/blog_surface.dart';
 import 'package:wust_wiki/campus_directory.dart';
 import 'package:wust_wiki/main.dart';
@@ -231,9 +232,16 @@ void main() {
     expect(leading, findsOneWidget);
     expect(find.byType(WikiGlassSegments), findsNothing);
     expect(find.byType(WikiGlassDock), findsOneWidget);
-    await tap(t, find.text('住宿生活'));
+    // This test has no Android renderer. Pop while its first frame is
+    // outstanding, without waiting for an indeterminate loader to settle.
+    await t.tap(find.text('住宿生活'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.byType(ArticleReader), findsOneWidget);
+    expect(find.byType(AndroidView), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
+    expect(find.byType(ArticleReader), findsNothing);
     expect(art, findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });

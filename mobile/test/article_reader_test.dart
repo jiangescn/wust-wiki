@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/academic.dart';
 import 'package:wust_wiki/article_reader.dart';
 import 'package:wust_wiki/dorm.dart';
+import 'package:wust_wiki/expressive.dart';
 import 'package:wust_wiki/native_pages.dart';
 import 'package:wust_wiki/wiki_motion.dart';
 import 'package:wust_wiki/wiki_page.dart';
@@ -61,6 +62,19 @@ void main() {
         ),
         null,
       );
+
+  // A pushed link creates a second platform view. Complete that view's
+  // handshake too, just as the Android reader would before settling.
+  Future<void> finishLinkedReader(WidgetTester tester, int previous) async {
+    for (var frame = 0; frame < 12 && calls.keys.last == previous; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final next = calls.keys.last;
+    expect(next, isNot(previous));
+    expect(calls[next]!.single.method, 'start');
+    await receive(next, 'prepared');
+    await receive(next, 'ready');
+  }
 
   Future<int> openPage(WidgetTester tester, String path) async {
     final store = AcademicStore();
@@ -167,6 +181,7 @@ void main() {
     expect(calls.keys, [id]);
     expect(calls[id]!.where((c) => c.method == 'start'), hasLength(1));
     await t.tap(link);
+    await finishLinkedReader(t, id);
     await t.pumpAndSettle();
     expect(t.widget<ArticleReader>(find.byType(ArticleReader)).path, '/campus');
     await t.binding.handlePopRoute();
@@ -177,7 +192,7 @@ void main() {
     );
   });
 
-  testWidgets('正文就绪前一直遮盖且不可点击，重复回调只揭示一次', (tester) async {
+  testWidgets('首帧沿用页面底色，不闪骨架屏，重复回调只揭示一次', (tester) async {
     final id = await openPage(tester, '/campus/anti-fraud');
     final reader = find.byType(ArticleReader);
     final view = find.byType(AndroidView);
@@ -196,33 +211,45 @@ void main() {
     await tester.pump(const Duration(milliseconds: 510));
     expect(tester.getRect(cover.first), tester.getRect(view));
     expect(tester.widget<IgnorePointer>(gate).ignoring, isTrue);
-    expect(find.byType(WikiSkeleton), findsOneWidget);
+    expect(find.byType(WikiSkeleton), findsNothing);
+    expect(find.byType(ExpressiveLoader), findsNothing);
+    expect(
+      tester.widget<ColoredBox>(cover.first).color,
+      Theme.of(tester.element(reader)).scaffoldBackgroundColor,
+    );
     await receive(id, 'ready');
     await receive(id, 'ready');
     expect(calls[id]!.length, 2);
     await tester.pumpAndSettle();
     expect(tester.widget<IgnorePointer>(gate).ignoring, isFalse);
     expect(cover, findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(ExpressiveLoader), findsNothing);
     expect(calls[id]!.map((call) => call.method), ['start', 'playText']);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('再次打开文章，滑入和排版期间共用同一个占位，正文出现后不再闪回', (t) async {
+  testWidgets('连续切换文章没有骨架闪现，长等待才显示提示，正文出现后不再闪回', (t) async {
     final first = await openPage(t, '/campus/accommodation');
     await receive(first, 'prepared');
     await receive(first, 'ready');
     await t.pumpAndSettle();
     await t.pumpWidget(const SizedBox.shrink());
     final next = await openPage(t, '/campus/apps');
-    final skeleton = t.element(find.byType(WikiSkeleton));
-    await receive(next, 'prepared');
-    for (final elapsed in [150, 320, 70]) {
+    final view = t.element(find.byType(AndroidView));
+    for (final elapsed in [0, 150, 320, 70, 450]) {
       await t.pump(Duration(milliseconds: elapsed));
-      expect(t.element(find.byType(WikiSkeleton)), same(skeleton));
+      expect(find.byType(WikiSkeleton), findsNothing);
+      expect(find.byType(ExpressiveLoader), findsNothing);
+      expect(t.element(find.byType(AndroidView)), same(view));
     }
+    await t.pump(const Duration(milliseconds: 20));
+    expect(find.byType(ExpressiveLoader), findsOneWidget);
+    await receive(next, 'prepared');
     await receive(next, 'ready');
     await t.pumpAndSettle();
     expect(find.byType(WikiSkeleton), findsNothing);
+    expect(find.byType(ExpressiveLoader), findsNothing);
     expect(calls[next]!.map((item) => item.method), ['start', 'playText']);
     await t.pumpWidget(const SizedBox.shrink());
   });
@@ -247,6 +274,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 16));
     }
     final id = calls.keys.single;
+    expect(find.byType(WikiSkeleton), findsNothing);
+    expect(find.byType(ExpressiveLoader), findsNothing);
     expect(calls[id]!.single.method, 'start');
     final view = find.byType(AndroidView);
     final pointer = find
@@ -279,7 +308,8 @@ void main() {
     expect(calls[id]!.last.method, 'retry');
     await receive(id, 'ready');
     await tester.pump(const Duration(milliseconds: 510));
-    expect(find.byType(WikiSkeleton), findsOneWidget);
+    expect(find.byType(WikiSkeleton), findsNothing);
+    expect(find.byType(ExpressiveLoader), findsNothing);
     await receive(id, 'prepared');
     await receive(id, 'ready');
     await tester.pumpAndSettle();
@@ -308,6 +338,7 @@ void main() {
       await tester.pumpAndSettle();
       final original = tester.state(find.byType(ArticleReader));
       await receive(id, 'open', 'https://wiki.wustacm.com$link');
+      if (destination != '/tools/dorm') await finishLinkedReader(tester, id);
       await tester.pumpAndSettle();
       expect(
         tester.widget<NativePage>(find.byType(NativePage)).path,
