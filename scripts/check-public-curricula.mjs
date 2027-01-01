@@ -5,16 +5,12 @@ import { createHash } from 'node:crypto'
 import { copyFileSync, constants, lstatSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
+import { isSchoolSource } from './curricula-source.mjs'
 
 const prefix = '/files/curricula/'
 const archive = 'https://web.archive.org/web/'
 const original = '用户提供／版本待核'
 const json = file => JSON.parse(readFileSync(file, 'utf8'))
-
-function official(url) {
-  const { protocol, hostname } = new URL(url)
-  return ['http:', 'https:'].includes(protocol) && hostname.endsWith('.wust.edu.cn')
-}
 
 export function checkIndex(catalog, manifest) {
   const names = new Set(Object.keys(manifest))
@@ -29,10 +25,10 @@ export function checkIndex(catalog, manifest) {
   function document(doc) {
     assert(doc.title && Array.isArray(doc.sources), `资料缺少标题或来源字段 ${doc.url}`)
     if (doc.provenance !== original) {
-      assert(doc.sources.length && doc.sources.every(official), `学校来源无效 ${doc.title}`)
+      assert(doc.sources.length && doc.sources.every(isSchoolSource), `学校来源无效 ${doc.title}`)
     }
     if (doc.format === '网页') {
-      assert(doc.url.startsWith(archive) || official(doc.url), `网页地址无效 ${doc.title}`)
+      assert(doc.url.startsWith(archive) || isSchoolSource(doc.url), `网页地址无效 ${doc.title}`)
       return
     }
     const name = doc.url.slice(prefix.length)

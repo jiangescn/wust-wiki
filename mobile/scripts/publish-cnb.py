@@ -9,6 +9,7 @@ import http.client
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 import re
 import subprocess
@@ -16,16 +17,16 @@ import tempfile
 import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from release_artifacts import ABIS, PACKAGE_NAME, PUBLIC_BASE as R2, VERSION, release_apk, sdk_tools
+
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "wust-wiki/android"
 RELEASES = f"/{PROJECT}/-/releases"
 CNB = "https://cnb.cool" + RELEASES + "/download/"
-R2 = "https://download.wust.club/wiki"
 SIGNER = "48ce6ec693dd0e9a6911b4041724bc273bb6cc65908a5633931f7fe5cd2cdbfa"
-ABIS = ("arm64-v8a", "x86_64")
 EXPRESSION = 'http.host eq "download.wust.club" and http.request.uri.path in {"/wiki" "/wiki/"}'
-VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 
 
 def require(ok, message):
@@ -61,12 +62,12 @@ def request(host, method, path, *, token=None, data=None, accepted=(200,)):
 def manifest(version):
     require(re.fullmatch(VERSION, version), "Expected a version such as 0.6.35")
     info = request("download.wust.club", "GET", "/wiki/latest.json")
-    require(info.get("packageName") == "com.wustacm.wiki" and
+    require(info.get("packageName") == PACKAGE_NAME and
             info.get("schemaVersion") == 1 and info.get("versionName") == version and
             info.get("signerSha256") == SIGNER and set(info["artifacts"]) == set(ABIS),
             "Version, package, certificate or architectures differ from the live app feed")
     for abi, artifact in info["artifacts"].items():
-        name = f"WUST-Wiki-{version}-{abi}.apk"
+        name = release_apk(version, abi)
         require(artifact["url"] == f"{R2}/{version}/{name}" and
                 0 < artifact["size"] <= 512 * 1024 * 1024 and
                 re.fullmatch("[0-9a-f]{64}", artifact["sha256"]), f"Invalid R2 metadata for {abi}")
@@ -234,7 +235,7 @@ def download(url, target, byte_range=None, first_redirect=None):
 
 
 def check_signature(apk):
-    sdk = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
+    sdk = sdk_tools()
     signer = sdk / ("apksigner.bat" if os.name == "nt" else "apksigner")
     result = subprocess.run([str(signer), "verify", "--verbose", "--print-certs", str(apk)],
                             capture_output=True, timeout=60, check=True)

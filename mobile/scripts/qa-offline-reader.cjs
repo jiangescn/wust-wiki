@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { chromium } = require('playwright')
+const { runCheck } = require('../../scripts/qa/browser.cjs')
 const origin = 'https://appassets.androidplatform.net'
 assert.ok(process.env.WIKI_READER_DIR, 'Set WIKI_READER_DIR to the extracted reader')
 const root = fs.realpathSync(process.env.WIKI_READER_DIR)
@@ -35,107 +35,100 @@ async function trace(reduced) {
     clipped: previous, overflow: document.documentElement.scrollWidth > innerWidth }
 }
 
-async function main() {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true })
-  try {
-    const page = await browser.newPage({ viewport: { width: 360, height: 728 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })
-    page.setDefaultTimeout(8000)
-    const errors = []
-    const map = '/images/campus/huangjiahu-campus-map.jpg'
-    let requests = 0
-    const photo = '/images/campus/teach1.png'
-    const photoRequests = []
-    for (const image of [map, photo]) {
-      assert.ok(!fs.existsSync(path.join(root, image)), image + ' should not be bundled')
-    }
-    page.on('pageerror', e => errors.push(e.message))
-    await page.route('**/*', async route => {
-      const url = new URL(route.request().url())
-      if (url.origin !== origin) return route.abort()
-      if (url.pathname === photo || url.pathname === map) {
-        if (url.pathname === map) requests++
-        else photoRequests.push(url)
-        if (!url.searchParams.has('retry')) {
-          return route.fulfill({ status: 503, headers: { 'Cache-Control': 'no-store' }, body: '' })
-        }
-        return route.fulfill({ contentType: url.pathname === map ? 'image/jpeg' : 'image/png',
-          path: path.join(__dirname, '../../public', url.pathname) })
-      }
-      // Local-only builds display a photo while the model is unavailable.
-      if (url.pathname === '/models/campus/teach1.glb') return route.fulfill({ status: 503, body: '' })
-      let file = path.join(root, decodeURIComponent(url.pathname))
-      if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html')
-      if (!fs.existsSync(file) || !fs.realpathSync(file).startsWith(root + path.sep)) {
-        errors.push(url.pathname)
-        return route.abort()
-      }
-      return route.fulfill({ path: file, contentType: mime[path.extname(file)] })
-    })
-    const opacity = () => page.evaluate(() => getComputedStyle(document.body).opacity)
-    for (const mode of ['light', 'dark', 'reduced']) {
-      const reduced = mode === 'reduced'
-      const colorScheme = mode === 'light' ? 'light' : 'dark'
-      await page.emulateMedia({ colorScheme, reducedMotion: reduced ? 'reduce' : 'no-preference' })
-      for (let pass = 1; pass <= 2; pass++) {
-        for (const article of ['/campus/anti-fraud', '/campus/accommodation', '/campus/apps']) {
-          await page.goto(origin + article, { waitUntil: 'domcontentloaded' })
-          assert.equal(await opacity(), '0')
-          await page.waitForFunction(r => window.wikiReaderPrepare?.(r, false), reduced)
-          assert.equal(await opacity(), '0')
-          const { frames, ...checks } = await page.evaluate(trace, reduced)
-          assert.ok(frames >= 6)
-          assert.deepEqual(checks, { count: reduced ? 0 : 1, hidden: 0, backwards: 0, top: 1, layouts: 1, clipped: 0, overflow: false })
-          assert.ok(await page.evaluate(mode => document.documentElement.classList.contains(mode), colorScheme))
-          if (article.endsWith('accommodation')) {
-            const dorm = page.locator('a[href="/tools/dorm"]')
-            assert.ok(await dorm.isVisible())
-            assert.equal(await page.locator('.dormitory-lookup-frame').count(), 0)
-          }
-          assert.deepEqual(errors, [])
-          console.log('PASS', mode, pass, article, frames, 'frames')
-        }
-      }
-    }
-    assert.equal(requests, 0, 'Unrelated articles must not prefetch the map')
-    await page.goto(origin + '/campus/major', { waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => window.wikiReaderPrepare?.(true, false))
-    await page.evaluate(() => window.wikiReaderPlay(true))
-    const image = page.locator('img[src*="' + map + '"]')
-    assert.equal(await image.getAttribute('loading'), 'lazy')
-    assert.ok(await page.locator('article.md-tech').isVisible())
-    assert.equal(requests, 0, 'The article can open before the map is in view')
-    await image.scrollIntoViewIfNeeded()
-    const retry = page.getByRole('button', { name: '图片加载失败，点此重试' })
-    await retry.click()
-    await page.waitForFunction(path => document.querySelector('img[src*="' + path + '"]')?.naturalWidth > 0, map)
-    assert.equal(await retry.count(), 0)
-    assert.equal(requests, 2, 'One failed request and one explicit retry')
-    assert.ok(await page.locator('a[href="' + map + '"]').isVisible())
-    assert.deepEqual(errors, [])
-    console.log('PASS offline article, lazy map, failed download, retry and original link')
-
-    assert.equal(photoRequests.length, 0, 'Unrelated articles must not prefetch the photo')
-    await page.goto(origin + '/campus/map', { waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => window.wikiReaderPrepare?.(true, false))
-    await page.evaluate(() => window.wikiReaderPlay(true))
-    await page.locator('.campus-viewport').waitFor({ state: 'visible' })
-    if (fs.readFileSync(path.join(root, 'campus/map/index.html'), 'utf8').includes('src="' + photo + '"')) {
-      // ClientOnly swaps out the placeholder, leaving a single actionable retry.
-      await page.locator('.campus-scene').getByRole('button', { name: '图片加载失败，点此重试' }).waitFor()
-      assert.equal(await retry.count(), 1)
-      await retry.click()
-      await page.waitForFunction(path => document.querySelector('img[src*="' + path + '"]')?.naturalWidth > 0, photo)
-      assert.equal(photoRequests.filter(url => url.searchParams.has('retry')).length, 1)
-      assert.equal(await retry.count(), 0)
-      console.log('PASS teaching building photo fallback recovers with one retry button')
-    } else {
-      assert.equal(photoRequests.length, 0)
-      assert.ok(await page.getByRole('button', { name: '加载全校园' }).isVisible())
-      console.log('PASS model viewer stays idle without requesting the fallback photo')
-    }
-    assert.deepEqual(errors, [])
-  } finally {
-    await browser.close()
+runCheck(async ({ browser, errors, watch }) => {
+  const page = await browser.newPage({ viewport: { width: 360, height: 728 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })
+  page.setDefaultTimeout(8000)
+  const map = '/images/campus/huangjiahu-campus-map.jpg'
+  let requests = 0
+  const photo = '/images/campus/teach1.png'
+  const photoRequests = []
+  for (const image of [map, photo]) {
+    assert.ok(!fs.existsSync(path.join(root, image)), image + ' should not be bundled')
   }
-}
-main().catch(error => { console.error(error); process.exitCode = 1 })
+  watch(page)
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== origin) return route.abort()
+    if (url.pathname === photo || url.pathname === map) {
+      if (url.pathname === map) requests++
+      else photoRequests.push(url)
+      if (!url.searchParams.has('retry')) {
+        return route.fulfill({ status: 503, headers: { 'Cache-Control': 'no-store' }, body: '' })
+      }
+      return route.fulfill({ contentType: url.pathname === map ? 'image/jpeg' : 'image/png',
+        path: path.join(__dirname, '../../public', url.pathname) })
+    }
+    // Local-only builds display a photo while the model is unavailable.
+    if (url.pathname === '/models/campus/teach1.glb') return route.fulfill({ status: 503, body: '' })
+    let file = path.join(root, decodeURIComponent(url.pathname))
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html')
+    if (!fs.existsSync(file) || !fs.realpathSync(file).startsWith(root + path.sep)) {
+      errors.push(url.pathname)
+      return route.abort()
+    }
+    return route.fulfill({ path: file, contentType: mime[path.extname(file)] })
+  })
+  const opacity = () => page.evaluate(() => getComputedStyle(document.body).opacity)
+  for (const mode of ['light', 'dark', 'reduced']) {
+    const reduced = mode === 'reduced'
+    const colorScheme = mode === 'light' ? 'light' : 'dark'
+    await page.emulateMedia({ colorScheme, reducedMotion: reduced ? 'reduce' : 'no-preference' })
+    for (let pass = 1; pass <= 2; pass++) {
+      for (const article of ['/campus/anti-fraud', '/campus/accommodation', '/campus/apps']) {
+        await page.goto(origin + article, { waitUntil: 'domcontentloaded' })
+        assert.equal(await opacity(), '0')
+        await page.waitForFunction(r => window.wikiReaderPrepare?.(r, false), reduced)
+        assert.equal(await opacity(), '0')
+        const { frames, ...checks } = await page.evaluate(trace, reduced)
+        assert.ok(frames >= 6)
+        assert.deepEqual(checks, { count: reduced ? 0 : 1, hidden: 0, backwards: 0, top: 1, layouts: 1, clipped: 0, overflow: false })
+        assert.ok(await page.evaluate(mode => document.documentElement.classList.contains(mode), colorScheme))
+        if (article.endsWith('accommodation')) {
+          const dorm = page.locator('a[href="/tools/dorm"]')
+          assert.ok(await dorm.isVisible())
+          assert.equal(await page.locator('.dormitory-lookup-frame').count(), 0)
+        }
+        assert.deepEqual(errors, [])
+        console.log('PASS', mode, pass, article, frames, 'frames')
+      }
+    }
+  }
+  assert.equal(requests, 0, 'Unrelated articles must not prefetch the map')
+  await page.goto(origin + '/campus/major', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => window.wikiReaderPrepare?.(true, false))
+  await page.evaluate(() => window.wikiReaderPlay(true))
+  const image = page.locator('img[src*="' + map + '"]')
+  assert.equal(await image.getAttribute('loading'), 'lazy')
+  assert.ok(await page.locator('article.md-tech').isVisible())
+  assert.equal(requests, 0, 'The article can open before the map is in view')
+  await image.scrollIntoViewIfNeeded()
+  const retry = page.getByRole('button', { name: '图片加载失败，点此重试' })
+  await retry.click()
+  await page.waitForFunction(path => document.querySelector('img[src*="' + path + '"]')?.naturalWidth > 0, map)
+  assert.equal(await retry.count(), 0)
+  assert.equal(requests, 2, 'One failed request and one explicit retry')
+  assert.ok(await page.locator('a[href="' + map + '"]').isVisible())
+  assert.deepEqual(errors, [])
+  console.log('PASS offline article, lazy map, failed download, retry and original link')
+
+  assert.equal(photoRequests.length, 0, 'Unrelated articles must not prefetch the photo')
+  await page.goto(origin + '/campus/map', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => window.wikiReaderPrepare?.(true, false))
+  await page.evaluate(() => window.wikiReaderPlay(true))
+  await page.locator('.campus-viewport').waitFor({ state: 'visible' })
+  if (fs.readFileSync(path.join(root, 'campus/map/index.html'), 'utf8').includes('src="' + photo + '"')) {
+    // ClientOnly swaps out the placeholder, leaving a single actionable retry.
+    await page.locator('.campus-scene').getByRole('button', { name: '图片加载失败，点此重试' }).waitFor()
+    assert.equal(await retry.count(), 1)
+    await retry.click()
+    await page.waitForFunction(path => document.querySelector('img[src*="' + path + '"]')?.naturalWidth > 0, photo)
+    assert.equal(photoRequests.filter(url => url.searchParams.has('retry')).length, 1)
+    assert.equal(await retry.count(), 0)
+    console.log('PASS teaching building photo fallback recovers with one retry button')
+  } else {
+    assert.equal(photoRequests.length, 0)
+    assert.ok(await page.getByRole('button', { name: '加载全校园' }).isVisible())
+    console.log('PASS model viewer stays idle without requesting the fallback photo')
+  }
+  assert.deepEqual(errors, [])
+})

@@ -1,20 +1,21 @@
 """Stage signed APKs and publish the Android update feed to R2."""
 
 import argparse
-import hashlib
 import json
 import re
 import shutil
 import subprocess
 import tempfile
+import sys
 from pathlib import Path
 from zipfile import ZipFile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from release_artifacts import ABIS, PACKAGE_NAME, PUBLIC_BASE, VERSION, built_apk, release_apk, sha256_file
+
+from reader_bundle import reader_asset_name
 from reader_images import INDEX, reader_images
 
-ABIS = ("arm64-v8a", "x86_64")
-PACKAGE_NAME = "com.wustacm.wiki"
-PUBLIC_BASE = "https://download.wust.club/wiki"
 LATEST_KEY = "wiki/latest.json"
 
 
@@ -30,7 +31,7 @@ def checked(*args):
 
 
 def stage(args):
-    tag = re.fullmatch(r"android-v([0-9]+\.[0-9]+\.[0-9]+)", args.tag)
+    tag = re.fullmatch(rf"android-v({VERSION})", args.tag)
     if not tag:
         raise ValueError("Expected an android-vX.Y.Z tag.")
     version = tag[1]
@@ -47,12 +48,12 @@ def stage(args):
     }
     images = reader_images()
     for abi in ABIS:
-        apk = args.apk_dir / f"app-{abi}-release.apk"
+        apk = args.apk_dir / built_apk(abi)
         with ZipFile(apk) as package:
             if package.read("assets/reader-images.properties") != INDEX.read_bytes():
                 raise ValueError(f"Incorrect reader image versions in {apk.name}")
             for path in images:
-                asset = "assets/wiki-reader/r" + path.replace("/", "/r") + ".bin"
+                asset = reader_asset_name(path)
                 if asset in package.namelist() or "assets/wiki-reader.zip" in package.namelist():
                     raise ValueError(f"Unexpected bundled reader image or ZIP in {apk.name}")
         badging = checked(args.aapt, "dump", "badging", str(apk))
@@ -73,9 +74,8 @@ def stage(args):
             raise ValueError(f"APK requires a single release signing certificate: {apk.name}")
         if manifest.setdefault("signerSha256", signers[0]) != signers[0]:
             raise ValueError("The architecture builds must share the same signing certificate.")
-        name = f"WUST-Wiki-{version}-{abi}.apk"
-        with apk.open("rb") as file:
-            digest = hashlib.file_digest(file, "sha256").hexdigest()
+        name = release_apk(version, abi)
+        digest = sha256_file(apk)
         manifest["artifacts"][abi] = {
             "versionCode": int(identity[2]),
             "minSdk": int(min_sdk[1]),
@@ -107,8 +107,7 @@ def verify_file(artifact):
         download_public(url, local)
         if local.stat().st_size != artifact["size"]:
             raise ValueError(f"Wrong public download size at {url}.")
-        with local.open("rb") as file:
-            digest = hashlib.file_digest(file, "sha256").hexdigest()
+        digest = sha256_file(local)
         if digest != artifact["sha256"]:
             raise ValueError(f"Wrong public download checksum at {url}.")
         print(f"Verified public download {url}.")
@@ -179,7 +178,7 @@ def publish(args):
         mime = "image/jpeg" if file.suffix == ".jpg" else "image/png"
         publish_file(file, key, mime, image)
     for abi in ABIS:
-        name = f"WUST-Wiki-{version}-{abi}.apk"
+        name = release_apk(version, abi)
         publish_file(args.release / name, f"{version}/{name}", "application/vnd.android.package-archive",
                      manifest["artifacts"][abi])
 

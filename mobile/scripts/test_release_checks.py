@@ -1,4 +1,5 @@
 """Offline release checks. Use only synthetic data, no developer credentials."""
+from argparse import Namespace
 from importlib import import_module
 from pathlib import Path
 import subprocess
@@ -11,6 +12,7 @@ from zipfile import ZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 cnb = import_module("publish-cnb")
 r2 = import_module("verify-r2")
+bundle = import_module("reader_bundle")
 
 
 class NoticeLinks(unittest.TestCase):
@@ -85,6 +87,28 @@ class ReaderChecks(unittest.TestCase):
             self.assertEqual(len(a), 2)
             self.assertEqual((root / "reader/campus/index.html").read_bytes(), b"body")
 
+    def test_apk_matches_generated_zip_and_rejects_changed_or_embedded_assets(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            files = {"app-reader.js": b"code", "study/grades/index.html": b"grade"}
+            with ZipFile(root / "wiki-reader.zip", "w") as source:
+                for name, data in files.items():
+                    source.writestr(name, data)
+            expected = bundle.reader_manifest(root / "wiki-reader.zip", packed=False)
+            apk = root / "test.apk"
+            with ZipFile(apk, "w") as package:
+                for name, data in files.items():
+                    package.writestr(bundle.reader_asset_name(name), data)
+            bundle.check_reader(apk, expected)
+            with self.assertRaisesRegex(ValueError, "entry mismatch"):
+                bundle.check_reader(apk, {**expected, "missing": "fixture"})
+            with self.assertRaisesRegex(ValueError, "changed"):
+                bundle.check_reader(apk, {**expected, "app-reader.js": "other"})
+            with ZipFile(apk, "a") as package:
+                package.writestr("assets/wiki-reader.zip", b"stale")
+            with self.assertRaisesRegex(ValueError, "embedded"):
+                bundle.check_reader(apk, expected)
+
     def test_invalid_path_is_rejected_before_extraction(self):
         for invalid in ("r../routside.bin", "r./rpage.bin", "rD:/rpage.bin", "rdir\\rpage.bin"):
             with self.subTest(invalid), TemporaryDirectory() as folder:
@@ -94,6 +118,49 @@ class ReaderChecks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     r2.reader(root / "example.apk", root / "reader")
                 self.assertFalse((root / "outside").exists())
+
+
+class ReleaseArtifacts(unittest.TestCase):
+    def test_both_channels_accept_the_same_staged_packages(self):
+        publish = import_module("publish-update")
+        artifacts = import_module("release_artifacts")
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            spec = root / "pubspec.yaml"
+            spec.write_text("version: 0.7.0+67\n", encoding="utf-8")
+            self.assertEqual(artifacts.version_and_build(spec), ("0.7.0", 67))
+            notes = root / "notes.txt"
+            notes.write_text("Offline release test", encoding="utf-8")
+            for abi in ("arm64-v8a", "x86_64"):
+                with ZipFile(root / f"app-{abi}-release.apk", "w") as apk:
+                    apk.writestr("assets/reader-images.properties", publish.INDEX.read_bytes())
+                    apk.writestr("lib/" + abi + "/libapp.so", b"fixture")
+
+            def fixture(tool, *args):
+                if tool == "apksigner":
+                    return f"Signer #1 certificate SHA-256 digest: {cnb.SIGNER}\n"
+                abi = Path(args[-1]).name.removeprefix("app-").removesuffix("-release.apk")
+                self.assertIn(abi, artifacts.ABIS)
+                code = 2067 if abi == "arm64-v8a" else 4067
+                return (f"package: name='com.wustacm.wiki' versionCode='{code}' versionName='0.7.0'\n"
+                        f"sdkVersion:'24'\nnative-code: '{abi}'\n")
+
+            stage = root / "stage"
+            args = Namespace(output=stage, apk_dir=root, notes=notes, tag="android-v0.7.0",
+                             aapt="aapt", apksigner="apksigner", allow_debug=False)
+            with patch.object(publish, "checked", fixture), patch.object(publish, "reader_images", return_value={}):
+                publish.stage(args)
+            manifest = r2.read(stage / "latest.json")
+            with patch.object(cnb, "request", return_value=manifest):
+                self.assertEqual(cnb.manifest("0.7.0"), manifest)
+            files = cnb.release_files(manifest, stage)
+            self.assertEqual(set(files), {"WUST-Wiki-0.7.0-arm64-v8a.apk",
+                                          "WUST-Wiki-0.7.0-x86_64.apk",
+                                          "WUST-Wiki-0.7.0-SHA256SUMS.txt"})
+            apk = stage / "WUST-Wiki-0.7.0-arm64-v8a.apk"
+            apk.write_bytes(b"!" + apk.read_bytes()[1:])
+            with self.assertRaisesRegex(ValueError, "digest"):
+                cnb.release_files(manifest, stage)
 
 
 if __name__ == "__main__":

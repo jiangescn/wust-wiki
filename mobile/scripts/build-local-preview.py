@@ -7,10 +7,13 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from reader_bundle import check_reader, reader_manifest
+from release_artifacts import BUILD_TOOLS, PACKAGE_NAME, TARGETS, built_apk, sdk_tools
+
 MOBILE = Path(__file__).resolve().parents[1]
 ROOT = MOBILE.parent
-TARGETS = {"arm64-v8a": "android-arm64", "x86_64": "android-x64"}
-PREVIEW = "com.wustacm.wiki.preview"
+PREVIEW = PACKAGE_NAME + ".preview"
 
 
 def main():
@@ -27,15 +30,15 @@ def main():
                 "ANDROID_KEY_PASSWORD", "ANDROID_STORE_PASSWORD"):
         env.pop(key, None)
     env.update(WIKI_ANDROID_PREVIEW="true", WIKI_READER_SITE=str(site))
-    sdk = env.get("ANDROID_HOME") or env.get("ANDROID_SDK_ROOT")
-    if not sdk:
-        parser.error("Set ANDROID_HOME to the Android SDK folder.")
-    tools = Path(sdk) / "build-tools/36.0.0"
+    try:
+        tools = sdk_tools()
+    except ValueError as error:
+        parser.error(str(error))
     aapt = shutil.which("aapt", path=str(tools))
     signer = shutil.which("apksigner", path=str(tools))
     flutter = shutil.which("flutter")
     if not all((flutter, aapt, signer)):
-        parser.error("Install Flutter and Android SDK Build Tools 36.0.0.")
+        parser.error(f"Install Flutter and Android SDK Build Tools {BUILD_TOOLS}.")
 
     def run(*cmd, cwd=MOBILE, capture=False):
         return subprocess.run(cmd, cwd=cwd, env=env, check=True, text=True,
@@ -49,14 +52,16 @@ def main():
     abis = list(TARGETS) if args.abi == "both" else [args.abi]
     run(flutter, "build", "apk", "--release", "--no-pub", "--split-per-abi",
         "--target-platform=" + ",".join(TARGETS[abi] for abi in abis))
+    expected_reader = reader_manifest(MOBILE / "android/app/src/main/assets/wiki-reader.zip", packed=False)
     packages = []
     for abi in abis:
-        apk = MOBILE / f"build/app/outputs/flutter-apk/app-{abi}-release.apk"
+        apk = MOBILE / "build/app/outputs/flutter-apk" / built_apk(abi)
         identity = re.search(r"^package: name='([^']+)' versionCode='(\d+)'",
                              run(aapt, "dump", "badging", apk, capture=True), re.M)
         if not identity or identity[1] != PREVIEW:
             raise SystemExit("Unexpected package name. No preview copied.")
         run(signer, "verify", apk)
+        check_reader(apk, expected_reader)
         packages.append((apk, f"WUST-Wiki-preview-{identity[2]}-{abi}.apk"))
     run(sys.executable, "-B", "scripts/verify-apk.py", *(apk for apk, _ in packages))
     output = ROOT / ".cache/android-preview"

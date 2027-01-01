@@ -6,6 +6,9 @@ import re
 import sys
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from release_artifacts import ABIS, sha256_file
+
 
 def payload_size(archive, total):
     """Compressed bytes, counting archive headers and signatures separately."""
@@ -55,11 +58,11 @@ for argument in sys.argv[1:]:
         forbidden = ('swift', 'foundation', 'wust', 'libicu', 'libdispatch', 'libblocksruntime')
         assert not any(any(word in Path(name).name.lower() for word in forbidden)
                        for name in native), 'Swift payload still packaged'
-        assert all(name.split('/')[1] in {'arm64-v8a', 'x86_64'} for name in native)
+        assert all(name.split('/')[1] in ABIS for name in native)
         dex = b''.join(archive.read(name) for name in archive.namelist() if name.endswith('.dex'))
         assert b'Lcn/edu/wust/foundation/' not in dex, 'Legacy business bridge in DEX'
         verify_card_runtime(archive, native, dex)
         print(json.dumps({'file':path.name,'bytes':path.stat().st_size,
-                          'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
+                          'sha256':sha256_file(path),
                           'compressedBytes':payload_size(archive, path.stat().st_size),
                           'native':native,'swiftPayload':False}, ensure_ascii=False))

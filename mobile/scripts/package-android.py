@@ -1,26 +1,28 @@
 """Package local Android APKs with the complete corresponding project source."""
 from pathlib import Path
 import argparse
-import hashlib
-import re
 import shutil
 import subprocess
 import sys
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from reader_bundle import check_reader, reader_manifest
+from release_artifacts import ABIS, built_apk, sha256_file, version_and_build
 
 parser = argparse.ArgumentParser(description=__doc__)
 modes = parser.add_mutually_exclusive_group()
 modes.add_argument('--preview', action='store_true', help='Package the motion preview with the offline gallery and demo')
 modes.add_argument('--card-preview', action='store_true', help='Package the campus card preview with read-only query verification')
 root = Path(__file__).resolve().parents[2]
-parser.add_argument('--verification', type=Path, default=root / 'mobile/foundation-integration.md',
+parser.add_argument('--verification', type=Path,
                     help='Verification record corresponding to the packaged APKs')
 parser.add_argument('--reader-ref', help='Include the source delta for a separately generated offline site in a preview source archive')
 args = parser.parse_args()
 is_preview = args.preview or args.card_preview
 if args.reader_ref and not is_preview:
     parser.error('--reader-ref applies to the preview source archive only.')
-version = re.search(r'^version: ([^+]+)', (root / 'mobile/pubspec.yaml').read_text(encoding='utf-8'), re.M).group(1)
+version, _ = version_and_build()
 output = root / 'dist/android'
 output.mkdir(parents=True, exist_ok=True)
 if args.preview:
@@ -41,17 +43,25 @@ if args.reader_ref:
         *git, 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--binary',
         '-R', rev, '--', 'app', 'content', 'public', 'nuxt.config.ts', 'package.json',
         'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'patches', 'server', 'scripts',
-        'tsconfig.json', 'content.config.ts', 'blog.config.ts', 'vendor',
+        'tsconfig.json', 'content.config.ts', 'shared', 'vendor',
+        'blog.config.ts',  # Older reader revisions kept this file at the root.
     ])
     if reader_delta:
         subprocess.run([*git, 'apply', '--check', '-'], input=reader_delta, check=True)
 artifacts = []
-apks = [('', 'app-release.apk'), ('-arm64-v8a', 'app-arm64-v8a-release.apk'), ('-x86_64', 'app-x86_64-release.apk')]
-report = root / 'mobile/migration/motion-2070.md' if args.preview else args.verification
+apks = [('', 'app-release.apk'), *((f'-{abi}', built_apk(abi)) for abi in ABIS)]
+migration = root / 'mobile/migration'
+report = args.verification
+if report is None:
+    if args.preview:
+        report = migration / 'archive/interface/motion-2070.md'
+    elif args.card_preview:
+        report = migration / 'archive/interface/interaction-2081.md'
+    else:
+        report = migration / f'release-{version}.md'
+if not report.is_file():
+    parser.error('Provide --verification with the report for this version.')
 if args.card_preview:
-    report = root / 'mobile/migration/interaction-2081.md'
-    if not report.is_file():
-        parser.error('Missing campus card verification record.')
     subprocess.run([sys.executable, str(root / 'mobile/scripts/verify-apk.py'),
                     *(str(built / filename) for _, filename in apks)], check=True)
 gallery = root / 'mobile/verification/transitions/index.html'
@@ -67,6 +77,7 @@ def contains(manifest, value):
 
 # Both build modes share Gradle's output directory. Check all three before copying
 # any APK so stale splits cannot be delivered as the other application.
+expected_reader = reader_manifest(root / reader_path, packed=False) if is_preview else None
 for _, filename in apks:
     with zipfile.ZipFile(built / filename) as apk:
         manifest = apk.read('AndroidManifest.xml')
@@ -74,18 +85,11 @@ for _, filename in apks:
             for asset in ('common.onnx', 'charset.json', 'manifest.json', 'LICENSE-ddddocr.txt'):
                 if apk.read('assets/campus-card/' + asset) != (root / 'assets/campus-card' / asset).read_bytes():
                     parser.error(f'Campus card asset changed in {filename}: {asset}')
-        if is_preview:
-            with zipfile.ZipFile(root / reader_path) as reader:
-                assets = {
-                    'assets/wiki-reader/r' + item.filename.replace('/', '/r') + '.bin': item
-                    for item in reader.infolist() if not item.is_dir()
-                }
-                packed = {key for key in apk.namelist() if key.startswith('assets/wiki-reader/')}
-                if not assets or packed != assets.keys() or 'assets/wiki-reader.zip' in apk.namelist():
-                    parser.error(f'Offline reader entry mismatch in {filename}.')
-                for key, item in assets.items():
-                    if apk.read(key) != reader.read(item):
-                        parser.error(f'Offline reader changed in {filename}: {item.filename}')
+    if expected_reader is not None:
+        try:
+            check_reader(built / filename, expected_reader)
+        except ValueError as error:
+            parser.error(str(error))
     if contains(manifest, 'com.wustacm.wiki.preview') != is_preview or not contains(manifest, 'com.wustacm.wiki'):
         parser.error(f'{filename} has the wrong application ID for this package.')
     if is_preview and not contains(manifest, version):
@@ -114,9 +118,9 @@ def repository_files(directory):
         if path and path not in ignored_paths
     ]
 
-folders = {'app', 'content', 'docs', 'vendor', 'patches', 'licenses', 'mobile', 'scripts', 'server', 'deploy', 'templates', 'tools', 'public'}
+folders = {'app', 'content', 'docs', 'vendor', 'patches', 'mobile', 'scripts', 'server', 'shared', 'public'}
 root_files = {'README.md', 'AGENTS.md', '.github/CONTRIBUTING.md', '.github/SECURITY.md', '.gitignore', 'package.json',
-              'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'nuxt.config.ts', 'tsconfig.json', 'content.config.ts', 'blog.config.ts'}
+              'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'nuxt.config.ts', 'tsconfig.json', 'content.config.ts'}
 files = {path for path in repository_files(root) if path.is_file() and not path.is_symlink()
          and (path.relative_to(root).parts[0] in folders or path.relative_to(root).as_posix() in root_files)}
 # The independent card model is shared by Android and the Node backend.
@@ -165,6 +169,6 @@ if args.preview:
 artifacts.append(verification)
 checksums = []
 for path in artifacts:
-    checksums.append(hashlib.sha256(path.read_bytes()).hexdigest() + '  ' + path.name)
+    checksums.append(sha256_file(path) + '  ' + path.name)
     print(path.name, path.stat().st_size)
 (output / (name + '-SHA256SUMS.txt')).write_text('\n'.join(checksums) + '\n', encoding='utf-8')

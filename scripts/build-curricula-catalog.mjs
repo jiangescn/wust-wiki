@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
 import { resolve, relative, basename, extname } from 'node:path'
 import { createHash } from 'node:crypto'
+import { isSchoolSource } from './curricula-source.mjs'
 
 const root = resolve('docs/curricula')
 const publicRoot = resolve('public/files/curricula')
