@@ -1,7 +1,22 @@
-part of 'page.dart';
+import 'dart:math' as math;
 
-class _PageWidth extends StatelessWidget {
-  const _PageWidth({required this.width, required this.child});
+import 'package:flutter/material.dart';
+
+import '../archive_motion.dart';
+import '../balanced_text.dart';
+import '../blog_surface.dart';
+import '../delayed_loading.dart';
+import '../expressive.dart';
+import '../responsive_layout.dart';
+import '../wiki_glass.dart';
+import '../wiki_motion.dart';
+import '../wiki_style.dart';
+import 'details.dart';
+import 'meter.dart';
+import 'transactions.dart';
+
+class CardPageWidth extends StatelessWidget {
+  const CardPageWidth({required this.width, required this.child});
   final double width;
   final Widget child;
 
@@ -15,8 +30,8 @@ class _PageWidth extends StatelessWidget {
   );
 }
 
-class _MeterAddress extends StatelessWidget {
-  const _MeterAddress(this.reading, {required this.color});
+class MeterAddress extends StatelessWidget {
+  const MeterAddress(this.reading, {required this.color});
   final MeterSnapshot reading;
   final Color color;
 
@@ -60,8 +75,8 @@ class _MeterAddress extends StatelessWidget {
   }
 }
 
-class _Stage extends StatelessWidget {
-  const _Stage(this.message);
+class CardStage extends StatelessWidget {
+  const CardStage(this.message);
   final String message;
   @override
   Widget build(BuildContext context) => DelayedLoading(
@@ -87,8 +102,8 @@ class _Stage extends StatelessWidget {
   );
 }
 
-class _CardWarning extends StatelessWidget {
-  const _CardWarning(this.message, {this.onRetry});
+class CardWarning extends StatelessWidget {
+  const CardWarning(this.message, {this.onRetry});
   final String message;
   final VoidCallback? onRetry;
 
@@ -116,8 +131,8 @@ class _CardWarning extends StatelessWidget {
   }
 }
 
-class _Pair extends StatelessWidget {
-  const _Pair(this.label, this.value, {this.subtitle, this.inGroup = false});
+class CardPair extends StatelessWidget {
+  const CardPair(this.label, this.value, {this.subtitle, this.inGroup = false});
   final String label, value;
   final String? subtitle;
   final bool inGroup;
@@ -190,15 +205,15 @@ class _Pair extends StatelessWidget {
   }
 }
 
-class _Disclosure extends StatefulWidget {
-  const _Disclosure({required this.title, required this.child});
+class CardDisclosure extends StatefulWidget {
+  const CardDisclosure({required this.title, required this.child});
   final String title;
   final Widget child;
   @override
-  State<_Disclosure> createState() => _DisclosureState();
+  State<CardDisclosure> createState() => _DisclosureState();
 }
 
-class _DisclosureState extends State<_Disclosure> {
+class _DisclosureState extends State<CardDisclosure> {
   bool expanded = false;
   @override
   Widget build(BuildContext context) => Column(
@@ -239,7 +254,7 @@ class _DisclosureState extends State<_Disclosure> {
   );
 }
 
-String _monthLabel(DateTimeRange range) {
+String monthLabel(DateTimeRange range) {
   String month(DateTime d) => '${d.year}年${d.month}月';
   final first = month(range.start), last = month(range.end);
   return first == last ? '$first · 全部消费' : '$first 至 $last · 全部消费';
@@ -247,8 +262,8 @@ String _monthLabel(DateTimeRange range) {
 
 // Keep full dates as compact as the range shown on the statement. Leave
 // month names, day numbers, date entry and validation to Material.
-class _CardCalendar extends GregorianCalendarDelegate {
-  const _CardCalendar();
+class CardCalendar extends GregorianCalendarDelegate {
+  const CardCalendar();
 
   @override
   String formatShortDate(DateTime date, MaterialLocalizations localizations) =>
@@ -258,7 +273,7 @@ class _CardCalendar extends GregorianCalendarDelegate {
 // Flutter's range dialog reserves a start inset and an edit action, then
 // truncates only the end date. Size the header for two *full* dates, including
 // the year when crossing January. The calendar and input fonts stay untouched.
-Widget _datePickerHeader(BuildContext context, Widget? dialog) {
+Widget datePickerHeader(BuildContext context, Widget? dialog) {
   final media = MediaQuery.of(context);
   final width = media.size.width;
   final side = width < 360 ? 42.0 : 72.0;
@@ -288,8 +303,8 @@ Widget _datePickerHeader(BuildContext context, Widget? dialog) {
   );
 }
 
-class _DateFilter extends StatelessWidget {
-  const _DateFilter(this.range, {required this.onPressed});
+class CardDateFilter extends StatelessWidget {
+  const CardDateFilter(this.range, {required this.onPressed});
   final DateTimeRange range;
   final VoidCallback? onPressed;
 
@@ -316,8 +331,8 @@ class _DateFilter extends StatelessWidget {
   }
 }
 
-class _FilterFields extends StatelessWidget {
-  const _FilterFields({required this.children});
+class CardFilterFields extends StatelessWidget {
+  const CardFilterFields({required this.children});
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -337,8 +352,8 @@ class _FilterFields extends StatelessWidget {
   );
 }
 
-class _CardSegments extends StatelessWidget {
-  const _CardSegments({
+class CardSegments extends StatelessWidget {
+  const CardSegments({
     required this.labels,
     required this.selected,
     required this.onChanged,
@@ -409,11 +424,11 @@ class _CardSegments extends StatelessWidget {
   );
 }
 
-class _BillFilters extends StatelessWidget {
-  const _BillFilters({required this.selected, required this.onChanged});
+class CardBillFilters extends StatelessWidget {
+  const CardBillFilters({required this.selected, required this.onChanged});
   final CardBillType selected;
   final ValueChanged<CardBillType>? onChanged;
-  Widget build(BuildContext context) => _CardSegments(
+  Widget build(BuildContext context) => CardSegments(
     labels: [for (final type in CardBillType.values) type.label],
     selected: selected.index,
     onChanged: onChanged == null
@@ -422,8 +437,8 @@ class _BillFilters extends StatelessWidget {
   );
 }
 
-class _Select<T> extends StatelessWidget {
-  const _Select({
+class CardSelect<T> extends StatelessWidget {
+  const CardSelect({
     required this.label,
     required this.items,
     required this.name,
@@ -503,8 +518,8 @@ class _Select<T> extends StatelessWidget {
   );
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty(this.label);
+class EmptyCardRecords extends StatelessWidget {
+  const EmptyCardRecords(this.label);
   final String label;
   @override
   Widget build(BuildContext context) => Padding(
@@ -513,17 +528,17 @@ class _Empty extends StatelessWidget {
   );
 }
 
-class _TransactionList extends StatelessWidget {
-  const _TransactionList(this.items);
+class CardTransactionList extends StatelessWidget {
+  const CardTransactionList(this.items);
   final List<CardTransaction> items;
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) return const _Empty('所选范围暂无交易记录。');
+    if (items.isEmpty) return const EmptyCardRecords('所选范围暂无交易记录。');
     return ExpressiveList(
       adaptive: true,
       children: [
         for (final row in items)
-          _Pair(
+          CardPair(
             row.subject,
             row.amount == null ? '金额未知' : '${row.amount} 元',
             inGroup: true,
@@ -541,8 +556,8 @@ class _TransactionList extends StatelessWidget {
   }
 }
 
-class _Pager extends StatelessWidget {
-  const _Pager({
+class CardPager extends StatelessWidget {
+  const CardPager({
     required this.current,
     required this.hasNext,
     required this.caption,
@@ -585,8 +600,8 @@ class _Pager extends StatelessWidget {
   );
 }
 
-class _RoomChoices extends StatefulWidget {
-  const _RoomChoices({
+class RoomChoices extends StatefulWidget {
+  const RoomChoices({
     required this.choices,
     required this.enabled,
     required this.choose,
@@ -600,10 +615,10 @@ class _RoomChoices extends StatefulWidget {
   final ThemeData fieldTheme;
   final Color actionColor;
   @override
-  State<_RoomChoices> createState() => _RoomChoicesState();
+  State<RoomChoices> createState() => _RoomChoicesState();
 }
 
-class _RoomChoicesState extends State<_RoomChoices> {
+class _RoomChoicesState extends State<RoomChoices> {
   String filter = '';
   int count = 12;
   @override
@@ -633,7 +648,7 @@ class _RoomChoicesState extends State<_RoomChoices> {
             ),
           ),
         ],
-        if (shown.isEmpty) const _Empty('没有可选位置。'),
+        if (shown.isEmpty) const EmptyCardRecords('没有可选位置。'),
         LayoutBuilder(
           builder: (context, bounds) {
             final options = [

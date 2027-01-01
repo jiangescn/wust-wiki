@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'academic.dart';
+
+import 'academic/session.dart';
 import 'school_key_page.dart';
 import 'wiki_motion.dart';
 import 'wiki_page.dart';
@@ -13,7 +15,7 @@ class SchoolKeyReminder extends StatefulWidget {
     this.now = DateTime.now,
     super.key,
   });
-  final AcademicStore store;
+  final SchoolSession store;
   final Widget child;
   final bool enabled;
   final DateTime Function() now;
@@ -88,9 +90,8 @@ class _SchoolKeyReminderState extends State<SchoolKeyReminder>
         return;
       final remindAt = saved['remindAt'];
       if (remindAt is! int) return;
-      final remaining = DateTime.fromMillisecondsSinceEpoch(
-        remindAt,
-      ).difference(widget.now());
+      final remaining = DateTime.fromMillisecondsSinceEpoch(remindAt)
+          .difference(widget.now());
       if (remaining > Duration.zero) {
         _later(remaining);
       } else if (!_foreground ||

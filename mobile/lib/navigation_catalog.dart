@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'home_layout.dart';
+import 'navigation/keys.dart';
+import 'navigation/life.dart';
+import 'navigation/study.dart';
+import 'navigation/tool.dart';
 
-typedef Entry = ({String label, String path, IconData icon});
+export 'navigation/tool.dart' show Entry;
 
 enum WikiTab {
   home('首页', Icons.home_outlined),
@@ -24,54 +27,14 @@ enum WikiTab {
   final IconData icon;
 }
 
-const homeTools = <HomePanel, List<Entry>>{
-  HomePanel.study: [
-    (label: '绩点计算', path: '/tools/gpa', icon: Icons.calculate_outlined),
-    (label: '成绩查询', path: '/study/grades', icon: Icons.bar_chart_outlined),
-    (
-      label: '平均分',
-      path: '/study/course-grade-stats',
-      icon: Icons.query_stats_outlined,
-    ),
-    (label: '主修进度', path: '/study/credits', icon: Icons.fact_check_outlined),
-    (label: '培养方案', path: '/study/status', icon: Icons.school_outlined),
-    (label: '竞赛查询', path: '/tools/contests', icon: Icons.emoji_events_outlined),
-    (label: '上课时间', path: '/tools/times', icon: Icons.schedule_outlined),
-    (
-      label: '第二课堂',
-      path: '/services/second-class',
-      icon: Icons.volunteer_activism_outlined,
-    ),
-    (
-      label: '图书馆',
-      path: '/services/library',
-      icon: Icons.local_library_outlined,
-    ),
-  ],
-  HomePanel.life: [
-    (
-      label: '一卡通',
-      path: '/services/campus-card',
-      icon: Icons.credit_card_rounded,
-    ),
-    (label: '查宿舍', path: '/tools/dorm', icon: Icons.apartment_outlined),
-    (
-      label: '洗衣机',
-      path: '/services/laundry',
-      icon: Icons.local_laundry_service_outlined,
-    ),
-    (
-      label: '学校通知',
-      path: '/services/notices',
-      icon: Icons.notifications_outlined,
-    ),
-    (
-      label: '校车',
-      path: '/services/shuttle',
-      icon: Icons.directions_bus_outlined,
-    ),
-  ],
+const _groups = <HomePanel, List<ToolDefinition>>{
+  HomePanel.study: studyTools,
+  HomePanel.life: lifeTools,
 };
+final homeTools = Map<HomePanel, List<Entry>>.unmodifiable({
+  for (final group in _groups.entries)
+    group.key: List<Entry>.unmodifiable(group.value.map((tool) => tool.entry)),
+});
 
 const countdownEntry = (
   label: '考试倒计时',
@@ -89,6 +52,23 @@ const extraTools = <Entry>[
   settingsEntry,
 ];
 
+final _toolsByPath = {
+  for (final group in _groups.values)
+    for (final tool in group) tool.entry.path: tool,
+};
+
+String? schoolResourceFor(String path) => switch (path) {
+  '/study/student' => 'student',
+  '/services/captures' => 'raw-schedule',
+  _ => _toolsByPath[path]?.resource,
+};
+
+double toolHue(String path, Brightness brightness) => switch (path) {
+  '/life/nearby' => 177,
+  '/tools/countdown' => brightness == Brightness.dark ? 220 : 32,
+  _ => _toolsByPath[path]?.hue ?? 220,
+};
+
 /// Routes never share an identity with their display position. Moving a tab
 /// must not move its page state, accent override or accessibility identifier.
 class DockItem {
@@ -103,20 +83,10 @@ class DockItem {
   String get shortLabel =>
       tab?.title ??
       switch (tool?.path) {
-        '/tools/gpa' => '绩点',
-        '/study/grades' => '成绩',
-        '/study/credits' => '进度',
-        '/study/status' => '方案',
-        '/tools/contests' => '竞赛',
-        '/tools/times' => '作息',
-        '/services/second-class' => '二课',
-        '/tools/dorm' => '宿舍',
-        '/services/laundry' => '洗衣',
-        '/services/notices' => '通知',
         '/tools/countdown' => '倒计时',
         '/navigation' => '导航',
         null => '切换',
-        _ => label,
+        final path => _toolsByPath[path]?.shortLabel ?? label,
       };
   String get identifier =>
       tab == null ? 'wiki-entry-$id' : 'wiki-tab-${tab!.index}';

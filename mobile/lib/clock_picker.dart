@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'daily_timeline.dart';
-import 'home_agenda.dart';
+import 'home/schedule_agenda.dart';
 import 'home_clock.dart';
 import 'home_layout.dart';
 import 'wiki_motion.dart';

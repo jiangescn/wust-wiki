@@ -1,4 +1,4 @@
-import 'academic/models.dart';
+import 'json_types.dart';
 
 final _privateName = RegExp(
   r'password|passwd|pwd|sms.?code|verify|token|secret|验证码|密码|口令|^(?:cookie|authorization|otp|otp.?code)$',

@@ -1,11 +1,13 @@
-import 'wiki_style.dart';
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'delayed_loading.dart';
 import 'expressive.dart';
-import 'foundation/client.dart';
+import 'foundation/api.dart';
 import 'foundation/progress.dart';
 import 'wiki_motion.dart';
+import 'wiki_style.dart';
 
 class SchoolOperationStatus extends StatelessWidget {
   const SchoolOperationStatus(
@@ -71,9 +73,9 @@ class SchoolOperationStatus extends StatelessWidget {
                           height: 68,
                           margin: const EdgeInsets.only(bottom: 10),
                           decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerLow,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerLow,
                             borderRadius: BorderRadius.circular(12),
                           ),
                         )
@@ -150,9 +152,8 @@ class _RunningStatusState extends State<_RunningStatus> {
             '已等待 $elapsed',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: colors.onSurfaceVariant),
           ),
         ],
       );
@@ -215,9 +216,8 @@ class _RunningStatusState extends State<_RunningStatus> {
                     ),
                     const SizedBox(height: 3),
                     DefaultTextStyle.merge(
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.onPrimaryContainer,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.onPrimaryContainer),
                       child: Wrap(
                         spacing: 10,
                         runSpacing: 2,

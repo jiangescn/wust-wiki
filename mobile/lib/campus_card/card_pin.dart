@@ -1,9 +1,18 @@
-part of 'page.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../balanced_text.dart';
+import '../wiki_motion.dart';
+import '../wiki_style.dart';
+import 'access.dart';
 
 /// One editable value keeps hardware input, accessibility and the keypad in
 /// sync. Six independent text fields would split backspace and paste events.
-class _CardPin extends StatefulWidget {
-  const _CardPin({
+class CardPinInput extends StatefulWidget {
+  const CardPinInput({
     required this.controller,
     required this.enabled,
     required this.tones,
@@ -16,10 +25,10 @@ class _CardPin extends StatefulWidget {
   final VoidCallback onSubmit;
 
   @override
-  State<_CardPin> createState() => _CardPinState();
+  State<CardPinInput> createState() => _CardPinState();
 }
 
-class _CardPinState extends State<_CardPin> {
+class _CardPinState extends State<CardPinInput> {
   final _focus = FocusNode();
   bool _visible = false;
   ModalRoute<bool>? _sheet;
@@ -39,7 +48,7 @@ class _CardPinState extends State<_CardPin> {
   }
 
   @override
-  void didUpdateWidget(_CardPin oldWidget) {
+  void didUpdateWidget(CardPinInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled) _visible = false;
   }

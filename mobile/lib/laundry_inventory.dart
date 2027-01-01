@@ -1,5 +1,5 @@
 import 'laundry_follow.dart';
-import 'foundation/campus_parsers.dart' show compareLaundryWashers;
+import 'laundry_sort.dart';
 
 // Device names observed from public idle responses on 2026-12-10. This is
 // a positive catalog, never a numeric range or a cached status response.

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 
-import 'academic/models.dart';
+import 'json_types.dart';
 
 /// Only constructed from a redacted response. Parsed HTML, controls and
 /// normalized rows live for one result, never across pages or accounts.
@@ -190,3 +190,9 @@ void validate(Json result) {
     }
   }
 }
+
+Map<String, String> namedFields(Json row) => {
+  for (final field in records(row['fields']))
+    if (text(field['value']).isNotEmpty)
+      text(field['name']): text(field['value']),
+};

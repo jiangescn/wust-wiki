@@ -1,18 +1,20 @@
-import 'exam_schedule.dart';
-import 'countdown.dart';
-
 import 'package:flutter/material.dart';
 
-import 'academic.dart' show Lesson;
+import 'academic/models.dart';
 import 'balanced_text.dart';
 import 'blog_surface.dart';
+import 'campus_card/style_sample.dart';
 import 'campus_directory.dart';
 import 'dock_editor.dart';
+import 'exam_schedule.dart';
+import 'exams/presentation.dart';
 import 'expressive.dart';
-import 'home_agenda.dart';
+import 'home/exam_agenda.dart';
+import 'home/schedule_agenda.dart';
 import 'home_layout.dart';
 import 'home_tools.dart';
 import 'navigation_catalog.dart';
+import 'style_preview_frame.dart';
 import 'wiki_glass.dart';
 import 'wiki_style.dart';
 
@@ -207,51 +209,7 @@ class StyleExample extends StatelessWidget {
     }
     for (final panel in WalletPanel.values) {
       if (panel.area != key) continue;
-      final tones = panel.colors(
-        design,
-        c,
-        WikiStyle.classic(context) ? c.surface : c.panel,
-      );
-      final (icon, sample) = switch (panel) {
-        WalletPanel.balance => (
-          Icons.account_balance_wallet_rounded,
-          '86.50 元',
-        ),
-        WalletPanel.electricity => (Icons.bolt_rounded, '插座  25.99 元'),
-        WalletPanel.report => (Icons.insights_rounded, '支出  ¥128.00'),
-      };
-      return BlogPanel(
-        quiet: true,
-        tones: tones,
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  BalancedText(
-                    panel.title,
-                    style: text.titleMedium?.copyWith(color: tones.ink),
-                  ),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      sample,
-                      style: text.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: tones.emphasis,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(icon, color: tones.emphasis, size: 36),
-          ],
-        ),
-      );
+      return walletStyleSample(context, design, panel);
     }
     if (key == ColorZone.filters) return const _SampleFilters();
     if (key == ColorZone.campusCards) return campusSample(context);
@@ -329,7 +287,6 @@ class StyleExample extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
     final liveDock =
         (!showLayout || overview) &&
         WikiStyle.glass(context) &&
@@ -337,44 +294,11 @@ class StyleExample extends StatelessWidget {
         (area == null ||
             area == ColorZone.dock ||
             design.dock.slots.any((slot) => WikiDesign.dockZone(slot) == area));
-    return WikiStyle(
-      look: WikiStyle.of(context),
+    return StylePreviewFrame(
+      theme: theme,
       design: design,
-      child: Theme(
-        data: theme,
-        child: MediaQuery(
-          data: media.copyWith(
-            padding: EdgeInsets.zero,
-            textScaler: TextScaler.noScaling,
-            disableAnimations:
-                media.disableAnimations || design.motion == MotionChoice.off,
-          ),
-          child: HeroMode(
-            enabled: false,
-            child: Material(
-              color: theme.scaffoldBackgroundColor,
-              borderRadius: BorderRadius.circular(24),
-              clipBehavior: liveDock ? Clip.none : Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: LayoutBuilder(
-                  builder: (context, bounds) {
-                    // Keep a phone-width canvas even inside narrow pickers.
-                    // A live lens must use the same logical dimensions as its
-                    // hit region and its backdrop. Scale the clock only.
-                    if (liveDock || bounds.maxWidth >= 348)
-                      return content(context);
-                    return FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: SizedBox(width: 348, child: content(context)),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      liveDock: liveDock,
+      content: content,
     );
   }
 }

@@ -3,12 +3,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'home_layout.dart' show toolRedirects;
+import 'color_values.dart';
+import 'course_preferences.dart';
+import 'motion_preferences.dart';
+import 'navigation/keys.dart' show toolRedirects;
 import 'navigation_catalog.dart';
+import 'wallet_preferences.dart';
 
-part 'course_preferences.dart';
-part 'motion_preferences.dart';
-part 'wallet_preferences.dart';
+export 'color_values.dart';
+export 'course_preferences.dart';
+export 'motion_preferences.dart';
+export 'wallet_preferences.dart';
 
 /// Stable local preference keys. Per-tool and per-course colors inherit from
 /// their group until the user gives that item an explicit override.
@@ -102,26 +107,6 @@ enum MotionChoice {
   final String label;
 }
 
-const paletteSeeds = <int>[
-  0x2455ce,
-  0x0067ac,
-  0x007b7e,
-  0x18714b,
-  0x64782e,
-  0x745b13,
-  0xb64e13,
-  0xb22f42,
-  0xb43979,
-  0x8751ae,
-  0x5653bc,
-  0x505963,
-];
-
-String hexColor(int value) =>
-    '#${(value & 0xffffff).toRadixString(16).padLeft(6, '0').toUpperCase()}';
-Color opaque(int rgb) => Color(0xff000000 | (rgb & 0xffffff));
-int? _rgb(Object? raw) =>
-    raw is int && raw >= 0 && raw <= 0xffffff ? raw : null;
 String _id(Object key) => key is ColorZone ? key.name : key as String;
 
 double contrastRatio(Color a, Color b) {
@@ -164,8 +149,8 @@ class AreaStyle {
 
   bool get empty => accent == null && mode == SurfaceMode.normal;
   factory AreaStyle.restore(Map data) => AreaStyle(
-    accent: _rgb(data['accent']),
-    background: _rgb(data['background']),
+    accent: readRgb(data['accent']),
+    background: readRgb(data['background']),
     mode:
         SurfaceMode.values.where((v) => v.name == data['mode']).firstOrNull ??
         SurfaceMode.normal,
@@ -416,7 +401,7 @@ class WikiDesign {
         }
       }
       return WikiDesign(
-        seed: _rgb(data['seed']),
+        seed: readRgb(data['seed']),
         areas: Map.unmodifiable(<String, AreaStyle>{
           if (areas is Map)
             for (final e in areas.entries)
@@ -459,6 +444,18 @@ class WikiDesign {
     } on FormatException {
       return const WikiDesign();
     }
+  }
+}
+
+extension WalletPanelColors on WalletPanel {
+  AreaColors colors(WikiDesign design, ColorScheme scheme, Color fill) {
+    final parent = this == WalletPanel.electricity
+        ? design.style(ColorZone.lists)
+        : design.style(
+            WikiDesign.tool('/services/campus-card'),
+            parent: ColorZone.life,
+          );
+    return design.style(area).inheriting(parent).resolve(scheme, fill: fill);
   }
 }
 

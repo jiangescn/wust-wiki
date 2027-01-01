@@ -1,9 +1,21 @@
-part of 'page.dart';
+import 'package:flutter/material.dart';
 
-class _WalletEditor extends StatefulWidget {
-  const _WalletEditor({
+import '../archive_motion.dart';
+import '../area_picker.dart';
+import '../balanced_text.dart';
+import '../dashboard_edit.dart';
+import '../expressive.dart';
+import '../responsive_layout.dart';
+import '../style_preview_frame.dart';
+import '../third_party/flclash_dashboard_edit.dart';
+import '../wiki_motion.dart';
+import '../wiki_style.dart';
+import 'card_components.dart';
+import 'style_sample.dart';
+
+class WalletEditor extends StatefulWidget {
+  const WalletEditor({
     super.key,
-    required this.store,
     required this.initial,
     required this.preview,
     required this.onCancel,
@@ -11,7 +23,6 @@ class _WalletEditor extends StatefulWidget {
     required this.saving,
   });
 
-  final AcademicStore store;
   final WikiDesign initial;
   final Widget Function(WikiDesign)? preview;
   final VoidCallback onCancel;
@@ -19,10 +30,10 @@ class _WalletEditor extends StatefulWidget {
   final bool saving;
 
   @override
-  State<_WalletEditor> createState() => _WalletEditorState();
+  State<WalletEditor> createState() => _WalletEditorState();
 }
 
-class _WalletEditorState extends State<_WalletEditor>
+class _WalletEditorState extends State<WalletEditor>
     with SingleTickerProviderStateMixin {
   late WikiDesign draft = widget.initial;
   WalletLayout get layout => draft.wallet;
@@ -60,14 +71,18 @@ class _WalletEditorState extends State<_WalletEditor>
   });
 
   Future<void> paint(WalletPanel panel) async {
-    final next = await pickAreaStyle(
+    final next = await pickAreaColors(
       context,
       panel.title,
       draft.style(panel.area),
       scheme: Theme.of(context).colorScheme,
       area: panel.area,
       design: draft,
-      layout: widget.store.homeLayout,
+      preview: (design, theme) => StylePreviewFrame(
+        theme: theme,
+        design: design,
+        content: (context) => walletStyleSample(context, design, panel),
+      ),
     );
     if (mounted && next != null) {
       setState(() => draft = draft.paint(panel.area, next));
@@ -124,7 +139,7 @@ class _WalletEditorState extends State<_WalletEditor>
         ),
         body: SafeArea(
           top: false,
-          child: _PageWidth(
+          child: CardPageWidth(
             width: preview != null ? WikiPageWidth.dashboard : 760,
             child: Row(
               children: [

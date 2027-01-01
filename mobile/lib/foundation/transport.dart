@@ -2,25 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'auth_diagnostics.dart';
+import 'exception.dart';
+
+export 'exception.dart';
 
 // CAS binds its session to the client identity used by the key login.
 // Keep the established key-login agent for subsequent SSO/OTP requests too.
 const schoolHttpUserAgent = 'WustWiki SchoolKey';
-
-class FoundationException implements Exception {
-  const FoundationException(
-    this.code,
-    this.message, {
-    this.status,
-    this.details,
-  });
-  final String code, message;
-  final int? status;
-  final Map<String, dynamic>? details;
-  @override
-  String toString() => '$code: $message';
-}
 
 class SchoolResponse {
   SchoolResponse({

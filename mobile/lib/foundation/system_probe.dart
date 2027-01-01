@@ -1,7 +1,8 @@
 // Synthetic system-capability fixtures. Only reachable from the debug entry.
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import '../academic.dart';
+import '../json_types.dart';
+import '../academic/store.dart';
 import '../foundation_service_page.dart';
 import 'flutter_platform.dart';
 

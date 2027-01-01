@@ -1,15 +1,14 @@
-import 'responsive_layout.dart';
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'academic.dart';
+import 'academic/models.dart';
 import 'balanced_text.dart';
 import 'blog_surface.dart';
-import 'color_picker.dart';
 import 'course_tile.dart';
 import 'personal_schedule.dart';
+import 'responsive_layout.dart';
+import 'rgb_picker.dart';
 import 'wiki_glass.dart';
 import 'wiki_motion.dart';
 import 'wiki_style.dart';

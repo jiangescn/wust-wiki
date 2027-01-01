@@ -3,7 +3,7 @@ import 'responsive_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import 'academic.dart';
+import 'json_types.dart';
 import 'archive_motion.dart';
 import 'balanced_text.dart';
 import 'blog_surface.dart';

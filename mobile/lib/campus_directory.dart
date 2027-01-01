@@ -2,7 +2,8 @@ import 'balanced_text.dart';
 
 import 'package:flutter/material.dart';
 
-import 'academic.dart';
+import 'json_types.dart';
+import 'native_data.dart';
 import 'navigation_directory.dart';
 import 'responsive_layout.dart';
 import 'delayed_loading.dart';

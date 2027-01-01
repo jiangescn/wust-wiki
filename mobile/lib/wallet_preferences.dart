@@ -1,5 +1,3 @@
-part of 'wiki_design.dart';
-
 enum WalletPanel {
   balance('一卡通余额'),
   electricity('宿舍电费'),
@@ -8,16 +6,6 @@ enum WalletPanel {
   const WalletPanel(this.title);
   final String title;
   String get area => 'wallet:$name';
-
-  AreaColors colors(WikiDesign design, ColorScheme scheme, Color fill) {
-    final parent = this == electricity
-        ? design.style(ColorZone.lists)
-        : design.style(
-            WikiDesign.tool('/services/campus-card'),
-            parent: ColorZone.life,
-          );
-    return design.style(area).inheriting(parent).resolve(scheme, fill: fill);
-  }
 }
 
 enum WalletField {

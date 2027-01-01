@@ -1,4 +1,4 @@
-import 'academic.dart' show Json;
+import 'json_types.dart';
 import 'course_grade_stats_service.dart';
 
 typedef PersonalCourseScore = ({String score, String attempt});

@@ -1,17 +1,17 @@
-import 'responsive_layout.dart';
-import 'wiki_glass.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'academic.dart';
+import 'academic/models.dart';
+import 'academic/session.dart';
 import 'blog_surface.dart';
+import 'responsive_layout.dart';
 import 'school_operation_status.dart';
+import 'wiki_glass.dart';
 
 class SchoolKeyPage extends StatefulWidget {
   const SchoolKeyPage(this.store, {this.registerOnOpen = false, super.key});
-  final AcademicStore store;
+  final SchoolSession store;
   final bool registerOnOpen;
   @override
   State<SchoolKeyPage> createState() => _SchoolKeyPageState();

@@ -1,4 +1,16 @@
-part of 'page.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../archive_motion.dart';
+import '../balanced_text.dart';
+import '../blog_surface.dart';
+import '../delayed_loading.dart';
+import '../responsive_layout.dart';
+import '../wiki_style.dart';
+import 'card_components.dart';
+import 'report.dart';
+import 'report_charts.dart';
 
 /// Keep the trend header the same height. Fast reads never replace its count
 /// with a spinner. A long query names the target without relabelling old data.
@@ -30,8 +42,8 @@ class _ReportStatus extends StatelessWidget {
   }
 }
 
-class _ReportBoard extends StatefulWidget {
-  const _ReportBoard({
+class ReportBoard extends StatefulWidget {
+  const ReportBoard({
     this.preview = false,
     this.layout,
     this.balance,
@@ -64,10 +76,10 @@ class _ReportBoard extends StatefulWidget {
   final VoidCallback onPick, onRefresh, onCompare;
 
   @override
-  State<_ReportBoard> createState() => _ReportBoardState();
+  State<ReportBoard> createState() => _ReportBoardState();
 }
 
-class _ReportBoardState extends State<_ReportBoard> {
+class _ReportBoardState extends State<ReportBoard> {
   bool _income = false, _merchants = false;
   int? _selection;
   int _limit = 5;
@@ -89,7 +101,7 @@ class _ReportBoardState extends State<_ReportBoard> {
   }
 
   @override
-  void didUpdateWidget(_ReportBoard old) {
+  void didUpdateWidget(ReportBoard old) {
     super.didUpdateWidget(old);
     final next = widget.reports[widget.range];
     final keep =
@@ -159,7 +171,7 @@ class _ReportBoardState extends State<_ReportBoard> {
         ),
       ],
     );
-    final direction = _CardSegments(
+    final direction = CardSegments(
       labels: const ['支出', '收入'],
       selected: _income ? 1 : 0,
       onChanged: (i) {
@@ -170,7 +182,7 @@ class _ReportBoardState extends State<_ReportBoard> {
         });
       },
     );
-    final periods = _CardSegments(
+    final periods = CardSegments(
       labels: [for (final p in ReportPeriod.values) p.label],
       selected: widget.range.period.index,
       onChanged: _period,
@@ -282,9 +294,9 @@ class _ReportBoardState extends State<_ReportBoard> {
               if (count == 0 || _shows(WalletField.trend)) ...[
                 const SizedBox(height: 10),
                 if (count == 0)
-                  _Empty('这段时间暂无${_direction}记录。')
+                  EmptyCardRecords('这段时间暂无${_direction}记录。')
                 else
-                  _TrendChart(
+                  ReportTrendChart(
                     side: side,
                     range: _range,
                     tones: tones,
@@ -298,8 +310,8 @@ class _ReportBoardState extends State<_ReportBoard> {
     );
   }
 
-  Widget _composition(ReportSide side, List<_ReportSlice> slices) {
-    final tabs = _CardSegments(
+  Widget _composition(ReportSide side, List<ReportSlice> slices) {
+    final tabs = CardSegments(
       labels: const ['类型', '商户'],
       selected: _merchants ? 1 : 0,
       onChanged: (i) => setState(() {
@@ -333,7 +345,7 @@ class _ReportBoardState extends State<_ReportBoard> {
               },
             ),
             const SizedBox(height: 12),
-            _Breakdown(
+            ReportBreakdown(
               slices: slices,
               total: side.total,
               tones: widget.tones,
@@ -350,7 +362,7 @@ class _ReportBoardState extends State<_ReportBoard> {
     );
   }
 
-  Widget _ranking(ReportSide side, List<_ReportSlice> slices) {
+  Widget _ranking(ReportSide side, List<ReportSlice> slices) {
     final selected = _selection == null ? null : slices[_selection!];
     final entries = selected == null
         ? side.entries
@@ -402,7 +414,7 @@ class _ReportBoardState extends State<_ReportBoard> {
                       ),
                     ),
                     Expanded(
-                      child: _Pair(
+                      child: CardPair(
                         entries[i].title,
                         "${_income ? '+' : '−'}¥${_money(entries[i].fen)}",
                         subtitle: [
@@ -442,8 +454,8 @@ class _ReportBoardState extends State<_ReportBoard> {
     final outer = ArchiveMotionScope.maybeOf(context);
     final side = report ? _snapshot?.side(_income) : null;
     final slices = side == null || !_shows(WalletField.composition)
-        ? <_ReportSlice>[]
-        : _reportSlices(_merchants ? side.merchants : side.types, widget.tones);
+        ? <ReportSlice>[]
+        : reportSlices(_merchants ? side.merchants : side.types, widget.tones);
     return LayoutBuilder(
       builder: (context, bounds) {
         final width = bounds.maxWidth - 32;
@@ -507,7 +519,7 @@ class _ReportBoardState extends State<_ReportBoard> {
           firstData = blocks.length;
           if (widget.error case final error?) {
             blocks.add(
-              _CardWarning(
+              CardWarning(
                 side == null ? error : '刷新失败，保留上次结果。$error',
                 onRetry: widget.busy ? null : widget.onRefresh,
               ),
@@ -538,7 +550,7 @@ class _ReportBoardState extends State<_ReportBoard> {
               if (side.total != 0 && _shows(WalletField.composition))
                 _composition(side, slices),
               if (_shows(WalletField.comparison))
-                _Comparison(
+                ReportComparison(
                   key: ValueKey((_range.period, _range.dates)),
                   range: _range,
                   book: widget.reports,

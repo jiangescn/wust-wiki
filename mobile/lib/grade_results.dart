@@ -3,7 +3,7 @@ import 'wiki_style.dart';
 
 import 'package:flutter/material.dart';
 
-import 'academic.dart';
+import 'json_types.dart';
 import 'archive_motion.dart';
 import 'blog_surface.dart';
 import 'expressive.dart';

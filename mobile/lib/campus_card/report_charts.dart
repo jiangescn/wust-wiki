@@ -1,11 +1,24 @@
-part of 'page.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:prism_ui/line_chart.dart' as prism;
+
+import '../archive_motion.dart';
+import '../balanced_text.dart';
+import '../blog_surface.dart';
+import '../distribution_ring.dart';
+import '../wiki_motion.dart';
+import '../wiki_style.dart';
+import 'card_components.dart';
+import 'report.dart';
+import 'transactions.dart';
 
 Duration _chartDuration(BuildContext context) => WikiMotion.reduced(context)
     ? Duration.zero
     : context.design.transitions.duration(const Duration(milliseconds: 280));
 
-class _TrendChart extends StatefulWidget {
-  const _TrendChart({
+class ReportTrendChart extends StatefulWidget {
+  const ReportTrendChart({
     required this.side,
     required this.range,
     required this.tones,
@@ -16,10 +29,10 @@ class _TrendChart extends StatefulWidget {
   final AreaColors tones;
   final bool hidden;
   @override
-  State<_TrendChart> createState() => _TrendChartState();
+  State<ReportTrendChart> createState() => _TrendChartState();
 }
 
-class _TrendChartState extends State<_TrendChart> {
+class _TrendChartState extends State<ReportTrendChart> {
   late List<ReportPoint> _points;
   late int _current;
   late int _top;
@@ -31,7 +44,7 @@ class _TrendChartState extends State<_TrendChart> {
   }
 
   @override
-  void didUpdateWidget(_TrendChart old) {
+  void didUpdateWidget(ReportTrendChart old) {
     super.didUpdateWidget(old);
     if (old.side != widget.side || old.range != widget.range) _reset();
   }
@@ -275,8 +288,8 @@ class _LinePainter extends CustomPainter {
       muted != old.muted;
 }
 
-class _ReportSlice {
-  const _ReportSlice(this.name, this.fen, this.color, [this.members]);
+class ReportSlice {
+  const ReportSlice(this.name, this.fen, this.color, [this.members]);
   final String name;
   final int fen;
   final Color color;
@@ -284,16 +297,16 @@ class _ReportSlice {
   bool contains(String group) => members?.contains(group) ?? (name == group);
 }
 
-List<_ReportSlice> _reportSlices(List<ReportGroup> groups, AreaColors tones) {
+List<ReportSlice> reportSlices(List<ReportGroup> groups, AreaColors tones) {
   Color color(int i) => distributionColor(tones, i);
 
   final grouped = groups.length > 6;
   final rest = groups.skip(5);
   return [
     for (int i = 0; i < (grouped ? 5 : groups.length); i++)
-      _ReportSlice(groups[i].name, groups[i].fen, color(i)),
+      ReportSlice(groups[i].name, groups[i].fen, color(i)),
     if (grouped)
-      _ReportSlice(
+      ReportSlice(
         '其余 ${rest.length} 项',
         rest.fold<int>(0, (sum, e) => sum + e.fen),
         color(5),
@@ -302,8 +315,8 @@ List<_ReportSlice> _reportSlices(List<ReportGroup> groups, AreaColors tones) {
   ];
 }
 
-class _Breakdown extends StatelessWidget {
-  const _Breakdown({
+class ReportBreakdown extends StatelessWidget {
+  const ReportBreakdown({
     required this.slices,
     required this.total,
     required this.tones,
@@ -311,7 +324,7 @@ class _Breakdown extends StatelessWidget {
     required this.selection,
     required this.onSelect,
   });
-  final List<_ReportSlice> slices;
+  final List<ReportSlice> slices;
   final int total;
   final AreaColors tones;
   final bool hidden;
@@ -448,8 +461,8 @@ class _Breakdown extends StatelessWidget {
   );
 }
 
-class _Comparison extends StatefulWidget {
-  const _Comparison({
+class ReportComparison extends StatefulWidget {
+  const ReportComparison({
     super.key,
     required this.range,
     required this.book,
@@ -471,10 +484,10 @@ class _Comparison extends StatefulWidget {
   final ValueChanged<ReportRange> onRange;
 
   @override
-  State<_Comparison> createState() => _ComparisonState();
+  State<ReportComparison> createState() => _ComparisonState();
 }
 
-class _ComparisonState extends State<_Comparison> {
+class _ComparisonState extends State<ReportComparison> {
   bool _scheduled = false;
 
   @override
@@ -545,7 +558,7 @@ class _ComparisonState extends State<_Comparison> {
             ),
           ),
           if (widget.error case final error?)
-            _CardWarning(error, onRetry: widget.busy ? null : widget.onLoad)
+            CardWarning(error, onRetry: widget.busy ? null : widget.onLoad)
           // Auto comparisons fill the existing dashes in place. Never add a
           // transient button or loader between the chart and the ranking.
           else if (missing && !widget.auto)

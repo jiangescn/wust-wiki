@@ -1,60 +1,40 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:prism_ui/line_chart.dart' as prism;
 
-import '../academic.dart'
-    show AcademicApiException, AcademicStore, requestAcademicLogin;
+import '../academic/login.dart' show requestAcademicLogin;
+import '../academic/models.dart';
+import '../academic/query_source.dart';
 import '../archive_motion.dart';
-import '../responsive_layout.dart';
 import '../balanced_text.dart';
 import '../blog_surface.dart';
-import '../color_picker.dart';
-import '../dashboard_edit.dart';
 import '../delayed_loading.dart';
-import '../distribution_ring.dart';
-import '../third_party/flclash_dashboard_edit.dart';
 import '../expressive.dart';
-import '../home_tools.dart' show WikiToolGrid, WikiToolTile;
-import '../wiki_glass.dart';
+import '../responsive_layout.dart';
 import '../wiki_motion.dart';
 import '../wiki_style.dart';
 import 'access.dart';
-import 'client.dart';
-import 'details.dart';
+import 'card_components.dart';
+import 'card_views.dart';
+import 'connection.dart';
+import 'detail_controller.dart';
+import 'detail_view.dart';
+import 'entry.dart';
 import 'identity_adapter.dart';
-import 'models.dart';
 import 'meter.dart';
-import 'platform.dart';
-import 'remote.dart';
+import 'meter_controller.dart';
+import 'meter_panel.dart';
+import 'models.dart';
+import 'operation.dart';
 import 'report.dart';
-import 'transactions.dart';
+import 'report_actions.dart';
+import 'report_controller.dart';
+import 'report_view.dart';
+import 'view_memory.dart';
+import 'wallet.dart';
+import 'wallet_editor.dart';
 
-part 'card_views.dart';
-part 'card_components.dart';
-part 'card_pin.dart';
-part 'wallet.dart';
-part 'wallet_editor.dart';
-part 'report_actions.dart';
-part 'report_view.dart';
-part 'report_charts.dart';
-
-enum _Section {
-  dashboard('消费看板', Icons.insights_rounded),
-  trades('交易记录', Icons.receipt_long_outlined),
-  bills('分类账单', Icons.pie_chart_outline_rounded),
-  notices('通知公告', Icons.notifications_none_rounded),
-  lost('丢卡招领', Icons.find_in_page_outlined, CardInfo.lost),
-  limits('消费限额', Icons.shield_outlined, CardInfo.limits),
-  water('用水服务', Icons.water_drop_outlined, CardInfo.water);
-
-  const _Section(this.label, this.icon, [this.info]);
-  final String label;
-  final IconData icon;
-  final CardInfo? info;
-}
+export 'view_memory.dart' show CardViewMemory;
 
 class CampusCardQueryPage extends StatefulWidget {
   const CampusCardQueryPage({
@@ -70,15 +50,14 @@ class CampusCardQueryPage extends StatefulWidget {
     this.onEditing,
     super.key,
   });
-  final AcademicStore store;
+  final SchoolQuerySource store;
   final bool wallet, active;
   final CardViewMemory? memory;
   final Future<void> Function(WikiDesign)? onDesign;
   final ValueChanged<bool>? onEditing;
   final WikiPageMark? mark;
-  final Future<String> Function(AcademicStore) identity;
-  final CardAccess Function(String account, void Function(String) onStage)?
-  clientFactory;
+  final Future<String> Function(SchoolQuerySource) identity;
+  final CardClientFactory? clientFactory;
   final Future<CardAccess> Function(String token)? remoteFactory;
   @override
   State<CampusCardQueryPage> createState() => _CampusCardQueryPageState();
@@ -86,45 +65,20 @@ class CampusCardQueryPage extends StatefulWidget {
 
 class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
   final _password = TextEditingController();
-  CardAccess? _client;
-  (String, String)? _owner;
+  final _connection = CardConnection();
+  CardAccess? get _client => _connection.client;
   int _generation = 0;
-  bool _busy = false, _remember = true, _hidden = false;
-  bool _inDetail = false, _choosing = false, _schoolRequired = false;
-  String? _error, _meterError;
+  bool _busy = false, _hidden = false;
+  bool _inDetail = false, _schoolRequired = false;
+  String? _error;
   String _stage = '正在读取学校身份';
   CardProfile? _profile;
-  MeterSnapshot? _reading;
-  bool _meterLoaded = false;
-  MeterPlace? _room;
-  List<MeterPlace> _choices = [];
-  final List<MeterPlace> _path = [];
-  _Section _section = _Section.trades;
-  List<CardTradeType> _tradeTypes = [];
-  CardTradeConfig? _tradeConfig;
-  CardTradeType? _tradeType;
-  CardWallet? _wallet;
-  CardTransactionPage? _transactions;
-  List<CardSpendGroup>? _spending;
-  CardBillType _billType = CardBillType.all;
-  CardBills? _bills;
-  final _reports = ReportBook();
+  final _meters = MeterController();
+  CardSection _section = CardSection.trades;
+  final _detail = CardDetailController();
+  final _report = CardReportController();
   final _reportChanges = ValueNotifier<int>(0);
-  late ReportRange _reportRange = _currentMonth();
-  static ReportRange _currentMonth() {
-    final now = DateTime.now();
-    return ReportRange.at(ReportPeriod.month, now, now);
-  }
-
-  int _reportRevision = 0;
-  bool _reportRefresh = false, _compare = false, _reportOnly = false;
-  String? _compareError;
-  CardNotices? _notices;
-  List<CardTradeType>? _noticeTypes;
-  CardTradeType? _noticeType;
-  CardNotice? _notice;
-  bool _readingNotice = false;
-  Map<String, String>? _info;
+  bool _reportOnly = false;
   DateTimeRange _dates = _thisMonth();
 
   static DateTimeRange _thisMonth() {
@@ -143,10 +97,21 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
   @override
   void didUpdateWidget(CampusCardQueryPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(widget.store, oldWidget.store)) {
+      oldWidget.store.removeListener(_identityChanged);
+      widget.store.addListener(_identityChanged);
+      _generation++;
+      _connection.release(schoolChanged: true);
+      _clearData();
+      _busy = _schoolRequired = false;
+      _error = null;
+      if (widget.active) unawaited(_initialize());
+      return;
+    }
     if (!widget.wallet || widget.active == oldWidget.active) return;
     if (!widget.active) {
       _password.clear();
-      _reportRevision++;
+      _report.interrupt();
       _interrupted = _busy;
       return;
     }
@@ -211,10 +176,8 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
     _saving = false;
     _editWallet(false);
     if (!next.wallet.shows(WalletPanel.report) ||
-        !next.wallet.includes(WalletField.comparison) && _compare) {
-      _reportRevision++;
-      _compare = false;
-      _compareError = null;
+        !next.wallet.includes(WalletField.comparison) && _report.compare) {
+      _report.stopComparison();
     }
     if (next.wallet.visible.any((p) => !previous.shows(p))) {
       _resumePanels();
@@ -231,14 +194,12 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
     if (!widget.active ||
         _client?.authenticated != true ||
         _profile == null ||
-        _choosing ||
+        _meters.choosing ||
         _error != null)
       return;
-    final meter = _showMeter && !_meterLoaded;
+    final meter = _showMeter && !_meters.loaded;
     final report =
-        _showReport &&
-        (_reports[_reportRange] == null ||
-            _compare && _compareError == null && _interrupted);
+        _showReport && _report.needsResume(interrupted: _interrupted);
     if (!meter && !report) return;
     unawaited(
       _run((generation) async {
@@ -249,60 +210,36 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
     );
   }
 
-  (String, String) get _currentOwner =>
-      (widget.store.token, widget.store.courseOwner);
+  CardOwner get _currentOwner => (
+    revision: widget.store.accountRevision,
+    token: widget.store.token,
+    courseOwner: widget.store.courseOwner,
+  );
 
   void _clearData() {
     widget.memory?.clear();
-    _reportRange = _currentMonth();
-    _reportOnly = _compare = false;
-    _interrupted = _checkPanels = _meterLoaded = false;
-    _inDetail = _choosing = _hidden = false;
+    _report.reset();
+    _reportOnly = false;
+    _interrupted = _checkPanels = false;
+    _inDetail = _hidden = false;
     _password.clear();
     _profile = null;
-    _reading = null;
-    _room = null;
-    _meterError = null;
-    _choices = [];
-    _path.clear();
-    _tradeTypes = [];
-    _tradeConfig = null;
-    _tradeType = null;
-    _wallet = null;
-    _transactions = null;
-    _spending = null;
-    _billType = CardBillType.all;
-    _bills = null;
-    _notices = null;
-    _noticeTypes = null;
-    _noticeType = null;
-    _notice = null;
-    _readingNotice = false;
-    _info = null;
+    _meters.reset();
+    _detail.reset();
     _dates = _thisMonth();
-    _reports.clear();
-    _compareError = null;
   }
 
   void _identityChanged() {
-    final owner = _owner;
-    if (owner == null ||
-        owner == _currentOwner &&
-            (owner.$1 != 'local' || widget.store.hasLocalAccess))
+    if (!_connection.changed(
+      _currentOwner,
+      hasLocalAccess: widget.store.hasLocalAccess,
+    ))
       return;
-    final old = _client;
     _generation++;
-    _client = null;
-    _owner = null;
-    if (old is CampusCardClient) {
-      unawaited(old.logout().catchError((Object _) {}));
-    } else {
-      old?.close();
-    }
+    _connection.release(schoolChanged: true);
     if (mounted)
       setState(() {
         _clearData();
-        _remember = true;
         _busy = false;
         _schoolRequired = widget.store.needsLogin;
         _error = '学校账号已变更，请重新读取身份。';
@@ -310,7 +247,6 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
   }
 
   bool _current(int generation) => mounted && generation == _generation;
-  void _change(VoidCallback update) => setState(update);
 
   void _progress(String message) {
     if (!mounted) return;
@@ -322,23 +258,13 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
     }
   }
 
-  bool _requiresSchoolLogin(CardFailure error) => const {
-    'school_login_required',
-    'identity_required',
-    'identity_unavailable',
-    'identity_mismatch',
-    'disabled',
-    'forbidden_origin',
-    'forbidden_host',
-  }.contains(error.code);
+  CardOperation _operation(int generation) =>
+      CardOperation(_client!, () => _current(generation), _progress);
 
   void _failure(CardFailure error) {
-    if (_requiresSchoolLogin(error)) {
-      _client?.close();
-      _client = null;
-      _owner = null;
+    if (requiresSchoolLogin(error)) {
+      _connection.release();
       _schoolRequired = true;
-      _remember = true;
     }
     if (_client?.authenticated != true) _clearData();
     _error = error.message;
@@ -394,59 +320,21 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
         return;
       }
     }
-    _owner = _currentOwner;
     final memory = widget.memory;
     if (memory != null) {
       memory.bind(store);
-      _room = memory.room;
+      _meters.room = memory.room;
       _hidden = memory.hidden;
     }
-    void stage(String message) {
-      if (_current(generation)) _progress(message);
-    }
-
-    final CardAccess client;
-    if (widget.clientFactory == null && !store.hasLocalAccess) {
-      client = await (widget.remoteFactory ?? WikiCardClient.connect)(
-        store.token,
-      );
-    } else {
-      final id = await widget.identity(store);
-      if (!_current(generation)) return;
-      client =
-          widget.clientFactory?.call(id, stage) ??
-          CampusCardClient(
-            account: id,
-            platform: const AndroidCardPlatform(),
-            onStage: stage,
-          );
-    }
-    if (!_current(generation)) {
-      client.close();
-      return;
-    }
-    _client?.close();
-    _client = client;
-    var restored = false;
-    try {
-      restored = await client.restore();
-      if (_current(generation))
-        _remember = client is CampusCardClient
-            ? client.rememberByDefault
-            : client.canRemember;
-    } catch (_) {
-      if (_current(generation)) {
-        client.close();
-        _client = null;
-      }
-      rethrow;
-    }
-    if (!_current(generation)) return;
-    if (!restored && client is CampusCardClient) {
-      restored = await client.restoreRemembered();
-    }
-    // A saved card session may have expired. Keep the verified identity so
-    // the user can enter a replacement password without another school call.
+    final restored = await _connection.connect(
+      owner: _currentOwner,
+      local: store.hasLocalAccess,
+      identity: () => widget.identity(store),
+      current: () => _current(generation),
+      progress: _progress,
+      clientFactory: widget.clientFactory,
+      remoteFactory: widget.remoteFactory,
+    );
     if (restored && _current(generation)) await _refresh(generation);
   });
 
@@ -471,7 +359,10 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
     FocusScope.of(context).unfocus();
     _password.clear();
     _progress('正在登录一卡通');
-    await client.login(password, remember: client.canRemember && _remember);
+    await client.login(
+      password,
+      remember: client.canRemember && _connection.remember,
+    );
     if (_current(generation)) await _refresh(generation);
   });
 
@@ -482,89 +373,38 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
     if (!_current(generation)) return;
     setState(() {
       _profile = profile;
-      if (!widget.wallet) _reports.clear();
+      if (!widget.wallet) _report.book.clear();
     });
     if (_showMeter) await _refreshMeter(generation);
     if (widget.wallet && _current(generation) && _onBoard) {
-      _reportRefresh = true;
-      _compare = false;
-      _compareError = null;
+      _report.refresh();
       await _loadReports(generation);
     }
   }
 
   Future<void> _refreshMeter(int generation) async {
-    final client = _client!;
-    _progress('正在查询电量');
-    try {
-      final room = _room;
-      bool active() =>
+    final op = CardOperation(
+      _client!,
+      () =>
           _current(generation) &&
           _showMeter &&
-          (!widget.wallet || widget.active);
-      if (!active()) return;
-      final reading = room == null
-          ? await MeterPlace.current(client, active)
-          : await room.read(client, active);
-      if (!active()) return;
-      _meterError = null;
-      _reading = reading;
-      if (reading == null && !widget.wallet) {
-        await _chooseRoot(generation);
-      } else {
-        _choosing = false;
-        _choices = [];
-        _path.clear();
-      }
-    } on CardFailure catch (e) {
-      if (!_current(generation)) return;
-      if (!client.authenticated || _requiresSchoolLogin(e)) rethrow;
-      _reading = null;
-      _meterError = e.message;
-    }
-    _meterLoaded = true;
+          (!widget.wallet || widget.active),
+      _progress,
+    );
+    await _meters.refresh(op, selectIfMissing: !widget.wallet);
   }
 
   Future<void> _chooseRoot(int generation) => _choicesFor(generation, const []);
+
   Future<void> _choicesFor(int generation, List<MeterPlace> path) async {
-    _progress('正在读取电表位置');
-    final choices = await MeterPlace.choices(
-      _client!,
-      path.lastOrNull,
-      () => _current(generation),
-    );
-    if (!_current(generation)) return;
-    if (path.isNotEmpty &&
-        choices.length == 1 &&
-        choices.single.isCircuitPair) {
-      await _readSelection(generation, choices.single);
-      return;
-    }
-    _path
-      ..clear()
-      ..addAll(path);
-    _choices = choices;
-    _choosing = true;
-    _meterError = null;
+    await _meters.browse(_operation(generation), path);
+    if (_current(generation)) widget.memory?.room = _meters.room;
   }
 
   Future<void> _choose(MeterPlace choice) => _run((generation) async {
-    if (!choice.end) return _choicesFor(generation, [..._path, choice]);
-    await _readSelection(generation, choice);
+    await _meters.choose(_operation(generation), choice);
+    if (_current(generation)) widget.memory?.room = _meters.room;
   });
-
-  Future<void> _readSelection(int generation, MeterPlace choice) async {
-    _progress(choice.cooling == null ? '正在查询电量' : '正在查询插座和空调电费');
-    final reading = await choice.read(_client!, () => _current(generation));
-    if (!_current(generation) || reading == null) return;
-    _room = choice;
-    widget.memory?.room = choice;
-    _reading = reading;
-    _choices = [];
-    _path.clear();
-    _choosing = false;
-    _meterError = null;
-  }
 
   Future<void> _logout() async {
     if (_busy || _client == null) return;
@@ -579,11 +419,9 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
     try {
       await old.logout();
       if (!_current(generation)) return;
-      _client = null;
-      _owner = null;
+      _connection.release(alreadyClosed: true);
       _clearData();
       _busy = false;
-      _remember = true;
       await _initialize();
     } catch (_) {
       if (_current(generation))
@@ -591,8 +429,7 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
           _busy = false;
           if (!old.authenticated) {
             _clearData();
-            _client = null;
-            _owner = null;
+            _connection.release(alreadyClosed: true);
           }
           _error = '清理会话失败，请重新读取一卡通状态。';
         });
@@ -603,112 +440,71 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
   void dispose() {
     _generation++;
     widget.store.removeListener(_identityChanged);
-    _client?.close();
+    _connection.release();
     _password.clear();
     _reportChanges.dispose();
     _password.dispose();
     super.dispose();
   }
 
-  Future<void> _loadTrades(int generation, [int pageNo = 0]) async {
-    _progress('正在查询交易记录');
-    final client = _client!;
-    if (_tradeTypes.isEmpty) {
-      final types = await client.tradeTypes();
-      if (!_current(generation)) return;
-      _tradeTypes = types;
-    }
-    if (_tradeConfig == null) {
-      try {
-        final config = await client.tradeConfig();
-        if (!_current(generation)) return;
-        _tradeConfig = config;
-      } on CardFailure catch (e) {
-        if (!client.authenticated || e.code == 'rate_limited') rethrow;
-        // An unavailable subaccount list need not block standard transactions.
-      }
-    }
-    final types = _availableTypes;
-    if (!types.contains(_tradeType)) _tradeType = types.firstOrNull;
-    if (_tradeType == null)
-      throw const CardFailure('missing_types', '学校暂未提供该账户的交易分类。');
-    final page = await client.transactions(
-      type: _tradeType!,
-      wallet: _wallet,
-      from: _dates.start,
-      to: _dates.end,
-      pageNo: pageNo,
-    );
-    if (_current(generation)) _transactions = page;
-  }
-
-  List<CardTradeType> get _availableTypes =>
-      _wallet == null ? _tradeTypes : _tradeConfig?.types ?? const [];
-
-  Future<void> _loadSpending(int generation) async {
-    _progress('正在查询消费分类统计');
-    final groups = await _client!.spending(from: _dates.start, to: _dates.end);
-    if (_current(generation)) _spending = groups;
-  }
-
   Future<void> _loadSection(int generation, [int page = 0]) async {
-    final client = _client!;
+    final op = _operation(generation);
     _progress('正在读取${_section.label}');
     switch (_section) {
-      case _Section.dashboard:
+      case CardSection.dashboard:
         await _loadReports(generation);
-      case _Section.trades:
-        await _loadTrades(generation, page);
-      case _Section.bills:
-        final result = await client.bills(
-          _dates.start,
-          _dates.end,
-          _billType,
-          page,
-        );
-        if (_current(generation)) _bills = result;
-      case _Section.notices:
-        if (_noticeTypes == null) {
-          final types = await client.noticeTypes();
-          if (!_current(generation)) return;
-          _noticeTypes = types;
-        }
-        final list = await client.notices(_noticeType, page);
-        if (_current(generation)) _notices = list;
-      case _Section.lost || _Section.limits || _Section.water:
-        final result = await client.information(_section.info!);
-        if (_current(generation)) _info = result;
+      case CardSection.trades:
+        await _detail.loadTrades(op, _dates.start, _dates.end, page);
+      case CardSection.bills:
+        await _detail.loadBills(op, _dates.start, _dates.end, page);
+      case CardSection.notices:
+        await _detail.loadNotices(op, page);
+      case CardSection.lost || CardSection.limits || CardSection.water:
+        await _detail.loadInfo(op, _section.info!);
     }
   }
 
-  void _open(_Section section) {
+  Widget _details() => buildCardDetails(
+    context,
+    _detail,
+    section: _section,
+    dates: _dates,
+    insets: _insets,
+    busy: _busy,
+    visible: _inDetail,
+    hidden: _hidden,
+    stage: _stage,
+    error: _error,
+    onDates: _pickDates,
+    onSpending: () => _run(
+      (g) => _detail.loadSpending(_operation(g), _dates.start, _dates.end),
+    ),
+    onPage: (page) => _run((g) => _loadSection(g, page)),
+    onNotice: (id) => _run(
+      (g) => _detail.openNotice(
+        CardOperation(_client!, () => _current(g) && _inDetail, _progress),
+        id,
+      ),
+    ),
+  );
+
+  void _open(CardSection section) {
     if (_busy) return;
     setState(() {
       _inDetail = true;
       _section = section;
-      if (section == _Section.dashboard) {
-        final now = DateTime.now();
-        _reportRange = ReportRange.at(ReportPeriod.month, now, now);
-        _reportRevision++;
-        _reportRefresh = true;
-        _compare = false;
-        _compareError = null;
+      if (section == CardSection.dashboard) {
+        _report.refresh(currentMonth: true);
       }
-      _transactions = null;
-      _spending = null;
-      _notice = null;
-      _readingNotice = false;
-      _bills = null;
-      _notices = null;
-      _info = null;
+      _detail.changeSection();
     });
     unawaited(_run(_loadSection));
   }
 
   void _back() {
     setState(() {
-      if (_readingNotice) {
-        _readingNotice = false;
+      if (_detail.readingNotice) {
+        _detail.readingNotice = false;
       } else {
         _inDetail = false;
       }
@@ -718,17 +514,7 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
 
   Future<void> _pickDates() async {
     final generation = _generation;
-    final selected = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
-      initialDateRange: _dates,
-      helpText: '查询日期',
-      saveText: '查询',
-      confirmText: '查询',
-      calendarDelegate: const _CardCalendar(),
-      builder: _datePickerHeader,
-    );
+    final selected = await pickCardDates(context, _dates);
     if (selected == null || !_current(generation) || !_inDetail) return;
     try {
       checkTradeDates(selected.start, selected.end, 0);
@@ -739,11 +525,216 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
       return;
     }
     _dates = selected;
-    _transactions = null;
-    _spending = null;
-    _bills = null;
+    _detail.changeDates();
     await _run(_loadSection);
   }
+
+  bool get _onBoard => widget.wallet
+      ? widget.active && _showReport && _profile != null && !_meters.choosing
+      : _inDetail && _section == CardSection.dashboard;
+
+  void _requestReport(
+    ReportRange range, {
+    bool refresh = false,
+    bool compare = false,
+  }) {
+    if (!_onBoard ||
+        (compare && widget.wallet && !_layout.includes(WalletField.comparison)))
+      return;
+    final change = _report.select(
+      range,
+      refresh: refresh,
+      compare: compare,
+      retry: _error != null,
+    );
+    if (change == ReportRequest.unchanged) return;
+    _error = null;
+    if (_busy || change == ReportRequest.cached) {
+      _reportChanges.value++;
+    } else {
+      unawaited(_run(_loadReports, reportOnly: true));
+    }
+  }
+
+  Future<void> _loadReports(int generation) {
+    _interrupted = false;
+    return _report.load(
+      _operation(generation),
+      onBoard: () => _onBoard,
+      changed: () => _reportChanges.value++,
+    );
+  }
+
+  Future<void> _pickReportRange() async {
+    final generation = _generation;
+    final range = _report.range;
+    final selected = await pickCardDates(
+      context,
+      DateTimeRange(start: range.start, end: range.end),
+      report: true,
+    );
+    if (selected == null || !_current(generation) || !_onBoard) return;
+    try {
+      _requestReport(ReportRange.custom(selected.start, selected.end));
+    } on CardFailure catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Widget _previewWallet(WikiDesign draft) => _board(draft: draft);
+
+  Widget _board({WikiDesign? draft}) {
+    final layout = widget.wallet ? draft?.wallet ?? _layout : null;
+    if (layout != null && layout.visible.isEmpty) {
+      return const Center(child: BalancedText('所有板块已隐藏'));
+    }
+    final summary = ReportSummary(
+      layout?.shows(WalletPanel.balance) == true
+          ? walletBalance(
+              context,
+              profile: _profile,
+              hidden: _hidden,
+              layout: layout!,
+              tones: _walletTones(WalletPanel.balance, draft),
+            )
+          : null,
+      layout?.shows(WalletPanel.electricity) == true
+          ? ({required bool wide}) => _meter(wide: wide, draft: draft)
+          : null,
+    );
+    return ValueListenableBuilder(
+      valueListenable: _reportChanges,
+      builder: (_, _, _) => ReportBoard(
+        preview: draft != null,
+        layout: layout,
+        balance: summary.balance,
+        meter: summary.meter,
+        range: _report.range,
+        reports: _report.book,
+        tones: widget.wallet
+            ? _walletTones(WalletPanel.report, draft)
+            : _toolColors,
+        hidden: _hidden,
+        busy: _busy,
+        stage: _stage,
+        error: _error,
+        compareError: _report.compareError,
+        onRange: _requestReport,
+        onPick: _pickReportRange,
+        onRefresh: () => _requestReport(_report.range, refresh: true),
+        onCompare: () => _requestReport(_report.range, compare: true),
+      ),
+    );
+  }
+
+  Widget _walletBody() {
+    if (_profile == null || _meters.choosing) {
+      return ListView(
+        padding: _insets,
+        children: [
+          if (_error case final error?)
+            CardWarning(error, onRetry: _busy ? null : () => _run(_refresh)),
+          if (_busy) CardStage(_stage),
+          if (_meters.choosing) _meter(wide: false),
+        ],
+      );
+    }
+    if (_layout.visible.isEmpty) {
+      return const Center(child: BalancedText('点右上角的编辑图标添加板块'));
+    }
+    return _board();
+  }
+
+  AreaColors _walletTones(WalletPanel panel, [WikiDesign? draft]) {
+    final c = Theme.of(context).colorScheme;
+    return panel.colors(
+      draft ?? _walletDesign,
+      c,
+      WikiStyle.classic(context) ? c.surface : c.panel,
+    );
+  }
+
+  static final _tool = WikiDesign.tool('/services/campus-card');
+  EdgeInsets get _insets =>
+      EdgeInsets.fromLTRB(16, context.design.spacing(8), 16, 28);
+
+  AreaColors get _toolColors {
+    final colors = Theme.of(context).colorScheme;
+    return context.design.resolve(
+      _tool,
+      colors,
+      parent: ColorZone.life,
+      fill: WikiStyle.classic(context) ? colors.surface : colors.panel,
+    );
+  }
+
+  Widget _amountVisibility(AreaColors tones) => IconButton(
+    color: tones.muted,
+    onPressed: () => setState(() {
+      _hidden = !_hidden;
+      widget.memory?.hidden = _hidden;
+    }),
+    icon: Icon(
+      _hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+    ),
+    tooltip: _hidden ? '显示金额' : '隐藏金额',
+  );
+
+  Widget _entry(CardAccess? client) => cardEntry(
+    context,
+    client,
+    loggedIn: widget.store.loggedIn,
+    localAccess: widget.store.hasLocalAccess,
+    schoolRequired: _schoolRequired,
+    tones: _toolColors,
+    insets: _insets,
+    message: _error,
+    password: _password,
+    busy: _busy,
+    remember: _connection.remember,
+    onSchoolLogin: _schoolLogin,
+    onRetry: _initialize,
+    onSubmit: _login,
+    onRemember: (v) => setState(() => _connection.remember = v),
+  );
+
+  Widget _overview() => cardOverview(
+    context,
+    inDetail: _inDetail,
+    busy: _busy,
+    hidden: _hidden,
+    tones: _toolColors,
+    insets: _insets,
+    stage: _stage,
+    profile: _profile,
+    error: _error,
+    onOpen: _open,
+    onRefresh: () => _run(_refresh),
+    buildMeter: _meter,
+    visibility: _amountVisibility,
+  );
+
+  Widget _meter({required bool wide, WikiDesign? draft}) => meterPanel(
+    context,
+    _meters,
+    wide: wide,
+    hidden: _hidden,
+    busy: _busy,
+    preview: draft != null,
+    showAddress: (draft?.wallet ?? _layout).includes(WalletField.address),
+    walletTones: widget.wallet
+        ? _walletTones(WalletPanel.electricity, draft)
+        : null,
+    onRoot: () => _run(_chooseRoot),
+    onRefresh: () => _run(_refresh),
+    onCancel: () => setState(() => _meters.choosing = false),
+    onBack: () => _run(
+      (g) => _choicesFor(g, _meters.path.sublist(0, _meters.path.length - 1)),
+    ),
+    onChoose: _choose,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -763,10 +754,12 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
         ? const SizedBox.shrink()
         : Material(
             type: MaterialType.transparency,
-            child: _PageWidth(
+            child: CardPageWidth(
               width: 520,
               child: _busy
-                  ? Center(child: SingleChildScrollView(child: _Stage(_stage)))
+                  ? Center(
+                      child: SingleChildScrollView(child: CardStage(_stage)),
+                    )
                   : _entry(client),
             ),
           );
@@ -804,9 +797,9 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
             _amountVisibility(_toolColors),
             IconButton(
               tooltip: '刷新看板',
-              onPressed: _busy && !_compare
+              onPressed: _busy && !_report.compare
                   ? null
-                  : () => _requestReport(_reportRange, refresh: true),
+                  : () => _requestReport(_report.range, refresh: true),
               icon: const Icon(Icons.refresh_rounded),
             ),
           ] else if (!widget.wallet && signedIn)
@@ -815,7 +808,7 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
               onPressed: _busy ? null : _logout,
               icon: const Icon(Icons.logout_rounded),
             ),
-          if (widget.wallet && !_choosing)
+          if (widget.wallet && !_meters.choosing)
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: IconButton(
@@ -830,7 +823,11 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
         top: false,
         // The outer Scaffold already includes the floating dock in padding.
         // Let charts scroll behind it and inset only the last list item.
-        bottom: !(widget.wallet && signedIn && _profile != null && !_choosing),
+        bottom:
+            !(widget.wallet &&
+                signedIn &&
+                _profile != null &&
+                !_meters.choosing),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -854,7 +851,9 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
                       ? showContent
                             ? ArchiveBatch(
                                 playOnMount: true,
-                                revision: _choosing ? _choices : null,
+                                revision: _meters.choosing
+                                    ? _meters.choices
+                                    : null,
                                 child: _walletBody(),
                               )
                             : gate
@@ -867,19 +866,19 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
                                   playOnMount: true,
                                   revision: (
                                     _profile,
-                                    _reading,
-                                    _choices,
+                                    _meters.reading,
+                                    _meters.choices,
                                     detail,
-                                    _choosing,
+                                    _meters.choosing,
                                   ),
                                   child: WikiSlidingPanes(
                                     showSecond: detail,
                                     keepSecond: false,
                                     first: _overview(),
-                                    second: _section == _Section.dashboard
+                                    second: _section == CardSection.dashboard
                                         ? _board()
-                                        : _PageWidth(
-                                            width: _readingNotice
+                                        : CardPageWidth(
+                                            width: _detail.readingNotice
                                                 ? 760
                                                 : WikiPageWidth.results(
                                                     context,
@@ -888,13 +887,13 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
                                             child: ArchiveBatch(
                                               revision: (
                                                 _section,
-                                                _transactions,
-                                                _spending,
-                                                _bills,
-                                                _notices,
-                                                _notice,
-                                                _info,
-                                                _readingNotice,
+                                                _detail.transactions,
+                                                _detail.spending,
+                                                _detail.bills,
+                                                _detail.notices,
+                                                _detail.notice,
+                                                _detail.info,
+                                                _detail.readingNotice,
                                               ),
                                               child: _details(),
                                             ),
@@ -927,9 +926,8 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
               editor: true,
               showSecond: _editing,
               first: page,
-              second: _WalletEditor(
+              second: WalletEditor(
                 key: ValueKey(_editorId),
-                store: widget.store,
                 initial: _walletDesign,
                 preview: showContent && _profile != null
                     ? _previewWallet

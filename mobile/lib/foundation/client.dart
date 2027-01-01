@@ -1,19 +1,18 @@
 import 'dart:async';
 
-import 'progress.dart';
 import 'academic_queries.dart';
+import 'api.dart';
 import 'auth.dart';
 import 'auth_diagnostics.dart';
 import 'campus_services.dart';
 import 'platform.dart';
+import 'progress.dart';
 import 'transport.dart';
 
-abstract interface class FoundationApi {
-  Future<Map<String, dynamic>> request(Map<String, dynamic> request);
-  void cancel();
-}
+export 'api.dart' show FoundationApi;
 
-class DartFoundationClient implements FoundationApi, FoundationProgressSource {
+class DartFoundationClient
+    implements DeviceFoundationApi, FoundationProgressSource {
   DartFoundationClient(this.platform, {SchoolAuthentication? authentication})
     : auth = authentication ?? SchoolAuthentication(platform) {
     auth.progressObserver = (event) {
@@ -54,6 +53,7 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
         _progress.update(id, message, attempt: attempt);
     };
   }
+  @override
   final FoundationPlatform platform;
   final SchoolAuthentication auth;
   final Set<SchoolTransport> _publicTransports = {};
@@ -73,48 +73,11 @@ class DartFoundationClient implements FoundationApi, FoundationProgressSource {
   final Set<Future<Map<String, dynamic>>> _requests = {};
   int _generation = 0;
   Future<Map<String, dynamic>>? _logoutOperation, _loginOperation;
-  static const academicResources = {
-    'schedule',
-    'grades',
-    'student',
-    'exams',
-    'credits',
-    'calendar',
-    'training-plan',
-    'raw-schedule',
-  };
+  static const academicResources = SchoolResources.academicResources;
+  static const campusResources = SchoolResources.campusResources;
+  static const publicHttpResources = SchoolResources.publicHttpResources;
   static bool requiresSchoolLogin(String resource) =>
-      academicResources.contains(resource) ||
-      resource.startsWith('library') ||
-      const {'shuttle', 'second-class'}.contains(resource);
-
-  static const campusResources = {
-    'notices',
-    'notice-detail',
-    'notice-file',
-    'library',
-    'library-search',
-    'library-loans',
-    'library-profile',
-    'library-fines',
-    'library-requests',
-    'library-booklist',
-    'library-booklist-books',
-    'shuttle',
-    'second-class',
-    'laundry',
-    'laundry-shops',
-    'laundry-devices',
-    'laundry-sms',
-    'laundry-login',
-    'laundry-orders',
-    'laundry-order',
-  };
-  static const publicHttpResources = {
-    'notices',
-    'notice-detail',
-    'notice-file',
-  };
+      SchoolResources.requiresSchoolLogin(resource);
 
   @override
   void cancel() {

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import '../academic.dart' show campusCardEndpoint, wikiAcademicOrigin;
+import '../service_endpoints.dart';
 import 'access.dart';
 import 'details.dart';
 import 'models.dart';

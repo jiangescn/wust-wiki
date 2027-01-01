@@ -1,4 +1,4 @@
-part of 'wiki_design.dart';
+import 'package:flutter/material.dart' show IconData, Icons;
 
 /// Persist names, not enum indices. A missing scene follows the global choice.
 /// Follow-interface remains available as an explicit choice.

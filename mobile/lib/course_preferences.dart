@@ -1,4 +1,4 @@
-part of 'wiki_design.dart';
+import 'color_values.dart' show readRgb;
 
 enum CoursePalette {
   original('原版'),
@@ -146,7 +146,7 @@ class CoursePreferences {
     final valid =
         entries is List &&
         entries.length == count &&
-        entries.every((v) => _rgb(v) != null);
+        entries.every((v) => readRgb(v) != null);
     final palette = read('palette', CoursePalette.values);
     return CoursePreferences(
       palette: palette == CoursePalette.custom && !valid
@@ -154,7 +154,7 @@ class CoursePreferences {
           : palette,
       swatches: valid ? List<int>.unmodifiable(entries) : const [],
       ink: read('ink', CourseInk.values),
-      color: _rgb(value['color']) ?? 0x2251bc,
+      color: readRgb(value['color']) ?? 0x2251bc,
       wrap: read('wrap', CourseWrap.values),
       showName: value['name'] != false,
       sections: value['sections'] == true,

@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'archive_motion.dart';
-import 'academic.dart';
+import 'academic/models.dart';
 import 'balanced_text.dart';
 import 'expressive.dart';
 import 'personal_schedule.dart';

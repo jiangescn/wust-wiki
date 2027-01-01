@@ -1,66 +1,39 @@
-import 'responsive_layout.dart';
-import 'balanced_text.dart';
-import 'wiki_style.dart';
-import 'wiki_motion.dart';
-
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'academic.dart' show AcademicStore, platform, requestAcademicLogin;
-import 'school_operation_status.dart';
+import 'academic/exam_query_source.dart';
+import 'academic/login.dart' show requestAcademicLogin;
 import 'archive_motion.dart';
+import 'balanced_text.dart';
 import 'blog_surface.dart';
-import 'expressive.dart';
 import 'delayed_loading.dart';
 import 'exam_schedule.dart';
+import 'exams/past_exams.dart';
+import 'exams/presentation.dart';
+import 'exams/reminder_editor.dart';
+import 'exams/reminders.dart';
+import 'expressive.dart';
+import 'responsive_layout.dart';
+import 'school_operation_status.dart';
+import 'wiki_style.dart';
 
-class _Exam {
-  const _Exam(this.name, this.startsAt, this.note);
-
-  factory _Exam.fromJson(Map<String, dynamic> json) => _Exam(
-    json['name'] as String,
-    DateTime.fromMillisecondsSinceEpoch(json['startsAt'] as int),
-    json['note'] as String,
-  );
-
-  final String name, note;
-  final DateTime startsAt;
-
-  Map<String, dynamic> toJson() => {
-    'name': name,
-    'startsAt': startsAt.millisecondsSinceEpoch,
-    'note': note,
-  };
-}
-
-Future<List<_Exam>> _readCountdowns() async {
-  final raw = await platform.invokeMethod<String>('loadCountdowns');
-  final records = jsonDecode(raw ?? '[]') as List<dynamic>;
-  return records
-      .map((item) => _Exam.fromJson(item as Map<String, dynamic>))
-      .toList();
-}
-
-Future<List<ScheduledExam>> readHomeCountdowns() async => [
-  for (final exam in await _readCountdowns())
-    ScheduledExam.personal(exam.name, exam.startsAt, exam.note),
-];
+export 'exams/presentation.dart' show SchoolExamRow, ExamDetails, ExamTimeBadge;
+export 'exams/reminders.dart' show readHomeCountdowns;
 
 class CountdownPage extends StatefulWidget {
   const CountdownPage({this.mark, this.store, super.key});
 
   final WikiPageMark? mark;
-  final AcademicStore? store;
+  final ExamQuerySource? store;
 
   @override
   State<CountdownPage> createState() => _CountdownPageState();
 }
 
 class _CountdownPageState extends State<CountdownPage> {
-  List<_Exam>? _exams;
+  List<PersonalExam>? _exams;
   bool _loadFailed = false, _saving = false;
   bool _querying = false;
   // Other terms are local to this screen. The home agenda always follows
@@ -202,7 +175,7 @@ class _CountdownPageState extends State<CountdownPage> {
     );
   }
 
-  Future<void> _signIn(AcademicStore store) async {
+  Future<void> _signIn(ExamQuerySource store) async {
     if (await requestAcademicLogin(context, store, localOnly: true) &&
         mounted) {
       await store.ensureExamSchedule();
@@ -235,7 +208,7 @@ class _CountdownPageState extends State<CountdownPage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final (i, part) in label.indexed)
-          _OneLine(
+          ExamSingleLine(
             ArchiveText(
               part,
               style: i == 0
@@ -299,7 +272,7 @@ class _CountdownPageState extends State<CountdownPage> {
                 const SizedBox(height: 6),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: _OneLine(
+                  child: ExamSingleLine(
                     ArchiveText(
                       date,
                       textAlign: TextAlign.end,
@@ -328,7 +301,7 @@ class _CountdownPageState extends State<CountdownPage> {
   Future<void> _load() async {
     setState(() => _loadFailed = false);
     try {
-      final exams = await _readCountdowns();
+      final exams = await readCountdowns();
       if (!mounted) return;
       setState(() => _exams = exams);
     } on Object {
@@ -336,10 +309,10 @@ class _CountdownPageState extends State<CountdownPage> {
     }
   }
 
-  Future<void> _save(List<_Exam> exams) async {
+  Future<void> _save(List<PersonalExam> exams) async {
     setState(() => _saving = true);
     try {
-      await platform.invokeMethod<void>('saveCountdowns', jsonEncode(exams));
+      await saveCountdowns(exams);
       if (mounted) setState(() => _exams = exams);
     } on PlatformException {
       if (mounted) {
@@ -351,10 +324,10 @@ class _CountdownPageState extends State<CountdownPage> {
     }
   }
 
-  Future<void> _edit({_Exam? original}) async {
-    final changed = await showDialog<_Exam>(
+  Future<void> _edit({PersonalExam? original}) async {
+    final changed = await showDialog<PersonalExam>(
       context: context,
-      builder: (_) => _ExamEditor(
+      builder: (_) => ReminderEditor(
         editing: original != null,
         name: original?.name ?? '',
         note: original?.note ?? '',
@@ -368,7 +341,7 @@ class _CountdownPageState extends State<CountdownPage> {
     ]);
   }
 
-  Future<void> _remove(_Exam exam) async {
+  Future<void> _remove(PersonalExam exam) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -410,7 +383,7 @@ class _CountdownPageState extends State<CountdownPage> {
     final schoolPast =
         school.where((exam) => exam.startsAt?.isBefore(_now) ?? false).toList()
           ..sort((a, b) => b.startsAt!.compareTo(a.startsAt!));
-    final exams = (_exams ?? const <_Exam>[])
+    final exams = (_exams ?? const <PersonalExam>[])
         .where(
           (manual) => !school.any(
             (exam) =>
@@ -500,7 +473,7 @@ class _CountdownPageState extends State<CountdownPage> {
                             SchoolExamRow(exam, now: _now),
                         ]),
                         if (schoolPast.isNotEmpty)
-                          _PastSchoolExams(
+                          PastSchoolExams(
                             key: const ValueKey('past-exams'),
                             exams: schoolPast,
                             now: _now,
@@ -546,7 +519,7 @@ class _CountdownPageState extends State<CountdownPage> {
                                 index,
                                 child: Padding(
                                   padding: const EdgeInsets.only(bottom: 8),
-                                  child: _CountdownCard(
+                                  child: ReminderCard(
                                     exam,
                                     now: _now,
                                     onEdit: _saving
@@ -568,564 +541,4 @@ class _CountdownPageState extends State<CountdownPage> {
       ),
     );
   }
-}
-
-// Let whole labels move to the next row before shrinking a single label.
-class _OneLine extends StatelessWidget {
-  const _OneLine(this.child);
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: AlignmentDirectional.centerStart,
-    child: child,
-  );
-}
-
-class _PastSchoolExams extends StatefulWidget {
-  const _PastSchoolExams({super.key, required this.exams, required this.now});
-  final List<ScheduledExam> exams;
-  final DateTime now;
-  @override
-  State<_PastSchoolExams> createState() => _PastSchoolExamsState();
-}
-
-class _PastSchoolExamsState extends State<_PastSchoolExams> {
-  final _expanded = ValueNotifier<bool?>(null);
-
-  @override
-  void dispose() {
-    _expanded.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(context.design.corner(18));
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: ValueListenableBuilder(
-        valueListenable: _expanded,
-        child: Column(
-          children: WikiResultRows.group(context, [
-            for (final exam in widget.exams)
-              SchoolExamRow(exam, now: widget.now),
-          ]),
-        ),
-        builder: (context, expanded, rows) {
-          final open = expanded == true;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                expanded: open,
-                button: true,
-                child: Material(
-                  type: MaterialType.transparency,
-                  borderRadius: radius,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    borderRadius: radius,
-                    onTap: () => _expanded.value = !open,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _OneLine(
-                                ArchiveText(
-                                  '已开考 ${widget.exams.length} 门',
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            AnimatedRotation(
-                              turns: open ? 0.5 : 0,
-                              duration: WikiMotion.reduced(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 200),
-                              curve: Curves.easeOutCubic,
-                              child: const Icon(Icons.expand_more_rounded),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              WikiSwap(
-                showSecond: open,
-                keepSecond: expanded != null,
-                first: const SizedBox.shrink(),
-                second: rows!,
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class SchoolExamRow extends StatelessWidget {
-  const SchoolExamRow(this.exam, {required this.now, super.key});
-
-  final ScheduledExam exam;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final colors = context.design.resolve(
-      ColorZone.countdown,
-      c,
-      fill: WikiStyle.classic(context) ? c.surface : c.panel,
-    );
-    final details = exam.details;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: BlogPanel(
-        SelectionArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ExamDetails(exam: exam, now: now, tones: colors),
-              if (details.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    children: [
-                      for (final part in details)
-                        _OneLine(
-                          ArchiveText(
-                            part,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.muted),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        quiet: true,
-        zone: ColorZone.countdown,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      ),
-    );
-  }
-}
-
-/// Shared by the countdown, its settings preview, and expanded home exams.
-/// The right column keeps the same edge even when a title needs multiple lines.
-class ExamDetails extends StatelessWidget {
-  const ExamDetails({
-    required this.exam,
-    required this.now,
-    required this.tones,
-    this.zone = ColorZone.countdown,
-    this.menu,
-    this.countdown,
-    super.key,
-  });
-
-  final ScheduledExam exam;
-  final DateTime now;
-  final AreaColors tones;
-  final ColorZone zone;
-  final Widget? menu, countdown;
-
-  static final _clock = RegExp(r'^\d{4}[-/]\d{1,2}[-/]\d{1,2}[\sT]+(.+)$');
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final type = theme.textTheme;
-    final start = exam.startsAt;
-    final remaining = start?.difference(now);
-    final upcoming = remaining != null && remaining > Duration.zero;
-    final timeInk = tones.accentChanged || theme.brightness == Brightness.dark
-        ? tones.emphasis
-        : tones.ink;
-    final title = BalancedText(
-      exam.name,
-      style: type.titleMedium?.copyWith(
-        color: tones.ink,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-    final info = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (menu == null)
-          title
-        else
-          Row(
-            children: [
-              Flexible(child: title),
-              menu!,
-            ],
-          ),
-        if (exam.room.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 2,
-            children: [
-              if (exam.venue.isNotEmpty)
-                BalancedText(
-                  exam.venue,
-                  style: type.bodySmall?.copyWith(color: tones.muted),
-                ),
-              if (exam.seat.isNotEmpty)
-                _OneLine(
-                  ArchiveText(
-                    exam.seat,
-                    style: type.bodySmall?.copyWith(color: tones.muted),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-    final date = exam.isPersonal
-        ? start?.toLocal()
-        : start?.toUtc().add(const Duration(hours: 8));
-    final hours = switch (date) {
-      null => exam.time.isEmpty ? '时间待公布' : exam.time,
-      _ when exam.isPersonal => _clockTime(context, date),
-      _ => _clock.firstMatch(exam.time)?.group(1) ?? exam.time,
-    };
-    final schedule = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        if (date != null)
-          _OneLine(
-            ArchiveText(
-              '${date.year}年${date.month}月${date.day}日',
-              textAlign: TextAlign.end,
-              style: type.bodySmall?.copyWith(color: tones.muted),
-            ),
-          ),
-        _OneLine(
-          ArchiveText(
-            hours,
-            textAlign: TextAlign.end,
-            style: type.labelLarge?.copyWith(
-              color: date == null ? tones.muted : timeInk,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ],
-    );
-    final badge = upcoming
-        ? countdown ??
-              ExamTimeBadge(remaining, zone: zone, manual: menu != null)
-        : menu == null
-        ? null
-        : ArchiveText(
-            '已到时间',
-            style: type.labelMedium?.copyWith(color: tones.muted),
-          );
-    final timing = Column(
-      key: const ValueKey('exam-timing'),
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (badge != null) ...[_OneLine(badge), const SizedBox(height: 5)],
-        schedule,
-      ],
-    );
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        final scale = MediaQuery.textScalerOf(context);
-        if (bounds.maxWidth < scale.scale(222)) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              info,
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerRight, child: timing),
-            ],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: info),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: scale.scale(112).clamp(0.0, bounds.maxWidth * .44),
-              child: timing,
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class ExamTimeBadge extends StatelessWidget {
-  const ExamTimeBadge(
-    this.remaining, {
-    this.zone = ColorZone.countdown,
-    this.manual = false,
-    super.key,
-  });
-  final ColorZone zone;
-  final bool manual;
-
-  final Duration remaining;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final custom = context.design.style(zone).accent;
-    final classic = WikiStyle.classic(context);
-    final fill = custom == null
-        ? ColorZone.defaultAccent(zone, colors, classic: classic)
-        : opaque(custom);
-    final ink = custom == null
-        ? ColorZone.onExamAccent(colors, classic: classic)
-        : readableInk(fill, colors.onPrimary);
-    final (count, unit) = remaining.inDays > 0
-        ? (remaining.inDays, '天')
-        : remaining.inHours > 0
-        ? (remaining.inHours, '小时')
-        : (
-            (remaining.inMilliseconds / Duration.millisecondsPerMinute).ceil(),
-            '分钟',
-          );
-    final digits = theme.textTheme.headlineSmall?.copyWith(
-      color: ink,
-      fontWeight: FontWeight.w800,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(
-          WikiStyle.classic(context) ? 12 : 22,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: manual
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ArchiveText('$count', style: digits),
-                  const SizedBox(width: 4),
-                  ArchiveText(
-                    unit,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: ink,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              )
-            : Text.rich(
-                TextSpan(
-                  text: '还有 ',
-                  children: [
-                    TextSpan(text: '$count', style: digits),
-                    TextSpan(text: ' $unit'),
-                  ],
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                softWrap: false,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: ink,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-      ),
-    );
-  }
-}
-
-String _clockTime(BuildContext context, DateTime value) =>
-    MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(value),
-      alwaysUse24HourFormat: true,
-    );
-
-String _formatTime(BuildContext context, DateTime value) =>
-    '${MaterialLocalizations.of(context).formatCompactDate(value)}  ${_clockTime(context, value)}';
-
-class _CountdownCard extends StatelessWidget {
-  const _CountdownCard(
-    this.exam, {
-    required this.now,
-    this.onEdit,
-    this.onRemove,
-  });
-
-  final _Exam exam;
-  final DateTime now;
-  final VoidCallback? onEdit, onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final tones = context.design.resolve(
-      ColorZone.countdown,
-      colors,
-      fill: WikiStyle.classic(context) ? colors.surface : colors.panel,
-    );
-    return BlogPanel(
-      InkWell(
-        onTap: onEdit,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: ExamDetails(
-            exam: ScheduledExam.personal(exam.name, exam.startsAt, exam.note),
-            now: now,
-            tones: tones,
-            menu: PopupMenuButton<String>(
-              popUpAnimationStyle: WikiMotion.menuStyle(context),
-              tooltip: '倒计时选项',
-              iconColor: tones.muted,
-              enabled: onEdit != null,
-              onSelected: (choice) =>
-                  choice == 'edit' ? onEdit?.call() : onRemove?.call(),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: ArchiveText('编辑')),
-                PopupMenuItem(value: 'remove', child: ArchiveText('删除')),
-              ],
-            ),
-          ),
-        ),
-      ),
-      zone: ColorZone.countdown,
-      quiet: true,
-      padding: EdgeInsets.zero,
-    );
-  }
-}
-
-class _ExamEditor extends StatefulWidget {
-  const _ExamEditor({
-    required this.editing,
-    required this.name,
-    required this.note,
-    this.startsAt,
-  });
-
-  final bool editing;
-  final String name, note;
-  final DateTime? startsAt;
-
-  @override
-  State<_ExamEditor> createState() => _ExamEditorState();
-}
-
-class _ExamEditorState extends State<_ExamEditor> {
-  final _form = GlobalKey<FormState>();
-  late String _name = widget.name, _note = widget.note;
-  late DateTime? _startsAt = widget.startsAt;
-  bool _missingTime = false;
-
-  Future<void> _pickTime() async {
-    FocusScope.of(context).unfocus();
-    final value = _startsAt ?? DateTime.now().add(const Duration(days: 1));
-    final day = await showDatePicker(
-      context: context,
-      initialDate: value,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100, 12, 31),
-    );
-    if (day == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(value),
-    );
-    if (time == null || !mounted) return;
-    setState(() {
-      _startsAt = DateTime(
-        day.year,
-        day.month,
-        day.day,
-        time.hour,
-        time.minute,
-      );
-      _missingTime = false;
-    });
-  }
-
-  void _submit() {
-    final valid = _form.currentState!.validate();
-    final time = _startsAt;
-    if (time == null) setState(() => _missingTime = true);
-    if (valid && time != null)
-      Navigator.pop(context, _Exam(_name.trim(), time, _note.trim()));
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: ArchiveText(widget.editing ? '编辑倒计时' : '添加倒计时'),
-    content: Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            initialValue: _name,
-            decoration: const InputDecoration(labelText: '考试科目'),
-            textInputAction: TextInputAction.next,
-            maxLength: 60,
-            onChanged: (value) => _name = value,
-            validator: (value) =>
-                value == null || value.trim().isEmpty ? '输入考试科目' : null,
-          ),
-          OutlinedButton.icon(
-            onPressed: _pickTime,
-            icon: const Icon(Icons.event_outlined),
-            label: ArchiveText(
-              _startsAt == null ? '选择考试时间' : _formatTime(context, _startsAt!),
-            ),
-          ),
-          if (_missingTime)
-            ArchiveText(
-              '选择考试时间后再保存',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          const SizedBox(height: 12),
-          TextFormField(
-            initialValue: _note,
-            decoration: const InputDecoration(labelText: '地点或备注'),
-            maxLength: 160,
-            maxLines: 2,
-            onChanged: (value) => _note = value,
-          ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const ArchiveText('取消'),
-      ),
-      FilledButton(onPressed: _submit, child: const ArchiveText('保存')),
-    ],
-  );
 }

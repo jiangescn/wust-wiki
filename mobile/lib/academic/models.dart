@@ -1,6 +1,8 @@
 import '../foundation/schedule_ranges.dart';
 
-typedef Json = Map<String, dynamic>;
+import '../json_types.dart';
+
+export '../json_types.dart' show Json;
 
 class AcademicApiException extends FormatException {
   const AcademicApiException(

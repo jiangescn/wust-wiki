@@ -1,4 +1,11 @@
-part of 'campus_parsers.dart';
+import 'package:html/dom.dart';
+import 'package:html/parser.dart' as html;
+
+import 'campus/data.dart';
+import 'campus/html_text.dart';
+
+String shuttleSignatureInput(String timestamp) =>
+    'timestamp=$timestamp,key=lianyi2019';
 
 /// A structured schedule is only returned for explicit departure times.
 /// The authenticated card can also be a text announcement, an image, or
@@ -43,9 +50,6 @@ Map<String, dynamic> readShuttleCard(String input) {
     rethrow;
   }
 }
-
-String shuttleDirection(String origin, String destination) =>
-    destination.isEmpty ? '$origin 发车' : '$origin → $destination';
 
 class _ShuttleCell {
   _ShuttleCell(this.row, this.span, this.text);
