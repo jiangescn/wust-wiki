@@ -14,6 +14,7 @@
 
 | 维护任务 | 主要修改位置 | 参考说明 |
 | --- | --- | --- |
+| 调整 Vercel 构建过滤 | [过滤脚本](../scripts/vercel-ignore.sh) · [部署配置](../vercel.json) | 与同分支上次成功部署比较。仅修改 `mobile/`、`docs/`、`.github/` 或根目录 `README.md`、`AGENTS.md` 时跳过。首次部署、同一提交重部署、历史不足时继续构建。GitHub Actions 独立运行。 |
 | 调整新 Issue 的默认负责人 | [自动指派工作流](../.github/workflows/assign-issue.yml) | 主仓库新建 Issue 时追加 `@jiangescn`，保留已有负责人。重新打开时不触发。 |
 | 修改文章正文、元数据与侧栏分类 | `content/`、`app/data/article-categories.ts`、`app/app.vue` | [手册第 4 节](./maintenance-handbook.md#4-文章导航与普通页面) · [文章目录说明](./article-directory.md) · [贡献指南](../content/contributing.md) |
 | 修改首页入口与安卓下载卡片 | `app/data/wiki.ts`、`app/pages/index.vue`、`app/components/WikiAndroidDownload.vue` | [常用修改位置](./maintenance-handbook.md#42-常用修改位置) |

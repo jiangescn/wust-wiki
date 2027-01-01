@@ -5,3 +5,4 @@
 /assets/campus-card/common.onnx binary
 /public/files/curricula/* binary
 /mobile/android/gradlew text eol=lf
+/scripts/vercel-ignore.sh text eol=lf
