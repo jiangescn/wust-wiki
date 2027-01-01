@@ -1,186 +1,87 @@
-# 后续 Agent 工作指引
+# WUST Wiki 协作与开发指引
 
-今后安卓正式版下载安装优先使用 CNB。官网短链和应用内升级按 mobile/migration/cnb-release.md 核验，保留 R2 清单和备用包。预览版仅本地交付，未经授权不公开发布。
+武科大 Wiki 是武汉科技大学的非官方校园指南。仓库里有网站、教务服务和安卓客户端。先看 `git status`，保留工作区里已有的改动，再按[维护速查](docs/maintenance-index.md)找要改的文件。功能分工见[项目架构](docs/architecture.md)，版本沿革见[安卓历史记录](mobile/HISTORY.md)。
 
-## 安卓 CNB 分发（2026-12-28）
+用中文沟通。默认在本地完成开发和验证。推送源码、单独部署和发布正式版都要得到用户明确授权，授权只适用于约定的范围。交付时说清改了什么、在哪里看、试过哪些操作，还有哪些没测。涉及移植时，说明哪些直接复用、哪些做了适配、哪些自行实现。
 
-正式签名与 R2 更新流程沿用原工作流。用户授权正式发布后，按 mobile/migration/cnb-release.md 使用 mobile/scripts/publish-cnb.py 同步至 wust-wiki/android，验证后切换官网短链。CNB 的 Git 用户名是 cnb，本机通过 Windows wincred 读取授权。不要把带跳转的 CNB 地址填进旧客户端使用的 latest.json。
+## 写文章
 
-## 安卓官网下载短链（2026-12-27）
+**新写或改写 Wiki 正文前，先读[正文组件示例](content/blog-components.md)。** 在站内打开 `/blog-components` 或 `/previews/example`，切换“组件”和“语法”对照看。按读者查找信息的方式安排内容，尽量用现有组件改善排版。
 
-本机的短链令牌保存在当前用户的 Windows 凭据管理器中。后续获授权发布时，可通过 %LOCALAPPDATA%\wust-wiki\Private\wiki_redirect_credential.py 的 read_redirect_token() 直接在进程内读取。用 --check 检查是否可用，避免打印令牌或写入项目文件。确认公开清单和两个正式 APK 验签通过后，更新 download.wust.club 的 /wiki 与 /wiki/ 共用的重定向目标，核对两条路径返回 302 并验算下载文件的 SHA-256。
+### 怎样选组件
 
-## 日常协作与验证（0.7.0）
+以新生报到指南为例，先把报到时间、地点和必带材料放在开头。接下来按读者的需要分组。
 
-先看 [贡献说明](.github/CONTRIBUTING.md)、[维护速查](docs/maintenance-index.md)和[移动端说明](mobile/README.md)。按[功能目录](docs/architecture.md#多人并行改功能)定位代码。设备状态、考试缓存与洗衣关注分在 `mobile/lib/academic/`，学校查询分在 `mobile/lib/foundation/academic/` 和 `mobile/lib/foundation/campus/`。历史记录见 [Android 版本索引](mobile/HISTORY.md)。查询结果与敏感输入处理分在 `school_service_result.dart` 和 `school_service_privacy.dart`。沿用旧调用入口，切换账号时检查过期请求和缓存。只在本机保留实验和含个人资料的样本，提交前核对跟踪清单。
+- **不同人走不同流程**。用 `::blog-tab` 分开校区或办理对象。各组都要做的事写在标签页外，免得读者来回切换。参照[入学办理](content/1.campus/4.enrollment.md)里的党团关系转接。
+- **按时间办事**。日程用 `::blog-timeline`，普通操作步骤用有序列表。分支较多时可以用 Mermaid 画流程图。
+- **容易漏看的事项**。用 `::blog-alert` 提醒截止时间、办理条件或安全风险。套餐细则、排障步骤等补充材料可放进 `::blog-folding`。重要限制要让人一眼看到。
+- **找入口、查资料**。办事链接用 `::blog-link-card`，几组并列信息可用 `::blog-card-list`，需要逐项比较时用表格。参照[学籍管理](content/2.study/5.status.md)和[住宿生活](content/1.campus/3.accommodation.md)。
+- **看图认路**。地图和截图用 `::blog-pic`，写清图中位置和操作要点，补上 `alt`。本地图片按主题放进 `public/images/`，正文从 `/images/` 引用。
 
-日常 PR 使用 [Quality](.github/workflows/quality.yml)。站点依赖版本以 `package.json` 为准。公开目录运行 `pnpm check:curricula:public`，`pnpm check:curricula` 需维护者另有采集归档。安卓预览运行 `python -I -B -X utf8 mobile/scripts/build-local-preview.py --abi both`。优先在独立构建目录生成站点，避免覆盖已有交付物。
+示例页给博客组件设置了简写。普通文章要加 `blog-` 前缀，例如把 `::tab` 写成 `::blog-tab`。保留示例里的参数、插槽和嵌套缩进。站内专用组件沿用原名，例如 `::dormitory-lookup`。下面是普通文章的标签页写法。
 
-## 安卓 0.6.32 补充（2026-12-10）
+```mdc
+::blog-tab{:tabs='["黄家湖校区", "青山校区"]'}
+#tab1
+黄家湖校区的办理地点和时段。
 
-0.6.32新增原生课程统计，入口默认在首页学习区，更多工具和校园学习分类同时保留。`mobile/lib/course_grade_stats_page.dart` 通过现有AcademicStore通知跟随课表更新，移除手动刷新；统计服务使用独立传输，不转发学校凭据。正式后端尚无captchaId字段时，从绑定当前挑战的既有验证页读取公开ID；私钥和供应商令牌仍只在服务器。
-
-洗衣总览及关注在 `mobile/lib/laundry_page.dart`，按区域、楼栋选择，不选择楼层。`laundry_inventory.dart` 仅记录确认过的名称，未返回空闲的已记录设备保留为非空闲，不推断正在运行；黄家湖58个API名称及用户确认的南4楼3号机合计59个，门店声明60台，剩余名称不猜测。南4楼1–6与南5楼六台完整名单已确认。标题单行显示楼栋，完整地点在管理信息中。
-
-恢复NDK发布符号剥离后ARM64包约28MB，保留运行库与离线资源。234项Flutter回归、静态分析通过；0.6.31已在手机核对首页入口、南4楼六台及短标题。真实统计验证码提交和课表刷新同步的验收边界见 `mobile/migration/archive/services/auto-sync-0.6.32.md`，正式发布过程另记 `mobile/migration/archive/releases/release-0.6.32.md`。
-
-## 安卓统一认证现状补充（2026-11-25，0.6.3）
-
-当前维护统一认证SSO，再为各业务维护独立Cookie；原TGT REST配置端点本次核对返回404，正式调用使用authserver受控ST签发，不把教务Cookie冒充TGT。统一认证过期才用保存密码；明确密码错误、锁定或密码过期立即停止，清除已拒绝密码并阻止自动重复提交，用户手动更新才恢复。临时失败上限仍为累计5次。
-
-统一过程状态源在mobile/lib/foundation/progress.dart，登录、教务和校园服务显示实际阶段与等待时间。完整合同见mobile/migration/api.md和mobile/migration/archive/platform/unified-0.6.3.md。已验证四项取票、图书馆和第二课堂查询；校车业务卡片解析返回invalid_schedule，不能声称校车查询已通过。0.6.1验证码统计和此前验收均须保留版本与环境边界。
-
-## 安卓 Dart 现状补充（2026-11-25）
-
-0.6.0 已将业务迁至 `mobile/lib/foundation/` 的 Dart 实现，Android 只保留系统能力；下方0.5.0的Swift构建说明属于历史记录，不是当前Flutter构建步骤。保留 `WUSTFoundation-android/Sources/` 原始快照，当前业务问题应修复Dart源码，不修改生成目录或直接改APK。
-
-0.6.0手机现场滑块失败（业务码0）已推翻“模拟器曾成功即可代表手机可用”的假设。0.6.1 修复轨迹末点精度、变速与小幅漂移、实际采样计时及短距离运动耗时下限；首次加四次登录重试限制保持。统计与同图同坐标诊断见 `mobile/migration/archive/platform/slider-0.6.1.md`，完整接口见 `mobile/migration/api.md`。成功率必须报告样本量、环境及学校业务码1计数，不把HTTP200、定位分数或匿名验证码成功等同真实账号登录／手机验收。
-
-## 安卓 0.5.0 补充（2026-11-24）
-
-`mobile/` 的四栏正式界面已接入本机 WUSTFoundation 登录与教务查询，说明见 `mobile/migration/archive/platform/foundation-integration.md`。用户已确认采用此方案，并按原库已有功能补齐入口。保留有效会话、过期用本机加密密码自动重登；首次失败后最多重试 4 次，累计 5 次失败停止。原网页/微信登录作为可选方式保留，继续调用已有后端。
-
-原始 Swift 快照保留在 `WUSTFoundation-android/Sources/`，修改适配生成器及 `Android/swift/`；不要通过改生成目录或删运行库代替源码修复。`mobile/scripts/build-foundation.sh` 生成两个架构的运行库；Flutter 入口在 `mobile/lib/local_academic.dart`。图书馆、校车和第二课堂的 TGT 授权要求须明确展示，不以教务 Cookie 冒充。
-
-`dist` 当前是指向 `.output/public` 的目录联接，`dist/android` 保存安装包。`mobile/scripts/package-android.py` 交付 APK、完整对应源码、验证记录与校验值，不包含凭据、构建缓存和签名私钥；旧包保留。重新生成静态站点前注意备份这些本地交付产物。此补充仅描述已完成的本地移动端集成，不代表上线发布。
-
-适用范围：本项目全目录。交接基线：2026-09-13。此文件记录项目约定；用户后续明确指令优先。修改前核对当前文件，不把交接记录当作实时检查结果。
-
-## 1. 用户意图与实现原则
-
-- 项目是 WUST（武汉科技大学）校园 Wiki，当前工作以参考站移植、组件拼接和必要适配为主。
-- 优先找到原项目实现，复用组件、依赖、样式和数据结构。不要为已有功能重新写一个近似版本；确实无法兼容时，说明原因，把改动限制在接口边界。
-- 保持简洁，搭建框架与入口即可，不添加大量口号、重复介绍或虚构的校园正文。
-- 页面提示使用简短、直接的陈述，禁止“未……不代表……”这类绕弯的否定句式。
-- 保留现有参考站分类、首页 14 个入口及页面路径，除非用户明确要求更换。2026-09-24 按用户要求移除“校园墙”文章及首页、顶部菜单入口。CO 导航外链已按用户要求替换为站内 `/navigation`“武科大导航”，采用现有 Wiki 风格。参考站实际是**西邮 Wiki**，不要混写为西电。
-- 西邮实验室、博客等参考名单不等于 WUST 信息；保留来源标记，不擅自改成“武科大名单”。未知联系人、地址、群号、域名、仓库等不猜测。
-- 默认完成本地开发与验证。发布、推送或部署需用户明确授权，不把实现请求自动扩展为上线。
-- 用中文沟通；交付时说明实际改动、源码入口、预览地址、已验证与未验证事项。
-
-## 2. 先读哪些文件
-
-1. `README.md`：运行方法、路由、内容状态和维护入口。
-2. `vendor/blog-v3/README.md`：完整博客组件迁移说明、适配点和验证边界。
-3. `vendor/blog-v3/migration-manifest.json`：逐组件来源与源码一致性记录。
-4. `docs/THIRD_PARTY_NOTICES.md`：来源及许可。
-5. `package.json`、`pnpm-workspace.yaml`、`nuxt.config.ts`：当前依赖、补丁和集成配置。
-6. `vendor/xupt-wiki/README.md` 及迁移清单：Coder 两页原版组件、动画和必要适配。
-
-不要先删除缓存、升级依赖或更换框架。先定位问题及现有实现。
-
-## 3. 当前实现与仍未完成的目标
-
-| 部分 | 当前情况 |
-| --- | --- |
-| 框架 | Docus 5.13.0 / Nuxt 4.5.2 / Nuxt Content 3.15.2，默认静态生成 |
-| 首页 | 保留 14 个原有入口和最近更新，末位新增安卓 App 下载卡片。卡片悬停或点按时显示下载链接和二维码 |
-| `/navigation` | 武科大导航；参考 CO 导航分组与布局，沿用 Wiki 外壳、主题、字体与卡片风格，支持 78 个入口搜索；其中“发现更多”8 组52项，在线学习6项（含“你缺失的那门计算机课”）。每项配本地 Lucide 图标；来源见 `docs/navigation-sources.md` 与 `docs/navigation-discovery-sources.md`，GPL-3.0 上游快照及适配说明见 `vendor/xupt-nav/` |
-| 校园正文 | 以框架和待补充条目为主，不能宣称 WUST 信息已经核实完整 |
-| `/coder/`、`/coder/blog` | 俱乐部复用西邮原版卡片；博客复用 blog-v3 FeedCard 悬浮友链卡片；两页均使用武科大条目 |
-| `/components` | 早期三个适配组件的演示，仍保留 |
-| `/blog-components`、`/previews/example` | 同一完整博客组件示例页；迁入原正文、27 个正文组件、BlogHeader 及相关依赖 |
-
-Coder 组件移植已在博客组件迁移后完成。运行副本在 `app/xupt/`，源码快照在 `vendor/xupt-wiki/`。`/coder/` 通过 `WustLabList.vue` 装配武科大数据并直接复用原版 LabItem、BlurCard 与 Link；`/coder/blog` 通过 `WustBlogList.vue` 装配武科大数据，自 2026-09-26 按用户要求直接复用 blog-v3 FeedCard 的渐变友链卡片与悬浮框；标题、域名、简介置于浮层，日期未知时不显示。不要恢复旧的自写翻面按钮。修改动画前核对上游 BlurCard、BlogCard 和博客列表的 TransitionGroup。
-
-参考来源：
-
-- 西邮 Wiki：<https://wiki.cooo.site/>；Coder：<https://wiki.cooo.site/coder/>、<https://wiki.cooo.site/coder/blog>。
-- 博客示例：<https://blog.zhilu.site/previews/example>。
-- 博客源码：<https://github.com/L33Z22L11/blog-v3>。
-- 已迁移提交：`f6ea97d745517feb52f0c100e89acb36f0adc12f`。上游更新时先比较差异，不直接覆盖本地适配。
-
-## 4. 文件定位
-
-| 修改对象 | 入口 |
-| --- | --- |
-| 首页入口、顶部分类 | `app/data/wiki.ts`、`app/pages/index.vue` |
-| 全部文章 | `app/pages/articles.vue` |
-| Markdown 与侧栏结构 | `content/`、`content.config.ts`、`docs/templates/article.md` |
-| Coder 页面装配 | `app/pages/coder/`、`app/components/content/CoderDirectory.vue`、`app/components/content/WustLabList.vue`、`app/components/content/WustBlogList.vue` |
-| Coder 原版组件与样式接入 | `app/xupt/`、`app/assets/xupt-coder.css`、`app/assets/xupt-variables.css` |
-| Coder 相对链接兼容 | `app/utils/coder.ts` |
-| 实验室、博客名单 | `app/data/coder/labs.json`、`app/data/coder/blog.json` |
-| 原博客组件运行副本 | `app/clarity/` |
-| 原博客源码快照 | `vendor/blog-v3/components/` 及相邻依赖目录 |
-| 完整示例正文 | `content/blog-components.md`；原文快照为 `vendor/blog-v3/example.md` |
-| 示例布局、组件映射、侧栏与许可插槽 | `app/pages/blog-components.vue` |
-| Wiki 样式 | `app/app.css` |
-| 博客样式接入 | `app/assets/blog-components.scss`、`vendor/blog-v3/styles/` |
-| 品牌、组件选项 | `app/app.config.ts`、`app/blog.config.ts` |
-| 注册、Markdown 插件、构建配置 | `nuxt.config.ts` |
-| 全局浮层、搜索、页面外壳 | `app/app.vue` |
-
-`content/` 的数字前缀用于排序，不进入 URL。`status: draft` 仍会生成页面；最近更新要求 `status: published` 且填写 `updated`。不要用今天的日期代替实际内容更新时间。
-
-文档导航在 `app/app.vue` 查询后递归添加 `exact: true`，使用 Nuxt UI 原生精确匹配。不要移除：默认非精确匹配会让 `/campus` 的“学校简介”在 `/campus/anti-fraud` 等子页同时高亮，学习/生活分类同理。`scripts/qa-navigation.cjs` 是对应浏览器回归检查，验证直接访问、栏目切换和前进后退仅高亮当前文档；需要 Playwright、Edge 和 `WIKI_QA_URL` 指定的预览服务。
-
-文章右侧目录在桌面固定于页头下方，长目录由外层侧栏内部滚动并隐藏滚动条；不要恢复嵌套滚动容器。`app/plugins/anchor-scroll.client.ts` 使用 Nuxt 的 `scrollBehaviorType` 实现平滑锚点定位，并响应减少动态效果偏好。组件示例目录使用 `NuxtLink` 接入相同行为。
-
-## 5. 博客组件的接入约定
-
-- 普通文档正文现由 `app/pages/[[lang]]/[...slug].vue` 接入博客渲染。该文件复用 Docus 5.13.0 页面外壳，仅调整正文及本地类型/查询键；升级 Docus 时对照上游。共享基础 Markdown 映射在 `app/utils/blog-prose.ts`，作用于普通正文和完整示例。正文使用 `.blog-components .article.md-tech`、关闭默认 Prose 映射并保留段落和标题组件。不要恢复为裸 ContentRenderer，否则会回到 Docus 默认排版。
-
-- `vendor/blog-v3/` 的组件和示例快照用于追溯，实际修改运行副本 `app/clarity/`。样式和 Markdown 插件部分直接从 vendor 使用，并非整个 vendor 都是只读快照；适配范围见其 README。
-- 27 个正文组件通过 `nuxt.config.ts` 显式注册，名称带 `Blog` 前缀。普通 Markdown 使用 `::blog-tab`、`::blog-pic` 等，参数和插槽以原组件与完整示例为准。
-- 完整示例页专门映射 `::tab`、`::pic` 等原名称，并映射链接、行内代码、代码块和表格。不要误认为全站自动拥有同样的 Markdown 映射。
-- 示例页保留段落组件与标题锚点，正文关闭默认 Prose 映射，避免 Docus 表格等样式覆盖原博客样式。Chat、Timeline 依赖段落插槽结构，修改渲染方式时必须回归验证。
-- 原文章与可复用样式作用于 `.blog-components` 范围，正文使用 `.article.md-tech`。迁入其他文档时核对实际容器和样式覆盖；仅注册组件不能保证外观完全一致。
-- 样式范围必须使用 `:where(.blog-components)`，避免前缀提高优先级后覆盖原组件的图片高度和代码块行号留白。KaTeX CSS 版本须与 rehype-katex 实际渲染版本一致，当前为 0.16.47；不一致会使分数等公式重叠。对应布局回归脚本为 `scripts/qa-blog-layout.cjs`。
-- 当前 27 个正文组件中，25 个保持源文件原样；FeedCard/FeedGroup 改类型导入路径，FeedCard 另将日期设为可选并条件渲染。改动后同步更新迁移清单，不继续沿用过期的一致性声明。
-- BlogHeader 使用 `useBlogComponentConfig` 隔离博客与 Docus 的 header 配置。
-- `BlogInlineCodeBridge.vue` 将当前 Content 版本的行内代码插槽转换为原组件的 `code` 属性；不要删掉后只检查构建成功，需查看行内代码是否真正显示。
-- `rehype-meta-slots` 提取侧栏和许可内容，由示例页显式渲染；保留具名插槽。
-- Mermaid、ABC 乐谱、KaTeX、Shiki、Tippy 与灯箱使用原项目库和插件；保留按需加载、深色模式重绘及浮层挂载。
-- Shiki 远程模块导入已通过 alias 指向本地包；新增图标时检查客户端图标集合，不依赖碰巧可用的远程加载。
-- 保留 `patches/` 及 `pnpm-workspace.yaml` 中的 Docus、plain-shiki 补丁与 Content 版本统一配置。升级时复核上游是否已修复。
-- 原源码可保留作者说明。代码 MIT、示例正文自述 CC0；字体、外部素材及其他文章不因此自动获得相同许可。
-
-## 6. 开发与验证
-
-环境以 `package.json` 为准：Node.js `>=26.14.0 <27`，pnpm `12.26.0`。2026-12-08 在 Windows 环境完成冻结锁文件安装、SQLite 读写、97 项 Node 回归、类型检查和静态生成验证；业务依赖版本保持原锁定值。PowerShell 中在项目根目录运行：
-
-```powershell
-pnpm install --frozen-lockfile
-pnpm dev
+#tab2
+青山校区的办理地点和时段。
+::
 ```
 
-采用终端实际输出的地址。开发服务支持热更新；静态预览不会随着源码修改自动重新生成。不要假设旧会话的 4178 端口仍有服务。若端口无法绑定，检查占用和 Windows 排除端口，选择可用端口，不直接改系统保留范围。
+### 核实资料，再加入目录
 
-代码、样式或依赖变更后，执行与改动相关的检查：
+- 写清适用校区、年级和时间。学籍、收费、培养要求优先引用学校或学院的通知，在相关段落旁附原文链接和日期。个人经验注明时间和地点。查不到的资料留空或标“待核实”。群聊只摘录能核实的内容，联系方式须经同意方可公开。
+- 新文章从[模板](docs/templates/article.md)起稿，正文从二级标题开始。文件名的数字前缀不进入网址。按[目录说明](docs/article-directory.md)把路由加到 `app/data/article-categories.ts` 对应分组。首页快捷入口另由 `app/data/wiki.ts` 管理，保留已有入口和路径，除非用户要求调整。
+- 草稿用 `status: draft`，页面仍可直接访问，不要放入私密资料。核实后改为 `status: published`，`updated` 填实际修改日期。设置 `indexable: false` 的文章不进首页“最近更新”。
+- 运行 `pnpm check:content`，再用 `pnpm dev` 打开实际文章。检查手机和桌面的排版、深浅色、图注和长表格，点开各个标签页与折叠块。GitHub 的 Markdown 预览看不到这些组件的实际效果。
 
-```powershell
-pnpm check:content
-pnpm check:xupt
-pnpm typecheck
-pnpm generate
-$env:PORT = '4178'
-pnpm preview:static
-```
+## 改网站和教务服务
 
-静态产物为 `.output/public/`。仅文档指引修改不必重跑应用构建。不要编辑 `.nuxt/`、`.output/`、`node_modules/` 来代替源码修复。
+先找已有组件、样式和数据结构。复用前核对[第三方来源与许可](docs/THIRD_PARTY_NOTICES.md)，保留作者和出处。参考站是西邮 Wiki。引用外校名单时标明来源，不能当作武科大资料。
 
-涉及组件或页面时，至少验证相关实际交互，不能仅凭构建通过判断功能可用：
+- **正文渲染**。普通文章和示例页共用 `app/utils/blog-prose.ts`。保留 `.blog-components .article.md-tech` 容器、`:prose="false"`、段落与标题插槽和行内代码桥接。样式限定在 `:where(.blog-components)`，以免覆盖组件自身的排版。
+- **上游组件**。博客组件改 `app/clarity/`，西邮组件改 `app/xupt/`。部分样式和插件直接从 `vendor/` 加载。先查[博客移植说明](vendor/blog-v3/README.md)和[西邮移植说明](vendor/xupt-wiki/README.md)，改动后同步相应迁移清单。俱乐部沿用原版卡片，校友博客沿用 FeedCard。
+- **导航和动效**。左侧目录保留递归的 `exact: true`，确保只高亮当前页。右侧长目录只用一层滚动容器。动效要兼容系统的“减少动态效果”设置。
+- **专题资料**。改专业列表先查[填写指南](docs/major-editing-guide.md)和[来源记录](docs/major-mvp-sources.md)，区分学院办公地和上课地点。培养方案按[归档说明](docs/curricula-directory.md)处理。公开仓库用 `pnpm check:curricula:public`，有本地采集归档时再用 `pnpm check:curricula`。
 
-- 直接访问及站内跳转到 `/blog-components`、`/previews/example`；检查标题、侧栏插槽、许可及行内代码。
-- 检查标签切换、代码展开/复制、可编辑命令与撤销、灯箱开关、友链浮层、键盘反馈、表格换行。
-- 滚动至 Mermaid 和乐谱触发懒加载；检查 Mermaid 缩放与深色切换、乐谱 SVG 和播放控件。
-- 检查桌面、390px 手机视口、深浅色，区分组件内部横向滚动与整页溢出。
-- 查看浏览器运行时异常、hydration 和组件解析警告；全局变更同时回归首页、普通正文及 Coder 两页。
-- 仅 Coder 博客页可用 `?shuffle=false` 固定顺序并保留随机排序；武科大 Coder 条目按数据顺序展示。检查悬停 3D 翻面、QQ 群头像、群号复制、官网目标，以及博客淡入淡出和排序位移动画。
-- 示例里的命令是渲染/复制测试文本，不应执行这些示例命令。
+Node.js 和 pnpm 版本以 `package.json` 为准。首次安装用 `pnpm install --frozen-lockfile`。改页面、组件或共享数据后，依次运行 `pnpm check`、`pnpm typecheck`、`pnpm generate` 和 `pnpm check:site`。改教务或课表时补跑 `pnpm check:academic`、`pnpm check:schedule`。仅改维护文档时运行 `node --test scripts/documentation.test.mjs` 即可。
 
-2026-09-13 的历史验证：静态生成 108 条路由，内容检查 31 篇文档、15 个入口、44 个内部链接，类型检查及主要浏览器交互通过。这些数量不是未来必须固定的断言。
+生成站点前先检查 `dist` 的指向。若它联接到 `.output/public`，先备份 `dist/android` 中的交付物，或另选构建目录。不要手改生成文件、依赖目录或 APK。需要同时预览和构建时，用 `node scripts/dev-preview.mjs` 隔离预览缓存。
 
-博客历史浏览器测试脚本位于 `.cache/full-blog-qa.cjs`、`.cache/blog-extra-qa.cjs`，属于被忽略的临时文件，其他 checkout 可能没有。旧 `.cache/qa-coder.cjs` 针对已移除的自写版本，不再适用。原版 Coder 测试为 `scripts/qa-xupt.cjs`，通过 `WIKI_QA_URL` 指定服务地址，需要环境可解析 Playwright 且安装 Edge，未将测试浏览器加入生产依赖。`pnpm check:xupt` 则不依赖浏览器，校验迁移清单和原样动画样式。不要把本机运行时路径写成项目依赖。
+界面改动要实际操作。检查直接访问、站内跳转、前进后退、390 像素窄屏和桌面布局，留意整页横向溢出和控制台报错。改共享渲染逻辑时，复查普通文章、组件示例和受影响的 Coder 页面。浏览器脚本及专项检查见[验证矩阵](docs/maintenance-handbook.md#111-按改动选择检查)。
 
-外部资源验证须单独报告：历史灯箱自动检查替换了随机图片响应；外部图片服务可用性、外部视频实际播放、乐谱实际出声尚未验证。播放控件存在不等于已播放成功。
+## 改安卓客户端
 
-## 7. 交接与后续工作
+按[移动端说明](mobile/README.md)在相应功能目录里改代码和测试。学校业务在 `mobile/lib/foundation/`，设备状态和缓存见 `mobile/lib/academic/`，钱包与一卡通在 `mobile/lib/campus_card/`。接口细节对照[接口总册](mobile/migration/api.md)和当前 Dart 实现。
 
-左侧文档导航通过 `app/app.vue` 的导航查询携带 `status`，`app/components/docs/DocsAsideLeftBody.vue` 使用原生 link-title 插槽将非当前页草稿标题设为 `--ui-text-dimmed`。当前页仍保留正常高亮；不要移除 exact 精确匹配或把分类标题统一当作草稿。
+- 统一认证和各业务会话分开维护。统一认证过期后才用已保存的密码续登。密码错误、账号锁定或密码过期时立即停试，清除已拒绝的密码，等用户更新后再试。临时登录失败连同首次请求最多尝试五次。
+- 退出或切换账号后，旧缓存和迟到的请求都不能恢复上一人的数据。重试保留普通筛选项，密码和验证码由用户重新填写。课程统计服务不得接收学校凭据。
+- 在 `mobile/` 下运行 `flutter analyze --no-pub --no-fatal-infos lib test` 和 `flutter test --no-pub`。区分模拟数据、模拟器和真机结果。报告登录成功率时写明环境、样本量和学校业务码，不能只看 HTTP 状态。
+- 改文章、导航或工具后，先生成最新站点，再按[本地预览步骤](mobile/README.md#构建本地预览包)重建随包资源，核对 `mobile/assets/native.json` 和离线阅读效果。网站上线后，已安装的客户端仍使用随包正文。
 
-补全本科专业列表前，先读 [本科专业列表填写指南](./docs/major-editing-guide.md) 和 [专业卡片来源记录](./docs/major-mvp-sources.md)。沿用原文学院分类及原版翻面组件，保持无图标、桌面5列和背面的“所属学院”“学院地点”标签。材料学院链接按用户指定使用 `https://cl.wust.edu.cn/`。楼宇信息须查证校区与用途，不能将学院办公地点当作所有专业的上课地点。2026-09-13 已按官方招生计划补全为22个学院（部）和76张卡片；后续扩展或调整时同步原表格、数据、来源及 QA 数量断言。
+## 提交与推送
 
-完成修改后更新相应 README、迁移清单或本文件中的过期事实，保留来源与适配理由。总结使用“直接复用”“必要适配”“自行实现”的真实分类。
+从最新 `main` 建主题分支，一次提交只解决一类问题。批量移文件和改业务逻辑分开提交。提交前查看 `git status`、`git diff --cached`，运行 `git diff --cached --check`。按[隐私说明](.github/SECURITY.md)处理截图和样本。凭据、签名文件、个人数据、临时脚本和构建缓存不得入库。日志和回复里也不要贴出密钥或真实账号资料。
 
-未完成方向包括：继续补充和核实 WUST Coder 条目的学院、地点、官网与招新资料，以及博客的年级、学院、标签、GitHub、RSS 信息；博客头像优先读取主页声明的 icon，Chord 因主页没有 icon 声明暂用其默认文章图。其他文档使用完整博客组件时的逐页样式验证、外部媒体实际播放验证、正式域名与仓库配置。按用户下一次任务推进，不默认全部执行，也不为此重写现有组件。
+标题用半角冒号和空格分隔类型与中文简述，例如 `fix: 修复课表时间`、`perf(reader): 加快文章首屏显示`。范围可省，破坏性变更在冒号前加 `!`。支持 `feat`、`fix`、`perf`、`refactor`、`docs`、`chore`、`ci`、`test`、`build`、`style`、`revert`。
+
+推送前运行 `node scripts/check-commits.mjs origin/main..HEAD`。改模块依赖时补跑 `python -I -B scripts/check_coupling.py --compare origin/main`。按[协作指南](.github/CONTRIBUTING.md)向 `main` 提交 PR，说明影响范围、实测结果和哪些情况还没测。界面改动附脱敏截图，数据格式或升级流程有变化时写清兼容和回退办法。核对 [Quality](.github/workflows/quality.yml) 的提交标题、站点与离线阅读器、Flutter 三项检查。标题检查跳过合并提交，手动运行 Quality 时也会跳过。
+
+用户说“可以推送了”，只推送本次约定的源码，核对远端提交和检查结果，并说明还有哪些改动留在本地。Vercel 会按[过滤脚本](scripts/vercel-ignore.sh)判断是否构建网站。仅改 `mobile/`、`docs/`、`.github/`、根目录 `README.md` 或 `AGENTS.md` 时通常跳过。改了 `content/` 或网站代码时核对部署结果。修改仓库保护规则和改写公开历史需另行授权。
+
+**改写历史前**，确认范围和远端旧 SHA，备份并验证完整历史，另存未提交和未跟踪文件。整理旧标题时默认只动最近正式版标签之后的提交。逐条核对文件树、作者、提交者、两种时间及各自时区，保留新旧 SHA 对照。提前说明签名和协作者同步会受影响。只用绑定预期旧 SHA 的 `--force-with-lease` 更新指定分支。远端有新提交时先停下核对。推送后复查分支和发行标签。
+
+## 交付安卓安装包
+
+**预览版只在本地交付。** 生成站点后，在仓库根目录运行 `python -I -B -X utf8 mobile/scripts/build-local-preview.py --abi both`。预览版包名为 `com.wustacm.wiki.preview`，不接收正式更新。用户要求装到手机时，默认安装预览版。先核对设备、架构、包名、签名和版本码，保留数据覆盖安装，再回读版本。未经授权不卸载、不清数据、不替换正式版。
+
+**正式发布须经用户明确授权。** 按[安卓分发手册](mobile/migration/cnb-release.md)操作，普通源码推送不会发布 APK。
+
+1. 沿用正式包名 `com.wustacm.wiki` 和原签名。更新 `mobile/pubspec.yaml` 的版本名和构建号，保证版本码递增。填写 `mobile/release-notes.txt`，完成回归与必要的真机验收。
+2. 先核对远端源码和检查结果，再推送匹配的 `android-vX.Y.Z` 标签。[发布工作流](.github/workflows/android-release.yml)会签名并发布 ARM64、x86_64 两份 APK 和 R2 更新清单。手动运行该工作流只生成构建产物。
+3. 用 [verify-r2.py](mobile/scripts/verify-r2.py) 回读清单和两份安装包，核对包名、架构、版本码、签名和 SHA-256。通过后，在发布电脑上用 [publish-cnb.py](mobile/scripts/publish-cnb.py) 把同一批文件同步到 CNB 的 `wust-wiki/android`。匿名验证下载和续传后，再切换官网短链。
+4. 确认 `download.wust.club` 的 `/wiki` 和 `/wiki/` 均以 302 跳转到 CNB 的稳定 ARM64 地址，复核整包摘要和分段响应。保留 R2 的同源 `latest.json` 和备用包。在 `mobile/` 下运行 `flutter test --no-pub tests/update_cnb_live.dart`，验证两个架构的下载、断点续传和 CNB 连续三轮失败后切换到 R2 的流程。归档源码、安装包、清单、校验值和验证记录。中途失败时说明哪些步骤已经生效。
+
+只改线上更新说明时，修改 `mobile/release-notes.txt`，核实版本一致，获授权后从含新文案的提交运行 [Android update notes](.github/workflows/android-update-notes.yml)，回读 R2 清单。CNB 发行页和网站更新日志另行维护。
