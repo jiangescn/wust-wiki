@@ -8,7 +8,7 @@
 
 ### 维护总览
 
-- [协作指南](../CONTRIBUTING.md) · [安全与隐私](../SECURITY.md) · [移动端开发](../mobile/README.md)
+- [协作指南](../.github/CONTRIBUTING.md) · [安全与隐私](../.github/SECURITY.md) · [移动端开发](../mobile/README.md)
 - [数据与代码边界](./architecture.md) · [维护计划](./roadmap.md)
 
 - [维护速查](./maintenance-index.md)：常用命令、常见任务的修改入口与核心约定
@@ -29,4 +29,4 @@
 - **视觉与收录记录**：[视觉与交互调整记录](./visual-refinement.md) · [Bing 收录问题排查与修复](./bing-quality-release-2026-12-02.md)
 
 > [!NOTE]
-> 部分技术记录与调研文档按当时的开发版本写成。如果后续代码做过调整，具体行为以当前源码和根目录配置为准。第三方组件、图标与模型的许可证说明统一见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
+> 部分技术记录与调研文档按当时的开发版本写成。如果后续代码做过调整，具体行为以当前源码和根目录配置为准。第三方组件、图标与模型的许可证说明统一见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

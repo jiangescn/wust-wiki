@@ -12,7 +12,7 @@
 
 ## 日常协作与验证（0.7.0）
 
-先看 [贡献说明](CONTRIBUTING.md)、[维护速查](docs/maintenance-index.md)和[移动端说明](mobile/README.md)。设备状态、考试缓存与洗衣关注分在 `mobile/lib/academic/`。查询结果与敏感输入处理分在 `school_service_result.dart` 和 `school_service_privacy.dart`。沿用旧调用入口，切换账号时检查过期请求和缓存。只在本机保留实验和含个人资料的样本，提交前核对跟踪清单。
+先看 [贡献说明](.github/CONTRIBUTING.md)、[维护速查](docs/maintenance-index.md)和[移动端说明](mobile/README.md)。设备状态、考试缓存与洗衣关注分在 `mobile/lib/academic/`。查询结果与敏感输入处理分在 `school_service_result.dart` 和 `school_service_privacy.dart`。沿用旧调用入口，切换账号时检查过期请求和缓存。只在本机保留实验和含个人资料的样本，提交前核对跟踪清单。
 
 日常 PR 使用 [Quality](.github/workflows/quality.yml)。站点依赖版本以 `package.json` 为准。公开目录运行 `pnpm check:curricula:public`，`pnpm check:curricula` 需维护者另有采集归档。安卓预览运行 `python -I -B -X utf8 mobile/scripts/build-local-preview.py --abi both`。优先在独立构建目录生成站点，避免覆盖已有交付物。
 
@@ -62,7 +62,7 @@
 1. `README.md`：运行方法、路由、内容状态和维护入口。
 2. `vendor/blog-v3/README.md`：完整博客组件迁移说明、适配点和验证边界。
 3. `vendor/blog-v3/migration-manifest.json`：逐组件来源与源码一致性记录。
-4. `THIRD_PARTY_NOTICES.md`：来源及许可。
+4. `docs/THIRD_PARTY_NOTICES.md`：来源及许可。
 5. `package.json`、`pnpm-workspace.yaml`、`nuxt.config.ts`：当前依赖、补丁和集成配置。
 6. `vendor/xupt-wiki/README.md` 及迁移清单：Coder 两页原版组件、动画和必要适配。
 

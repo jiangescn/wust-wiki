@@ -8,7 +8,7 @@
 
 ## 来源与实现分类
 
-行为来源为仓库中的 `WUSTFoundation-android/Sources/WUSTFoundation/{Notices,Library,CampusShuttle,SecondClass,Laundry}/`，展示字段来自 `Sources/WUSTDemo/{NoticeDemo,LibraryDemo,CampusShuttleDemo,SecondClassDemo}.swift` 和 `Sources/WUSTLaundryDemo/WUSTLaundryDemo.swift`。洗衣凭据格式核对了 `Android/swift/LaundryDemoCredentialStore.swift`。移植遵循原 WUSTFoundation 模块的 AGPL-3.0 许可，随完整对应源码和原许可一并交付。上游来源及固定提交由仓库 `THIRD_PARTY_NOTICES.md` 维护。
+行为来源为仓库中的 `WUSTFoundation-android/Sources/WUSTFoundation/{Notices,Library,CampusShuttle,SecondClass,Laundry}/`，展示字段来自 `Sources/WUSTDemo/{NoticeDemo,LibraryDemo,CampusShuttleDemo,SecondClassDemo}.swift` 和 `Sources/WUSTLaundryDemo/WUSTLaundryDemo.swift`。洗衣凭据格式核对了 `Android/swift/LaundryDemoCredentialStore.swift`。移植遵循原 WUSTFoundation 模块的 AGPL-3.0 许可，随完整对应源码和原许可一并交付。上游来源及固定提交由仓库 `docs/THIRD_PARTY_NOTICES.md` 维护。
 
 | 分类 | 本次内容 |
 | --- | --- |

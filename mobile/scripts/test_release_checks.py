@@ -13,6 +13,15 @@ cnb = import_module("publish-cnb")
 r2 = import_module("verify-r2")
 
 
+class NoticeLinks(unittest.TestCase):
+    def test_notice_location_follows_release_tag(self):
+        for code, path in [(0, "THIRD_PARTY_NOTICES.md"), (128, "docs/THIRD_PARTY_NOTICES.md")]:
+            with self.subTest(path=path), patch.object(cnb.subprocess, "run") as git:
+                git.return_value.returncode = code
+                self.assertEqual(cnb.notices_path("android-v1.0.0"), path)
+                self.assertEqual(git.call_args.args[0][-1], "refs/tags/android-v1.0.0:THIRD_PARTY_NOTICES.md")
+
+
 class ShortcutChecks(unittest.TestCase):
     target = "https://cnb.cool/example/release.apk"
 

@@ -17,11 +17,11 @@
 | 文件 | 内容说明 |
 | --- | --- |
 | [README.md](../README.md) | 仓库主入口：双端界面预览、内容概览、分层贡献引导与本地构建命令 |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | 协作流程、局部检出和验证 |
-| [SECURITY.md](../SECURITY.md) | 隐私与安全问题反馈 |
+| [.github/CONTRIBUTING.md](../.github/CONTRIBUTING.md) | 协作流程、局部检出和验证 |
+| [.github/SECURITY.md](../.github/SECURITY.md) | 隐私与安全问题反馈 |
 | [PR 模板](../.github/pull_request_template.md) | 提交前检查与审阅说明 |
 | [AGENTS.md](../AGENTS.md) | 面向协作 Agent 的项目工作约定、目录定位、样式与验证约束 |
-| [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | 全站与 Android 客户端第三方代码、组件、模型、图标和地图数据的来源与许可证声明 |
+| [docs/THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | 全站与 Android 客户端第三方代码、组件、模型、图标和地图数据的来源与许可证声明 |
 | [templates/article.md](../templates/article.md) | 新增 Wiki 文章的标准 Frontmatter 与章节模板 |
 | [sources/wust-2024-freshman-guide.md](../sources/wust-2024-freshman-guide.md) | 《WUST 2024 级新生宝典》章节页码索引及站内引用位置说明 |
 | [assets/campus-card/README.md](../assets/campus-card/README.md) | 一卡通验证码本地 `ddddocr` ONNX 模型、字符表与 CTC 解码规格说明 |

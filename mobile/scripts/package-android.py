@@ -115,7 +115,7 @@ def repository_files(directory):
     ]
 
 folders = {'app', 'content', 'docs', 'vendor', 'patches', 'licenses', 'mobile', 'scripts', 'server', 'deploy', 'templates', 'tools', 'public'}
-root_files = {'README.md', 'AGENTS.md', 'THIRD_PARTY_NOTICES.md', '.gitignore', '.env.example', 'package.json',
+root_files = {'README.md', 'AGENTS.md', '.github/CONTRIBUTING.md', '.github/SECURITY.md', '.gitignore', 'package.json',
               'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'nuxt.config.ts', 'tsconfig.json', 'content.config.ts', 'blog.config.ts'}
 files = {path for path in repository_files(root) if path.is_file() and not path.is_symlink()
          and (path.relative_to(root).parts[0] in folders or path.relative_to(root).as_posix() in root_files)}
@@ -137,7 +137,7 @@ with zipfile.ZipFile(source, 'w', zipfile.ZIP_DEFLATED) as archive:
         relative = path.relative_to(root)
         if excluded.intersection(relative.parts) or path.suffix in {'.log', '.apk', '.aab', '.keystore', '.jks', '.key', '.p12', '.pfx'} or path.name == 'local.properties':
             continue
-        if path.name.startswith('.env') and path.name != '.env.example':
+        if path.name.startswith('.env'):
             continue
         if path.name == 'slider-location-isolation.png':
             continue  # Live public CAPTCHA image is a diagnosis artifact, not app source.

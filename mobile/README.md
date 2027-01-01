@@ -4,7 +4,7 @@
 
 [官网下载短链](https://download.wust.club/wiki)提供 ARM64 正式包。[CNB 发行页](https://cnb.cool/wust-wiki/android/-/releases)另提供 x86_64 包。应用内更新支持四路分段下载和断点续传，优先尝试 CNB，连续三轮失败后回到 R2。预览包使用独立包名 `com.wustacm.wiki.preview`，可与正式版并存。
 
-[版本记录](migration/release-0.7.0.md) · [旧版说明与预览记录](HISTORY.md) · [协作指南](../CONTRIBUTING.md)
+[版本记录](migration/release-0.7.0.md) · [旧版说明与预览记录](HISTORY.md) · [协作指南](../.github/CONTRIBUTING.md)
 
 [跑测试](#跑测试) · [构建本地预览包](#构建本地预览包) · [Windows 模拟器](#windows-模拟器) · [找代码](#找代码)
 
@@ -51,7 +51,7 @@
 
 ## 跑测试
 
-使用 Flutter 3.50.4。在 `mobile/` 下执行，完整仓库和[仅取移动端的检出](../CONTRIBUTING.md#只改安卓)都可以。测试自带虚构数据和平台替身。
+使用 Flutter 3.50.4。在 `mobile/` 下执行，完整仓库和[仅取移动端的检出](../.github/CONTRIBUTING.md#只改安卓)都可以。测试自带虚构数据和平台替身。
 
 ```sh
 flutter pub get --enforce-lockfile
@@ -108,4 +108,4 @@ T3 设备面板需要带 `libx264` 的 FFmpeg。在设备宿主机的 PATH 中�
 | 钱包和一卡通 | [业务目录](lib/campus_card/)、[钱包布局](lib/campus_card/wallet.dart) |
 | 本机更新与发行 | [更新器](lib/app_update.dart)、[传输层](lib/update_transport.dart)、[分段下载](lib/update_download.dart)、[正式分发](migration/cnb-release.md) |
 
-跨端改动先看[数据与代码边界](../docs/architecture.md)。正式发布使用固定证书和递增版本码，由发布工作流处理。组合移动端按 AGPL-3.0 分发，其他组件保留各自许可，参阅 [licenses](licenses/) 与[第三方声明](../THIRD_PARTY_NOTICES.md)。
+跨端改动先看[数据与代码边界](../docs/architecture.md)。正式发布使用固定证书和递增版本码，由发布工作流处理。组合移动端按 AGPL-3.0 分发，其他组件保留各自许可，参阅 [licenses](licenses/) 与[第三方声明](../docs/THIRD_PARTY_NOTICES.md)。

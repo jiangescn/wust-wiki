@@ -66,4 +66,4 @@ pnpm generate
 
 ## 许可
 
-上游代码 MIT，见本目录 LICENSE；VitePress MIT 见 `vitepress/LICENSE`。名单、参考内容及素材沿用上游相应声明，详见项目 `THIRD_PARTY_NOTICES.md`；头像权利归各自权利人。
+上游代码 MIT，见本目录 LICENSE；VitePress MIT 见 `vitepress/LICENSE`。名单、参考内容及素材沿用上游相应声明，详见项目 `docs/THIRD_PARTY_NOTICES.md`；头像权利归各自权利人。

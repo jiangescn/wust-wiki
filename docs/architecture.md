@@ -7,7 +7,7 @@
 | 来源 | 运行时使用 | 修改后怎么验证 |
 | --- | --- | --- |
 | `content/`、`app/data/` 与 `content.config.ts` | Docus / Nuxt Content 页面、侧栏与站内搜索 | `pnpm check`、`pnpm typecheck`、`pnpm generate` 后执行 `pnpm check:site` |
-| `app/clarity/`、`app/xupt/` 和 `vendor/` 中注明的共享样式、插件 | 正文组件与 Coder 页面 | 保留[上游出处](../THIRD_PARTY_NOTICES.md)，更新适配清单。验证组件交互和窄屏滚动 |
+| `app/clarity/`、`app/xupt/` 和 `vendor/` 中注明的共享样式、插件 | 正文组件与 Coder 页面 | 保留[上游出处](THIRD_PARTY_NOTICES.md)，更新适配清单。验证组件交互和窄屏滚动 |
 | `app/data/curricula.json`、`docs/curricula-public-manifest.json` | 培养方案公开目录及固定路径的附件 | `pnpm check:curricula:public` 核对来源、目录和完整摘要 |
 | 站点生成结果与结构化数据 | `mobile/scripts/build-native-data.mjs` 生成导航数据，`build-tools.mjs` 和 `build-reader.py` 打包工具与正文 | 从完整仓库构建预览，检查离线阅读、图片加载和原文入口 |
 

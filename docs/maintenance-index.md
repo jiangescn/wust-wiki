@@ -1,6 +1,6 @@
 # WUST Wiki 维护速查
 
-首次参与请看[协作指南](../CONTRIBUTING.md)、[数据与代码边界](architecture.md)和[维护计划](roadmap.md)。完整架构与排障细节见 [维护手册与项目记录](./maintenance-handbook.md)，仓库全部说明文件清单见 [文档总目录](./documentation-catalog.md)。
+首次参与请看[协作指南](../.github/CONTRIBUTING.md)、[数据与代码边界](architecture.md)和[维护计划](roadmap.md)。完整架构与排障细节见 [维护手册与项目记录](./maintenance-handbook.md)，仓库全部说明文件清单见 [文档总目录](./documentation-catalog.md)。
 
 ## 当前技术基线
 
@@ -28,12 +28,28 @@
 | 修改 Web 扫码登录、课表与成绩 | `SchoolAcademicQuery.vue`、`server/utils/academic-store.mjs` 及解析模块 | [统一认证协议](./academic-query.md) · [手册第 8 节](./maintenance-handbook.md#8-web-教务接口与会话) |
 | 运维独立课表与教务后端 | `server/schedule-service.mjs`、`deploy/schedule/`、`scripts/package-schedule-service.mjs` | [后端部署说明](./schedule-deployment.md) |
 | 修成绩、考试缓存与退出 | `mobile/lib/academic.dart`、`mobile/lib/academic/` | [数据边界](architecture.md)、[回归](../mobile/migration/release-0.7.0.md) |
-| 修校园查询表单与重试 | `mobile/lib/foundation_service_page.dart`、`school_service_result.dart`、`school_service_privacy.dart` | [隐私约定](../SECURITY.md) |
+| 修校园查询表单与重试 | `mobile/lib/foundation_service_page.dart`、`school_service_result.dart`、`school_service_privacy.dart` | [隐私约定](../.github/SECURITY.md) |
 | 修一卡通、账单或宿舍电费 | `mobile/lib/campus_card/` | [移动端说明](../mobile/README.md) |
 | 修改 Android 认证或洗衣关注 | `mobile/lib/foundation/`、`mobile/lib/academic/laundry_preferences.dart`、`mobile/lib/laundry_page.dart` | [移动端说明](../mobile/README.md) · [接口总册](../mobile/migration/api.md) |
 | 修改 Android 界面、课表或离线阅读器 | `mobile/lib/main.dart`、`week.dart`、`home_editor.dart`、`native_pages.dart` | [界面和源码入口](./maintenance-handbook.md#91-界面和源码入口) |
 | 构建与发布 Android 更新 | `mobile/scripts/`、`.github/workflows/android-release.yml` | [Android 构建与更新](./maintenance-handbook.md#10-android-构建交付与更新) |
 | 查阅演进历史与待办边界 | `docs/`、`mobile/migration/` | [变更记录](./maintenance-handbook.md#12-项目变更记录) · [差异与待办](./maintenance-handbook.md#13-文档差异与待补记录) |
+
+## 站点环境变量
+
+本地开发使用[默认配置](../nuxt.config.ts)即可。需要覆盖时，只把用到的行复制到仓库根目录的 `.env`，生产环境在部署平台设置。验证值留空时不启用对应功能。
+
+```dotenv
+NUXT_SITE_URL=https://wiki.wustacm.com
+NUXT_BING_SITE_VERIFICATION=
+NUXT_INDEXNOW_KEY=
+NUXT_PUBLIC_DORMITORY_EMBED_URL=https://dorm.wustacm.com/embed
+NUXT_PUBLIC_FOOD_API_BASE=/api/food
+# 默认沿用站点锁定版本。取消下一行的注释可跟随最新模型，设为空值可切换到本地教一楼模型。
+# NUXT_PUBLIC_CAMPUS_MANIFEST_URL=https://models.wust.club/campus/latest.json
+```
+
+宿舍查询使用嵌入页地址 `/embed`。搜索引擎验证步骤见[仓库说明](../README.md)。
 
 ## 常用开发与检查命令
 

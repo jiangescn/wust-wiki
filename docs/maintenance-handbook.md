@@ -2,7 +2,7 @@
 
 本手册汇总 WUST Wiki 的系统组成、目录职责、Web 组件接入约定、资料归档流程、教务后端、Android 客户端以及测试发版规范。日常快速查阅命令与入口请看 [维护速查](./maintenance-index.md)，仓库文档检索请看 [文档总目录](./documentation-catalog.md)。
 
-首次贡献请看[协作指南](../CONTRIBUTING.md)。账号切换、缓存失效和升级兼容见[数据与代码边界](architecture.md)。
+首次贡献请看[协作指南](../.github/CONTRIBUTING.md)。账号切换、缓存失效和升级兼容见[数据与代码边界](architecture.md)。
 
 ## 1. 项目组成与当前基线
 
@@ -157,9 +157,9 @@ status: draft
 | CO 导航（`xupt-nav`） | 复用多栏网格与卡片样式结构，改用 Vue 渲染与本地 Lucide 图标 | **GPL-3.0**（`vendor/xupt-nav/LICENSE`） |
 | 周边地图 / 三维校园 | 直接调用 MapLibre GL JS / Three.js SDK | BSD-3-Clause / MIT（黄家湖三维模型本身保留原创著作权） |
 | Android 教务与校内业务 | 参考 WUSTFoundation 协议移植为纯 Dart 实现 | **AGPL-3.0**（`mobile/licenses/AGPL-3.0.txt`，移动端整体按 AGPL-3.0 分发） |
-| Android 一卡通 OCR / 动效与高刷 | `ddddocr` 旧版 ONNX 模型。`liquid_glass_widgets`、`prism_ui`、`FlClash`、`Wenku8_Flutter` | 逐项查阅[第三方声明](../THIRD_PARTY_NOTICES.md)与[移动端许可](../mobile/licenses/) |
+| Android 一卡通 OCR / 动效与高刷 | `ddddocr` 旧版 ONNX 模型。`liquid_glass_widgets`、`prism_ui`、`FlClash`、`Wenku8_Flutter` | 逐项查阅[第三方声明](THIRD_PARTY_NOTICES.md)与[移动端许可](../mobile/licenses/) |
 
-完整第三方来源声明统一维护在根目录 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
+完整第三方来源声明统一维护在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 6. 专业、培养方案与竞赛资料维护
 

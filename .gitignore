@@ -7,7 +7,6 @@ dist/
 .cache/
 .env
 .env.*
-!.env.example
 *.log
 artifacts/
 tmp/

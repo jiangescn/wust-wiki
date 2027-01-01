@@ -139,6 +139,16 @@ def check_assets(release, tag, files):
     return present
 
 
+def notices_path(tag):
+    # Historical tags keep their original notice at the repository root.
+    name = "THIRD_PARTY_NOTICES.md"
+    legacy = subprocess.run(
+        ["git", "cat-file", "-e", f"refs/tags/{tag}:{name}"],
+        cwd=ROOT, stderr=subprocess.DEVNULL,
+    )
+    return name if legacy.returncode == 0 else f"docs/{name}"
+
+
 def sync_release(info, files):
     key = cnb_token()
 
@@ -164,7 +174,7 @@ def sync_release(info, files):
                     "## 更新内容\n\n" + "\n\n".join(info["notes"].strip().splitlines()) +
                     f"\n\n## 校验与源码\n\n请用附件中的 `{checksums}` 核对 SHA-256。\n\n"
                     f"[对应版本源码](https://github.com/jiangescn/wust-wiki/tree/{tag}) · "
-                    f"[第三方许可](https://github.com/jiangescn/wust-wiki/blob/{tag}/THIRD_PARTY_NOTICES.md)")
+                    f"[第三方许可](https://github.com/jiangescn/wust-wiki/blob/{tag}/{notices_path(tag)})")
             current = api("POST", RELEASES, accepted=(201,), data={
                 "tag_name": tag, "target_commitish": "main", "name": "武科大 Wiki " + version,
                 "body": body, "draft": True, "prerelease": False,

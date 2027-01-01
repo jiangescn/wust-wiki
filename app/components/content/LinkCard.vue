@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Adapted from Zhilu's blog-v3 LinkCard.vue (MIT). See THIRD_PARTY_NOTICES.md.
+// Adapted from Zhilu's blog-v3 LinkCard.vue (MIT). See docs/THIRD_PARTY_NOTICES.md.
 const props = defineProps<{ link: string; title: string; description?: string; icon?: string }>()
 const external = computed(() => /^https?:\/\//i.test(props.link))
 </script>

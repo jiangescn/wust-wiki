@@ -51,4 +51,4 @@
 
 ## 许可
 
-代码 MIT，见 LICENSE。example.md 自身声明 CC0 1.0；保留原作者与来源。阿里妈妈方圆体子集来自上游 public/fonts，权利归字体作者；其他文章和素材不因此视为 MIT。详见项目 THIRD_PARTY_NOTICES.md。
+代码 MIT，见 LICENSE。example.md 自身声明 CC0 1.0；保留原作者与来源。阿里妈妈方圆体子集来自上游 public/fonts，权利归字体作者；其他文章和素材不因此视为 MIT。详见项目 docs/THIRD_PARTY_NOTICES.md。

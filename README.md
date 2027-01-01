@@ -119,7 +119,7 @@
 
 ## 参与贡献
 
-欢迎纠错和补充资料，不会写代码也可以直接提 Issue。首次参与开发请看[协作指南](./CONTRIBUTING.md)、[维护速查](./docs/maintenance-index.md)和[后续计划](./docs/roadmap.md)。涉及账号或个人信息请先看[隐私反馈说明](./SECURITY.md)。
+欢迎纠错和补充资料，不会写代码也可以直接提 Issue。首次参与开发请看[协作指南](./.github/CONTRIBUTING.md)、[维护速查](./docs/maintenance-index.md)和[后续计划](./docs/roadmap.md)。涉及账号或个人信息请先看[隐私反馈说明](./.github/SECURITY.md)。
 
 ### 提交 Issue
 
@@ -176,7 +176,7 @@ pnpm dev
 
 ### Android
 
-只改移动端可以[跳过网站大附件](./CONTRIBUTING.md#只改安卓)。在 `mobile/` 下用 Flutter 3.50.4 执行测试，无需签名和学校账号。
+只改移动端可以[跳过网站大附件](./.github/CONTRIBUTING.md#只改安卓)。在 `mobile/` 下用 Flutter 3.50.4 执行测试，无需签名和学校账号。
 
 ```sh
 flutter pub get --enforce-lockfile
@@ -249,5 +249,5 @@ wust-wiki/
 | [blog-v3](https://github.com/L33Z22L11/blog-v3)                                                               | Markdown 正文组件与排版样式     | MIT                   |
 | [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) / [Three.js](https://github.com/mrdoob/three.js) | 周边地图 / 黄家湖三维校园渲染   | BSD-3-Clause / MIT    |
 
-- 各模块（含导航 GPL-3.0、Android 端组合分发 AGPL-3.0 及字体、图标、动效组件等）的完整来源与许可文本见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+- 各模块（含导航 GPL-3.0、Android 端组合分发 AGPL-3.0 及字体、图标、动效组件等）的完整来源与许可文本见 [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)。
 - 黄家湖校区三维模型、第三方素材和各篇文章保留各自原有权利；转载站内原创内容请注明来自 **WUST Wiki**。

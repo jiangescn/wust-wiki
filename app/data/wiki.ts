@@ -1,4 +1,4 @@
-// Entry order and navigation adapted from xupt-wiki/xupt-wiki (see THIRD_PARTY_NOTICES.md).
+// Entry order and navigation adapted from xupt-wiki/xupt-wiki (see docs/THIRD_PARTY_NOTICES.md).
 export const homeEntries = [
   { title: '住宿生活', icon: '🏠', description: '宿舍信息、环境配置、缴费', to: '/campus/accommodation' },
   { title: '入学办理', icon: '📝', description: '空调、饮水机、校园网', to: '/campus/enrollment' },
