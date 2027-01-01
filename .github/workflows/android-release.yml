@@ -21,7 +21,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26.14.0'
-          cache: pnpm
+          # One-off release tags otherwise save a separate copy for every version.
+          cache: ${{ github.ref == 'refs/heads/main' && 'pnpm' || '' }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,7 +33,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
-          cache: true
+          cache: ${{ github.ref == 'refs/heads/main' }}
+          pub-cache: ${{ github.ref == 'refs/heads/main' }}
       - name: Build Wiki reader assets
         run: |
           pnpm install --frozen-lockfile
