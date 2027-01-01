@@ -22,6 +22,9 @@ const sourceIcons = [...new Set([
 
 export default defineNuxtConfig({
   extends: ['docus'],
+  plugins: process.env.VERCEL_ENV === 'production' && process.env.NODE_ENV !== 'development'
+    ? ['~/analytics/vercel.client']
+    : [],
   runtimeConfig: {
     indexNowKey,
     public: {

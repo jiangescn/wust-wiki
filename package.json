@@ -45,6 +45,7 @@
     "@pinia/nuxt": "1.0.2",
     "@shikijs/colorized-brackets": "4.4.3",
     "@shikijs/transformers": "4.4.3",
+    "@vercel/analytics": "2.0.1",
     "@vueuse/core": "14.4.0",
     "@vueuse/nuxt": "14.4.0",
     "abcjs": "6.7.0",
