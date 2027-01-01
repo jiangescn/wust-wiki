@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LoginView } from '~~/server/utils/login-template-store.mjs'
+import type { LoginView } from '~~/shared/contracts/login'
 import { SCHEDULE_CACHE_KEY } from '~/utils/schedule'
 
 const apiBase = useRuntimeConfig().public.scheduleApiBase.replace(/\/$/, '')

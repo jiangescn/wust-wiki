@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LoginProvider, LoginView } from '~~/server/utils/login-template-store.mjs'
+import type { LoginProvider, LoginView } from '~~/shared/contracts/login'
 
 const props = withDefaults(defineProps<{ experimental?: boolean }>(), { experimental: false })
 const apiBase = useRuntimeConfig().public.scheduleApiBase.replace(/\/$/, '')

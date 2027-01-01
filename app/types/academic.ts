@@ -1,4 +1,4 @@
-import type { LoginView } from '~~/server/utils/login-template-store.mjs'
+import type { LoginView } from '~~/shared/contracts/login'
 import type { MyCourseGradeStats, MyCourseGradeTimeline } from '~/types/course-grade-stats'
 export type GradeCourse = { term: string; code: string; name: string; score: string; credit: string; point: string; nature: string; assessment: string; attempt: string; mark: string; group?: string; makeupTerm?: string }
 export type GradeResult = { provider: 'wust'; courses: GradeCourse[] }
