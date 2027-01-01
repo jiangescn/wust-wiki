@@ -8,6 +8,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 import 'package:wust_wiki/academic.dart';
 import 'package:wust_wiki/archive_motion.dart';
 import 'package:wust_wiki/blog_surface.dart';
+import 'package:wust_wiki/delayed_loading.dart';
 import 'package:wust_wiki/foundation_service_page.dart';
 import 'package:wust_wiki/wiki_glass.dart';
 import 'package:wust_wiki/wiki_page.dart';
@@ -24,6 +25,43 @@ class _Service extends AcademicStore {
 }
 
 void main() {
+  testWidgets('快速请求不闪进度圈，慢请求指示器始终位于原按钮中心', (t) async {
+    Future<void> show(bool busy) => t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topRight,
+            child: FilledButton(
+              onPressed: busy ? null : () {},
+              child: BusyLabel(
+                busy: busy,
+                message: '查询中',
+                child: const Text('查找课程'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await show(false);
+    final button = find.byType(FilledButton);
+    final before = t.getRect(button);
+    final spinner = find.byType(CircularProgressIndicator);
+    await show(true);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(spinner, findsNothing);
+    await show(false);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(spinner, findsNothing);
+    await show(true);
+    await t.pump(const Duration(milliseconds: 510));
+    expect(t.getRect(button), before);
+    expect(t.getCenter(spinner), before.center);
+    await show(false);
+    expect(t.getRect(button), before);
+    expect(spinner, findsNothing);
+  });
+
   for (final effect in [PageEffect.turn, PageEffect.automatic]) {
     testWidgets('Android 预测返回 $effect 跟手转场，取消时保留详情，确认只返回一层', (t) async {
       final design = effect == PageEffect.turn

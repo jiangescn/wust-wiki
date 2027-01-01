@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'balanced_text.dart';
+import 'delayed_loading.dart';
 import 'third_party/flclash_dashboard_edit.dart';
 import 'wiki_motion.dart';
 import 'wiki_style.dart';
@@ -32,12 +33,11 @@ AppBar dashboardEditBar({
           padding: const EdgeInsets.symmetric(horizontal: 16),
         ),
         onPressed: onDone,
-        child: saving
-            ? const SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Text('完成'),
+        child: BusyLabel(
+          busy: saving,
+          message: '正在保存',
+          child: const Text('完成'),
+        ),
       ),
     ),
   ],

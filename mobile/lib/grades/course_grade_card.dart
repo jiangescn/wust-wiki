@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../archive_motion.dart';
 import '../course_grade_stats_service.dart';
 import '../course_grade_timeline.dart';
+import '../delayed_loading.dart';
 
 class CourseGradeCard extends StatelessWidget {
   const CourseGradeCard({
@@ -135,15 +136,11 @@ class CourseGradeCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
-                    child: loading
-                        ? const SizedBox.square(
-                            dimension: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel: '正在查询',
-                            ),
-                          )
-                        : const ArchiveText('查询'),
+                    child: BusyLabel(
+                      busy: loading,
+                      message: '正在查询',
+                      child: const ArchiveText('查询'),
+                    ),
                   ),
                 ),
             ],

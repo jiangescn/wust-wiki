@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 class DelayedLoading extends StatefulWidget {
   const DelayedLoading({
@@ -45,4 +45,41 @@ class _DelayedLoadingState extends State<DelayedLoading> {
   @override
   Widget build(BuildContext context) =>
       _visible ? widget.child : widget.placeholder;
+}
+
+/// Reserve the label's natural size even during a slow request.
+class BusyLabel extends StatelessWidget {
+  const BusyLabel({
+    required this.busy,
+    required this.message,
+    required this.child,
+    super.key,
+  });
+  final bool busy;
+  final String message;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => !busy
+      ? child
+      : DelayedLoading(
+          placeholder: child,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Opacity(opacity: 0, child: child),
+              Positioned.fill(
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      semanticsLabel: message,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
 }

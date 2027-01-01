@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../archive_motion.dart';
 import '../balanced_text.dart';
 import '../blog_surface.dart';
+import '../delayed_loading.dart';
 import '../json_types.dart';
 import '../services/laundry.dart';
 import '../wiki_motion.dart';
@@ -40,10 +41,19 @@ class LaundryOrders extends StatelessWidget {
             IconButton(
               tooltip: '刷新我的洗衣',
               onPressed: !ready || busy || childOpen ? null : refresh,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: busy && ready
+                  ? const DelayedLoading(
+                      placeholder: Icon(Icons.refresh_rounded),
+                      child: SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : const Icon(Icons.refresh_rounded),
             ),
-            if (ready && !needsLogin && !busy && error == null)
+            if (ready && !needsLogin && error == null)
               PopupMenuButton<String>(
+                enabled: !busy,
                 popUpAnimationStyle: WikiMotion.menuStyle(context),
                 tooltip: '洗衣订单与账号',
                 onSelected: (value) {
@@ -61,12 +71,15 @@ class LaundryOrders extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        if (!ready || busy)
+        if (!ready)
           const BlogPanel(
             Center(
               child: Padding(
                 padding: EdgeInsets.all(8),
-                child: CircularProgressIndicator(),
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: DelayedLoading(child: CircularProgressIndicator()),
+                ),
               ),
             ),
           )
@@ -104,7 +117,7 @@ class LaundryOrders extends StatelessWidget {
                   for (final field in laundryRows(order['fields']))
                     laundryText(field['name']): laundryText(field['value']),
                 },
-                onOpen: childOpen
+                onOpen: busy || childOpen
                     ? null
                     : () {
                         final action = order['action'];

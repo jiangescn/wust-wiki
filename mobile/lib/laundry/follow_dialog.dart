@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../academic/campus_source.dart';
+import '../delayed_loading.dart';
 import '../json_types.dart';
 import '../laundry_categories.dart';
 import 'devices.dart';
@@ -57,7 +58,12 @@ class _FollowLocationState extends State<FollowLocationDialog> {
           if (_loading)
             const Padding(
               padding: EdgeInsets.all(16),
-              child: CircularProgressIndicator(),
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 36,
+                  child: DelayedLoading(child: CircularProgressIndicator()),
+                ),
+              ),
             )
           else if (_failed) ...[
             const Text('楼栋加载失败'),

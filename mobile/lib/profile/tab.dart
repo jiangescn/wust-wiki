@@ -130,7 +130,7 @@ class ProfileTab extends StatelessWidget {
                 ListTile(
                   key: const ValueKey('open-design'),
                   leading: const BlogIcon(Icons.palette_outlined, hue: 266),
-                  title: const ArchiveText('配色与样式'),
+                  title: const BalancedText('配色与样式'),
                   subtitle: WikiDesignSummary(appearance),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _editDesign(context, appearance),

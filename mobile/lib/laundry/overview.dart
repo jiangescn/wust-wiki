@@ -39,7 +39,7 @@ class _LaundryOverviewState extends State<LaundryOverview>
   bool _ready = false, _startupError = false, _ordersBusy = false;
   bool _needsLogin = false, _childOpen = false, _saving = false;
   String? _ordersError;
-  List<Json> _orders = [];
+  List<Json>? _orders;
   // All building filters at a shop use the same live device response.
   final _devices = <String, LaundryDevices>{};
 
@@ -107,7 +107,7 @@ class _LaundryOverviewState extends State<LaundryOverview>
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _orders = [];
+        _orders = null;
         _needsLogin =
             error is AcademicApiException &&
             {
@@ -303,7 +303,7 @@ class _LaundryOverviewState extends State<LaundryOverview>
       if (mounted)
         setState(() {
           _needsLogin = true;
-          _orders = [];
+          _orders = null;
           _ordersError = null;
         });
     } catch (_) {
@@ -314,12 +314,12 @@ class _LaundryOverviewState extends State<LaundryOverview>
   }
 
   Widget _myLaundry() => LaundryOrders(
-    ready: _ready,
+    ready: _ready && (!_ordersBusy || _orders != null),
     busy: _ordersBusy,
     childOpen: _childOpen,
     needsLogin: _needsLogin,
     error: _ordersError,
-    orders: _orders,
+    orders: _orders ?? const [],
     refresh: _loadOrders,
     openAccount: _openAccount,
     logout: _logout,
@@ -334,7 +334,7 @@ class _LaundryOverviewState extends State<LaundryOverview>
       child: WikiPageWidth(
         maxWidth: WikiPageWidth.results(context),
         child: ArchiveBatch(
-          revision: (_ready, _orders),
+          revision: _ready,
           child: RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -378,7 +378,7 @@ class _LaundryOverviewState extends State<LaundryOverview>
                         ),
                         const SizedBox(height: 16),
                         if (WikiPageWidth.tablet(context) ||
-                            (_orders.isNotEmpty && !_needsLogin))
+                            (_orders?.isNotEmpty == true && !_needsLogin))
                           _myLaundry(),
                       ],
                     ],
@@ -415,7 +415,7 @@ class _LaundryOverviewState extends State<LaundryOverview>
                       ),
                       if (!WikiPageWidth.tablet(context) &&
                           !_startupError &&
-                          (_orders.isEmpty || _needsLogin)) ...[
+                          (_orders?.isNotEmpty != true || _needsLogin)) ...[
                         const SizedBox(height: 16),
                         _myLaundry(),
                       ],

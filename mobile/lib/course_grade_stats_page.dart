@@ -9,6 +9,7 @@ import 'archive_motion.dart';
 import 'blog_surface.dart' show WikiPageMark, WikiPageTitle;
 import 'course_grade_stats_service.dart';
 import 'course_grade_timeline.dart';
+import 'delayed_loading.dart';
 import 'geetest_verification.dart';
 import 'grades/course_grade_card.dart';
 import 'responsive_layout.dart';
@@ -355,15 +356,11 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
           padding: const EdgeInsets.symmetric(horizontal: 12),
         ),
         onPressed: !_searching && value.text.trim().isNotEmpty ? _search : null,
-        child: _searching
-            ? const SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  semanticsLabel: '正在查找课程',
-                ),
-              )
-            : const ArchiveText('查找课程'),
+        child: BusyLabel(
+          busy: _searching,
+          message: '正在查找课程',
+          child: const ArchiveText('查找课程'),
+        ),
       ),
     );
     return Column(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../archive_motion.dart';
 import '../blog_surface.dart';
+import '../delayed_loading.dart';
 import '../laundry_follow.dart';
 import '../laundry_inventory.dart';
 import '../wiki_motion.dart';
@@ -60,7 +61,7 @@ class LaundryFollowCard extends StatelessWidget {
       key: ValueKey('laundry-follow-${follow.id}'),
       padding: const EdgeInsets.only(bottom: 16),
       child: ArchiveBatch(
-        revision: state?.result,
+        revision: state?.result != null,
         child: BlogPanel(
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,10 +115,15 @@ class LaundryFollowCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (state == null || state.busy)
+              if (state == null || (state.busy && state.result == null))
                 const Padding(
                   padding: EdgeInsets.all(12),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(
+                    child: SizedBox.square(
+                      dimension: 36,
+                      child: DelayedLoading(child: CircularProgressIndicator()),
+                    ),
+                  ),
                 )
               else if (state.error != null)
                 ArchiveText(state.error!)

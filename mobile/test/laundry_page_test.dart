@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import '../lib/academic.dart';
 import '../lib/local_academic.dart';
 import '../lib/foundation_service_page.dart';
@@ -55,9 +58,8 @@ Future<void> _mount(
   await tester.pumpWidget(
     MaterialApp(
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
       theme: ThemeData(brightness: dark ? Brightness.dark : Brightness.light),
@@ -86,6 +88,32 @@ void main() {
     });
   });
   tearDown(() => messenger.setMockMethodCallHandler(platform, null));
+
+  for (final empty in [false, true]) {
+    testWidgets('刷新期间保留已加载的洗衣订单（空列表 $empty）', (tester) async {
+      final store = _Store();
+      final result = {
+        'rows': [if (!empty) _order()],
+      };
+      store.respond = (_, _) async => result;
+      await _mount(tester, store);
+      final label = find.text(empty ? '暂无进行中的订单' : '南5-1');
+      final before = tester.getRect(label);
+      final response = Completer<Json>();
+      store.respond = (_, _) => response.future;
+      await tester.tap(find.byTooltip('刷新我的洗衣'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.getRect(label), before);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.getRect(label), before);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      response.complete(result);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(label), before);
+    });
+  }
 
   for (final dark in [false, true]) {
     testWidgets('默认未关注列表为空、无需学校登录，也不自动关注旧地点 ${dark ? '深色' : '浅色'}', (

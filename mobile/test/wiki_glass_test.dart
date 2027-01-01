@@ -496,8 +496,27 @@ void main() {
       'glass, Material and classic tabs at $size scale $scale inset $bottom',
       (t) async {
         await start(t, size: size, scale: scale, bottom: bottom);
+        void checkDock() {
+          final dock = t.getRect(_dock);
+          expect(dock.center.dx, closeTo(size.width / 2, 0.5));
+          final slots = [
+            for (final tab in WikiTab.values) t.getRect(_tab(tab.index)),
+          ]..sort((a, b) => a.left.compareTo(b.left));
+          expect(
+            (slots.first.center.dx + slots.last.center.dx) / 2,
+            closeTo(dock.center.dx, 0.5),
+          );
+          for (final slot in slots) {
+            expect(slot.center.dy, closeTo(dock.center.dy, 0.5));
+            expect(slot.width, closeTo(slots.first.width, 0.5));
+          }
+        }
+
+        checkDock();
         await _select(t, 1);
+        checkDock();
         await _select(t, 2);
+        checkDock();
         await _openSettings(t);
         await _tap(t, _glass);
         await _tap(t, _classic);

@@ -8,6 +8,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassSpring;
 
 import 'archive_motion.dart';
+import 'balanced_text.dart';
 import 'expressive.dart';
 import 'wiki_motion.dart';
 import 'wiki_style.dart';
@@ -145,7 +146,7 @@ class WikiMenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     leading: leading,
-    title: Text(label),
+    title: BalancedText(label),
     trailing: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
