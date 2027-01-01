@@ -1,18 +1,8 @@
 # WUST Wiki 文档总目录
 
-本目录索引仓库内全部 **141 份受 Git 跟踪的 Markdown 文档**，方便按模块快速检索说明文件、站点文章、移动端迁移档案与上游快照记录。日常开发命令请看 [维护速查](./maintenance-index.md)，系统架构详解请看 [维护手册与项目记录](./maintenance-handbook.md)。
+本目录与[安卓历史索引](../mobile/HISTORY.md)共同收录项目文档，方便按模块快速检索说明文件、站点文章、移动端迁移档案与上游快照记录。日常开发命令请看 [维护速查](./maintenance-index.md)，系统架构详解请看 [维护手册与项目记录](./maintenance-handbook.md)。
 
-## 分类统计
-
-| 分组 | 文件数 | 说明 |
-| --- | ---: | --- |
-| 仓库入口、模板与资源说明 | 9 | 根目录入口、Agent 规则、第三方许可证声明、文章模板与模型资源说明 |
-| 功能与资料维护文档（`docs/`） | 27 | 维护手册、各栏目资料来源核对、地图/三维模型/美食/课表与教务后端文档 |
-| Wiki 站点正文（`content/`） | 33 | 校园、学习、生活、Coder、导航、关于、贡献指南及组件示例正文 |
-| Android 客户端与迁移档案（`mobile/`） | 63 | 移动端总说明、参考拆包记录、第三方归属声明及 57 份版本迁移与真机验证记录 |
-| 上游开源组件快照说明（`vendor/`） | 9 | `blog-v3`、`xupt-wiki`、`xupt-nav`、`eat-in-wust`、`wenku8-high-refresh` 快照说明 |
-
-## 1. 仓库入口、模板与资源说明（9 份）
+## 1. 仓库入口、模板与资源说明
 
 | 文件 | 内容说明 |
 | --- | --- |
@@ -22,11 +12,11 @@
 | [PR 模板](../.github/pull_request_template.md) | 提交前检查与审阅说明 |
 | [AGENTS.md](../AGENTS.md) | 面向协作 Agent 的项目工作约定、目录定位、样式与验证约束 |
 | [docs/THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | 全站与 Android 客户端第三方代码、组件、模型、图标和地图数据的来源与许可证声明 |
-| [templates/article.md](../templates/article.md) | 新增 Wiki 文章的标准 Frontmatter 与章节模板 |
-| [sources/wust-2024-freshman-guide.md](../sources/wust-2024-freshman-guide.md) | 《WUST 2024 级新生宝典》章节页码索引及站内引用位置说明 |
+| [docs/templates/article.md](./templates/article.md) | 新增 Wiki 文章的标准 Frontmatter 与章节模板 |
+| [docs/sources/wust-2024-freshman-guide.md](./sources/wust-2024-freshman-guide.md) | 《WUST 2024 级新生宝典》章节页码索引及站内引用位置说明 |
 | [assets/campus-card/README.md](../assets/campus-card/README.md) | 一卡通验证码本地 `ddddocr` ONNX 模型、字符表与 CTC 解码规格说明 |
 
-## 2. 功能与资料维护文档 `docs/`（27 份）
+## 2. 功能与资料维护文档 `docs/`
 
 | 文件 | 内容说明 |
 | --- | --- |
@@ -35,11 +25,11 @@
 | [docs/roadmap.md](./roadmap.md) | 维护计划和验收范围 |
 | [docs/maintenance-index.md](./maintenance-index.md) | 常用开发检查命令、常见修改入口速查表与核心维护约束 |
 | [docs/maintenance-handbook.md](./maintenance-handbook.md) | Web、教务后端、Android 客户端、资料归档链路与故障排查完整手册 |
-| [docs/documentation-catalog.md](./documentation-catalog.md) | 本文件：全仓库 Markdown 文档总索引（配套历史快照元数据见 [documentation-inventory.json](./documentation-inventory.json)） |
+| [docs/documentation-catalog.md](./documentation-catalog.md) | 项目文档索引 |
 | [docs/article-directory.md](./article-directory.md) | 顶部菜单、左侧栏与 `/articles` 共用的文章分类配置规则 |
 | [docs/major-editing-guide.md](./major-editing-guide.md) | 本科专业翻面卡片字段规范、楼宇查证准则与新增学院流程 |
 | [docs/major-mvp-sources.md](./major-mvp-sources.md) | 22 个学院（部）、76 张本科专业卡片的官方出处与楼宇参考核对表 |
-| [docs/major-research-agent.md](./major-research-agent.md) | 补全本科专业卡片前的 2026 官方招生计划与学院官网检索底稿 |
+| [docs/archive/major-research-agent.md](archive/major-research-agent.md) | 补全本科专业卡片前的 2026 官方招生计划与学院官网检索底稿 |
 | [docs/curricula-directory.md](./curricula-directory.md) | 培养方案页面交互、333 条目录与 404 份附件口径、归档生成步骤与增补记录 |
 | [docs/competition-catalog-sources.md](./competition-catalog-sources.md) | 2025 版（224 项）与 2024 版（253 项）学科竞赛分类表来源、字段口径与校验方法 |
 | [docs/navigation-sources.md](./navigation-sources.md) | 武科大导航校内教务、校园服务、升学就业与在线学习链接出处 |
@@ -53,12 +43,12 @@
 | [docs/schedule-production.md](./schedule-production.md) | Web 课表正式版组件分工、固定课程配色、七天本地缓存与轮询优化 |
 | [docs/schedule-deployment.md](./schedule-deployment.md) | `schedule.wiki.jianges.com` 独立教务容器、持久化卷、网关限流与打包部署步骤 |
 | [docs/schedule-login-templates.md](./schedule-login-templates.md) | `/previews/schedule-login` 本地学习通、学校微信、武科大助手三分支扫码实验沙盒说明 |
-| [docs/schedule-feasibility.md](./schedule-feasibility.md) | Web 课表立项初期对学习通匿名分享、OAuth 与学校微信扫码的可行性实测档案 |
-| [docs/schedule-rendering-research.md](./schedule-rendering-research.md) | Web 课表前端日历库选型对比、黄家湖/青山第 1–10 节作息表与七天缓存设计 |
-| [docs/visual-refinement.md](./visual-refinement.md) | 窄屏目录折叠、筛选空状态重置、键盘焦点与减少动态效果微调记录 |
-| [docs/bing-quality-release-2026-12-02.md](./bing-quality-release-2026-12-02.md) | Bing 收录整改：草稿 `noindex`、`.navigation` 排除、`/raw/` 响应头与来源补齐记录 |
+| [docs/archive/schedule-feasibility.md](archive/schedule-feasibility.md) | Web 课表立项初期对学习通匿名分享、OAuth 与学校微信扫码的可行性实测档案 |
+| [docs/archive/schedule-rendering-research.md](archive/schedule-rendering-research.md) | Web 课表前端日历库选型对比、黄家湖/青山第 1–10 节作息表与七天缓存设计 |
+| [docs/archive/visual-refinement.md](archive/visual-refinement.md) | 窄屏目录折叠、筛选空状态重置、键盘焦点与减少动态效果微调记录 |
+| [docs/archive/bing-quality-release-2026-12-02.md](archive/bing-quality-release-2026-12-02.md) | Bing 收录整改：草稿 `noindex`、`.navigation` 排除、`/raw/` 响应头与来源补齐记录 |
 
-## 3. Wiki 站点正文 `content/`（33 份）
+## 3. Wiki 站点正文 `content/`
 
 | 分类 | 文件与页面标题 |
 | --- | --- |
@@ -68,26 +58,27 @@
 | 生活（`3.life/`） | [1.index.md](../content/3.life/1.index.md)（生活简介，草稿） · [3.groups.md](../content/3.life/3.groups.md)（兴趣群列表） · [4.delivery.md](../content/3.life/4.delivery.md)（快递与外卖） · [5.food.md](../content/3.life/5.food.md)（美食推荐） · [6.nearby.md](../content/3.life/6.nearby.md)（周边去处） |
 | Coder（`4.coder/`） | [1.index.md](../content/4.coder/1.index.md)（武科大俱乐部） · [2.blog.md](../content/4.coder/2.blog.md)（个人博客） |
 
-## 4. Android 客户端与迁移档案 `mobile/`（63 份）
+## 4. Android 客户端与迁移档案 `mobile/`
 
-### 总览、参考拆包与许可证归属（6 份）
+### 总览、参考资料与许可
 
 - [mobile/README.md](../mobile/README.md)：Android 客户端功能概览、源码地图、本地预览与 CNB 优先更新
 - [mobile/HISTORY.md](../mobile/HISTORY.md) 早期版本说明与验收记录
-- [mobile/foundation-integration.md](../mobile/foundation-integration.md)：本机统一认证与教务/校园服务集成基线说明
+- [0.6.3 集成基线](../mobile/migration/archive/platform/foundation-integration.md)：历史版本的统一认证与校园服务集成说明
 - [mobile/reference-layout.md](../mobile/reference-layout.md)：参考客户端页面结构拆包与 Wiki 栏目对照记录
 - [mobile/licenses/WUSTFoundation-NOTICE.md](../mobile/licenses/WUSTFoundation-NOTICE.md)：WUSTFoundation Dart 移植与历史组件第三方声明
 - [mobile/licenses/liquid_glass_renderer-ATTRIBUTION.md](../mobile/licenses/liquid_glass_renderer-ATTRIBUTION.md)：液态玻璃着色器与渲染引擎归属声明
 
-### 接口合同与历史迁移验证档案 `mobile/migration/`（57 份）
+### 接口与历史记录
 
-- **接口总册与业务移植（8 份）**：[api.md](../mobile/migration/api.md)（移动端接口总册） · [academic-port.md](../mobile/migration/academic-port.md)（Dart 教务移植） · [campus-port.md](../mobile/migration/campus-port.md)（校园与洗衣服务移植） · [unified-0.6.3.md](../mobile/migration/unified-0.6.3.md)（分层 SSO 与过程状态） · [dart-plan.md](../mobile/migration/dart-plan.md)（Dart 迁移计划） · [dart-0.6.0-integration.md](../mobile/migration/dart-0.6.0-integration.md) · [dart-0.6.1-integration.md](../mobile/migration/dart-0.6.1-integration.md) · [swift-0.5.0-integration.md](../mobile/migration/swift-0.5.0-integration.md)
-- **登录认证、密钥与验证码（7 份）**：[slider-0.6.1.md](../mobile/migration/slider-0.6.1.md)（滑块轨迹校准与测量） · [otp-login.md](../mobile/migration/otp-login.md)（校外 OTP 绑定） · [school-passkey.md](../mobile/migration/school-passkey.md)（本机通行密钥） · [silent-login-0.6.24.md](../mobile/migration/silent-login-0.6.24.md) · [silent-login-0.6.25.md](../mobile/migration/silent-login-0.6.25.md) · [academic-session-0.6.26.md](../mobile/migration/academic-session-0.6.26.md) · [dorm-verification.md](../mobile/migration/dorm-verification.md)（宿舍极验弹层）
-- **一卡通钱包、洗衣与成绩统计（12 份）** [grades-2083.md](../mobile/migration/grades-2083.md) · [grades-2082.md](../mobile/migration/grades-2082.md) · [campus-card-2071.md](../mobile/migration/campus-card-2071.md) · [campus-card-2072.md](../mobile/migration/campus-card-2072.md) · [campus-card-2073.md](../mobile/migration/campus-card-2073.md) · [campus-card-2074.md](../mobile/migration/campus-card-2074.md) · [campus-card-2075.md](../mobile/migration/campus-card-2075.md) · [laundry-0.6.27.md](../mobile/migration/laundry-0.6.27.md) · [laundry-building-0.6.29.md](../mobile/migration/laundry-building-0.6.29.md) · [course-stats-0.6.30.md](../mobile/migration/course-stats-0.6.30.md) · [phone-fixes-0.6.31.md](../mobile/migration/phone-fixes-0.6.31.md) · [auto-sync-0.6.32.md](../mobile/migration/auto-sync-0.6.32.md)
-- **M3E 界面、液态玻璃、动效与平板适配（20 份）**：[high-refresh-rate.md](../mobile/migration/high-refresh-rate.md) · [material-3-expressive.md](../mobile/migration/material-3-expressive.md) · [liquid-glass.md](../mobile/migration/liquid-glass.md) · [touch-home.md](../mobile/migration/touch-home.md) · [size-0.6.28.md](../mobile/migration/size-0.6.28.md) · [ux-0.6.32.md](../mobile/migration/ux-0.6.32.md) · [dock-plan.md](../mobile/migration/dock-plan.md) · [dock-update.md](../mobile/migration/dock-update.md) · [dock-motion.md](../mobile/migration/dock-motion.md) · [dock-agenda.md](../mobile/migration/dock-agenda.md) · [dock-compact.md](../mobile/migration/dock-compact.md) · [device-2067.md](../mobile/migration/device-2067.md) · [device-2068.md](../mobile/migration/device-2068.md) · [motion-2070.md](../mobile/migration/motion-2070.md) · [motion-2076.md](../mobile/migration/motion-2076.md) · [tablet-2077.md](../mobile/migration/tablet-2077.md) · [tablet-2078.md](../mobile/migration/tablet-2078.md) · [interaction-2079.md](../mobile/migration/interaction-2079.md) · [interaction-2080.md](../mobile/migration/interaction-2080.md) · [interaction-2081.md](../mobile/migration/interaction-2081.md)
-- **正式发版记录与反馈队列（10 份）** [cnb-release.md](../mobile/migration/cnb-release.md) · [release-0.7.0.md](../mobile/migration/release-0.7.0.md) · [release-0.6.38.md](../mobile/migration/release-0.6.38.md) · [release-0.6.37.md](../mobile/migration/release-0.6.37.md) · [release-0.6.36.md](../mobile/migration/release-0.6.36.md) · [release-0.6.32.md](../mobile/migration/release-0.6.32.md) · [release-0.6.33.md](../mobile/migration/release-0.6.33.md) · [release-0.6.34.md](../mobile/migration/release-0.6.34.md) · [release-0.6.35.md](../mobile/migration/release-0.6.35.md) · [preview-queue.md](../mobile/migration/preview-queue.md)
+| 想了解的内容 | 入口 |
+| --- | --- |
+| 登录、查询与设备存储 | [接口总册](../mobile/migration/api.md) · [教务](../mobile/migration/academic-port.md) · [校园服务](../mobile/migration/campus-port.md) |
+| 业务验证 | [校外 OTP](../mobile/migration/otp-login.md) · [通行密钥](../mobile/migration/school-passkey.md) · [宿舍验证](../mobile/migration/dorm-verification.md) |
+| 当前发布 | [0.7.0](../mobile/migration/release-0.7.0.md) · [CNB 与 R2](../mobile/migration/cnb-release.md) |
+| 往期记录 | [按版本和功能查找](../mobile/HISTORY.md)，包括业务迁移、预览版、真机核验与发行记录 |
 
-## 5. 上游开源组件快照说明 `vendor/`（9 份）
+## 5. 上游开源组件快照说明 `vendor/`
 
 | 文件 | 内容说明 |
 | --- | --- |

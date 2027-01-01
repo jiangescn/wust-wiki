@@ -142,12 +142,12 @@ api.cancel();
 
 保持 Keystore 别名 WUSTFoundation.credentials、SharedPreferences credentials 和 Base64 IV + `.` + Base64 AES-GCM密文格式。key 为 active-account、password:账号、session:账号、dart-session:账号、tgt:账号、独立 laundry。旧 Swift Cookie 日期为2001纪元秒数，新会话为Base64 JSON `{version:2,cookies:[...]}`、Unix毫秒日期。新成功快照不覆盖旧格式；失效和退出清两种会话。胖乖保持原Base64 JSON和Swift日期，见分册。
 
-Wiki课表缓存仍最长七天，校验 fetchedAt/expiresAt。应用私有凭据和真实查询内容不进日志与源码包。当前验收及未验证边界见 [集成记录](../foundation-integration.md)。
+Wiki课表缓存仍最长七天，校验 fetchedAt/expiresAt。应用私有凭据和真实查询内容不进日志与源码包。当前验收及未验证边界见 [集成记录](archive/platform/foundation-integration.md)。
 
 `SchoolAuthentication.verifyCaptcha({withService:false})` 提供原独立滑块示例能力，不提交账号密码；withService=true 先预热教务服务。可选 observer 只由调试入口消费脱敏阶段信息，正式调用默认关闭。Android 文件能力另有 busy（已有文件操作未结束）、invalid_arguments（参数／大小无效），文件上限20 MiB；MIME可带charset，交系统选择器前只保留基础类型。
 
 
-0.6.1运动协议补充：`SliderSolution.payload({Random? random})` 每次生成新的有限加减速轨迹；random参数供离线确定性测试，正常调用使用系统安全随机源。横向小幅噪声和上下漂移均有界，保留20ms／2px采样与释放点。最后一点直接使用moveLength原值；提交前按各点依次等待，将c改写为实际相邻采样间隔，再进行一次AES加密提交。取消在等待前后校验代次，避免取消后继续等待或提交。定位阈值和最多3次滑块、最多5次登录限制不变。统计口径及同图诊断见 [滑块回归记录](slider-0.6.1.md)。
+0.6.1运动协议补充：`SliderSolution.payload({Random? random})` 每次生成新的有限加减速轨迹；random参数供离线确定性测试，正常调用使用系统安全随机源。横向小幅噪声和上下漂移均有界，保留20ms／2px采样与释放点。最后一点直接使用moveLength原值；提交前按各点依次等待，将c改写为实际相邻采样间隔，再进行一次AES加密提交。取消在等待前后校验代次，避免取消后继续等待或提交。定位阈值和最多3次滑块、最多5次登录限制不变。统计口径及同图诊断见 [滑块回归记录](archive/platform/slider-0.6.1.md)。
 
 短距离轨迹的计划总间隔下限每次随机取1800–2300ms；只延长较短轨迹，按累计时间比例分配各点间隔。运行时仍记录实际等待，而非直接提交该计划时长。该值为0.6.1现场诊断后的工程选择，不宣称是学校公开常量。
 

@@ -44,7 +44,7 @@ python -I -B -X utf8 mobile/scripts/publish-cnb.py 0.7.0 --source-dir .cache/ver
 
 ## 2026-12-28 首次分发
 
-[0.6.35 发行页](https://cnb.cool/wust-wiki/android/-/releases/tag/android-v0.6.35)复用[原签名包](release-0.6.35.md)，并附有[两份 APK 的 SHA-256](https://cnb.cool/wust-wiki/android/-/releases/download/android-v0.6.35/WUST-Wiki-0.6.35-SHA256SUMS.txt)。
+[0.6.35 发行页](https://cnb.cool/wust-wiki/android/-/releases/tag/android-v0.6.35)复用[原签名包](archive/releases/release-0.6.35.md)，并附有[两份 APK 的 SHA-256](https://cnb.cool/wust-wiki/android/-/releases/download/android-v0.6.35/WUST-Wiki-0.6.35-SHA256SUMS.txt)。
 
 - 手机包 33,085,862 字节。发布电脑匿名下载两次，CNB 直链分别用时 6.53 秒和 6.52 秒，经官网短链分别用时 7.46 秒和 7.35 秒。这些是本次网络环境的样本。
 - 两个架构的 SHA-256、包名、版本、正式证书和 16 KiB ZIP 对齐通过。从 512 KiB 处续传返回 HTTP 206，拼接后与原包逐字节一致。两个官网地址、原清单及 R2 两个架构的分段下载均已复核。重复执行同一版本未重新上传或改写现有规则。

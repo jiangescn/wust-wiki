@@ -27,14 +27,20 @@
 | 维护导航、俱乐部与校友博客 | `app/data/navigation*.ts`、`app/data/coder/` | [导航来源](./navigation-sources.md) · [俱乐部来源](./coder-lab-sources.md) · [博客来源](./coder-blog-sources.md) |
 | 维护三维校园、周边地图或美食页 | `CampusScene.client.vue`、`NearbyMap.client.vue`、`FoodDirectory.vue`、`server/utils/food-proxy.mjs` | [三维校园](./campus-model.md) · [周边地图](./nearby-map.md) · [美食接入](./food-integration.md) |
 | 修改 Web 扫码登录、课表与成绩 | `SchoolAcademicQuery.vue`、`server/utils/academic-store.mjs` 及解析模块 | [统一认证协议](./academic-query.md) · [手册第 8 节](./maintenance-handbook.md#8-web-教务接口与会话) |
-| 运维独立课表与教务后端 | `server/schedule-service.mjs`、`deploy/schedule/`、`scripts/package-schedule-service.mjs` | [后端部署说明](./schedule-deployment.md) |
-| 修成绩、考试缓存与退出 | `mobile/lib/academic.dart`、`mobile/lib/academic/` | [数据边界](architecture.md)、[回归](../mobile/migration/release-0.7.0.md) |
+| 运维独立课表与教务后端 | `server/schedule-service.mjs`、`server/deploy/schedule/`、`scripts/package-schedule-service.mjs` | [后端部署说明](./schedule-deployment.md) |
+| 修成绩、考试缓存与退出 | `mobile/lib/academic/`、`mobile/lib/foundation/academic/` | [数据边界](architecture.md)、[回归](../mobile/migration/release-0.7.0.md) |
 | 修校园查询表单与重试 | `mobile/lib/foundation_service_page.dart`、`school_service_result.dart`、`school_service_privacy.dart` | [隐私约定](../.github/SECURITY.md) |
 | 修一卡通、账单或宿舍电费 | `mobile/lib/campus_card/` | [移动端说明](../mobile/README.md) |
-| 修改 Android 认证或洗衣关注 | `mobile/lib/foundation/`、`mobile/lib/academic/laundry_preferences.dart`、`mobile/lib/laundry_page.dart` | [移动端说明](../mobile/README.md) · [接口总册](../mobile/migration/api.md) |
-| 修改 Android 界面、课表或离线阅读器 | `mobile/lib/main.dart`、`week.dart`、`home_editor.dart`、`native_pages.dart` | [界面和源码入口](./maintenance-handbook.md#91-界面和源码入口) |
+| 修改 Android 认证或洗衣关注 | `mobile/lib/foundation/`、`mobile/lib/academic/laundry_preferences.dart`、`mobile/lib/laundry/` | [移动端说明](../mobile/README.md) · [接口总册](../mobile/migration/api.md) |
+| 修改 Android 界面、课表或离线阅读器 | [按功能找源码](architecture.md#多人并行改功能)、[移动端说明](../mobile/README.md) | [界面和源码入口](./maintenance-handbook.md#91-界面和源码入口) |
 | 构建与发布 Android 更新 | `mobile/scripts/`、`.github/workflows/android-release.yml` | [Android 构建与更新](./maintenance-handbook.md#10-android-构建交付与更新) |
-| 查阅演进历史与待办边界 | `docs/`、`mobile/migration/` | [变更记录](./maintenance-handbook.md#12-项目变更记录) · [差异与待办](./maintenance-handbook.md#13-文档差异与待补记录) |
+| 查阅演进历史与待办边界 | [早期专题](./archive/) · [安卓按版本查找](../mobile/HISTORY.md) | [变更记录](./maintenance-handbook.md#12-项目变更记录) · [差异与待办](./maintenance-handbook.md#13-文档差异与待补记录) |
+
+## 共用脚本
+
+- 浏览器回归统一使用 [browser.cjs](../scripts/qa/browser.cjs) 管理 Edge、预览地址和退出清理。各场景保留自己的页面操作与断言。
+- 培养方案构建和公开附件校验共用[学校来源判定](../scripts/curricula-source.mjs)。
+- 安卓构建、验包和发布共用 [release_artifacts.py](../mobile/scripts/release_artifacts.py) 的架构、命名和摘要函数。[阅读器校验](../mobile/scripts/reader_bundle.py)统一检查资源名和内容。执行 `python -I -B mobile/scripts/test_release_checks.py` 可用模拟包检查两个发布通道的命名和校验规则。
 
 ## 站点环境变量
 

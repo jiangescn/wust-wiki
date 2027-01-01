@@ -18,15 +18,15 @@
 ### 栏目数据与资料来源
 
 - **文章与分类**：[文章目录维护说明](./article-directory.md)
-- **本科专业**：[专业卡片填写指南](./major-editing-guide.md) · [专业卡片来源核对](./major-mvp-sources.md) · [官方专业资料检索记录](./major-research-agent.md)
+- **本科专业**：[专业卡片填写指南](./major-editing-guide.md) · [专业卡片来源核对](./major-mvp-sources.md) · [官方专业资料检索记录](archive/major-research-agent.md)
 - **培养方案与竞赛**：[培养方案页面与归档说明](./curricula-directory.md) · [学科竞赛目录来源与维护](./competition-catalog-sources.md)
 - **导航与社区**：[武科大导航链接来源](./navigation-sources.md) · [导航“发现更多”扩充来源](./navigation-discovery-sources.md) · [俱乐部来源补充](./coder-lab-sources.md) · [校友博客简介来源](./coder-blog-sources.md)
 
 ### 功能模块与后端服务
 
 - **校园地图与生活**：[黄家湖三维校园模型说明](./campus-model.md) · [周边去处地图与坐标来源](./nearby-map.md) · [食堂美食接口接入](./food-integration.md)
-- **课表与教务服务**：[课表与成绩统一认证协议](./academic-query.md) · [学校课表正式版说明](./schedule-production.md) · [课表后端部署与运维](./schedule-deployment.md) · [扫码登录方案对比](./schedule-login-templates.md) · [课表接入可行性调研](./schedule-feasibility.md) · [课表渲染与缓存调研](./schedule-rendering-research.md)
-- **视觉与收录记录**：[视觉与交互调整记录](./visual-refinement.md) · [Bing 收录问题排查与修复](./bing-quality-release-2026-12-02.md)
+- **课表与教务服务**：[课表与成绩统一认证协议](./academic-query.md) · [学校课表正式版说明](./schedule-production.md) · [课表后端部署与运维](./schedule-deployment.md) · [扫码登录方案对比](./schedule-login-templates.md) · [课表接入可行性调研](archive/schedule-feasibility.md) · [课表渲染与缓存调研](archive/schedule-rendering-research.md)
+- **视觉与收录记录**：[视觉与交互调整记录](archive/visual-refinement.md) · [Bing 收录问题排查与修复](archive/bing-quality-release-2026-12-02.md)
 
 > [!NOTE]
 > 部分技术记录与调研文档按当时的开发版本写成。如果后续代码做过调整，具体行为以当前源码和根目录配置为准。第三方组件、图标与模型的许可证说明统一见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

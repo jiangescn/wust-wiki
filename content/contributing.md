@@ -59,7 +59,7 @@ updated: '2026-12-02'
 
 ### 新增文章与排版
 
-在合适的分类目录中复制[条目模板](https://github.com/jiangescn/wust-wiki/blob/main/templates/article.md)，使用简短的英文文件名。先看看同主题的页面，能补进现有条目的内容就直接补充。
+在合适的分类目录中复制[条目模板](https://github.com/jiangescn/wust-wiki/blob/main/docs/templates/article.md)，使用简短的英文文件名。先看看同主题的页面，能补进现有条目的内容就直接补充。
 
 文章开头的元数据写法如下，正文从二级标题开始，页面会自动显示标题和描述：
 

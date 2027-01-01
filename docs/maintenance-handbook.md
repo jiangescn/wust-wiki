@@ -41,10 +41,10 @@
 | `app/data/` | 专业、导航、俱乐部、博客、兴趣群、竞赛、培养方案、周边点位与分类配置 | 改动数据时同步更新 `docs/` 下对应的来源记录与 QA 断言 |
 | `app/clarity/`、`app/xupt/` | `blog-v3` 与 `xupt-wiki` 组件的运行副本 | 修改适配边界时同步核对 `vendor/` 下的迁移清单 |
 | `vendor/` | 上游开源项目的原始快照、许可证与部分直接参与构建的 SCSS / Markdown 插件 | 先比对上游提交差异，不直接全量覆盖本地适配 |
-| `server/`、`deploy/schedule/` | Nuxt 开发接口、独立教务服务源码、美食只读代理与容器部署模板 | 严格区分开发沙盒接口与生产服务入口 |
+| `server/`、`server/deploy/schedule/` | Nuxt 开发接口、独立教务服务源码、美食只读代理与容器部署模板 | 严格区分开发沙盒接口与生产服务入口 |
 | `mobile/` | Flutter Android 客户端源码、打包校验脚本、第三方许可证与 `migration/` 档案 | 业务逻辑在 Dart 层修复，不直接手改生成目录或 APK |
 | `public/` | 图标、字体、三维回退模型以及允许公开分发的培养方案与竞赛原件 | 仅存放可公开分发的脱敏或官方公开文件 |
-| `docs/`、`sources/` | 维护手册、各模块接入与来源核对文档、新生宝典引用索引 | 与代码和线上实际行为保持同步 |
+| `docs/`、`docs/sources/`、`docs/templates/` | 维护手册、各模块接入与来源核对文档、新生宝典引用索引 | 与代码和线上实际行为保持同步 |
 | `scripts/` | 内容/组件检查、培养方案构建、后端打包、单元回归与 Playwright 浏览器 QA | 按修改模块选择对应脚本执行 |
 
 被 `.gitignore` 排除的本地目录与敏感材料（普通 `git clone` 中不存在，切勿写入硬编码依赖）：
@@ -94,7 +94,7 @@ pnpm preview:static
 
 ### 4.1 内容集合与 Frontmatter 规范
 
-`content.config.ts` 定义首页集合 `landing` 与文档集合 `docs`（排除 `index.md` 与 `0.overview.md`）。新建文章可使用 `templates/article.md` 模板：
+`content.config.ts` 定义首页集合 `landing` 与文档集合 `docs`（排除 `index.md` 与 `0.overview.md`）。新建文章可使用 `docs/templates/article.md` 模板：
 
 ```yaml
 ---
@@ -151,7 +151,7 @@ status: draft
 
 | 模块 | 接入方式 | 许可证与声明位置 |
 | --- | --- | --- |
-| Docus 文档主题 | Nuxt Layer 继承 + 类型兼容补丁 | MIT（`licenses/docus-MIT.txt`） |
+| Docus 文档主题 | Nuxt Layer 继承 + 类型兼容补丁 | MIT（`vendor/licenses/docus-MIT.txt`） |
 | blog-v3 正文组件 | 25 个组件原样复用，2 个（FeedCard/FeedGroup）做最小类型与可选日期适配 | 代码 MIT，示例正文 CC0（`vendor/blog-v3/README.md`） |
 | 西邮 Wiki Coder 组件 | 原版组件与动画样式复用，数据替换为武科大条目 | 代码 MIT，参考文本 CC BY-NC-SA 4.0（`vendor/xupt-wiki/README.md`） |
 | CO 导航（`xupt-nav`） | 复用多栏网格与卡片样式结构，改用 Vue 渲染与本地 Lucide 图标 | **GPL-3.0**（`vendor/xupt-nav/LICENSE`） |
@@ -219,18 +219,9 @@ Web 扫码登录在 `start` 时获取令牌，后续请求携带 `Authorization:
 
 ### 9.1 界面和源码入口
 
-客户端默认采用「首页、钱包、课表、校园、个人」五栏布局（旧版升级自动合入钱包，已自定义的底栏保持用户顺序），主要代码入口如下：
+客户端默认使用首页、钱包、课表、校园和个人五个标签。旧版默认布局升级时加入钱包，已定制的顺序继续保留。
 
-| 模块 | 源码文件（位于 `mobile/lib/`） |
-| --- | --- |
-| 应用入口、三套界面风格与悬浮玻璃底栏 | `main.dart`、`expressive.dart`、`wiki_style.dart`、`wiki_glass.dart` |
-| 首页时间轴、考试倒计时、原位编辑与全局配色编辑 | `daily_timeline.dart`、`home_agenda.dart`、`exam_schedule.dart`、`countdown.dart`、`home_editor.dart`、`wiki_design.dart`、`design_editor.dart` |
-| 钱包、一卡通、双电表电费与消费看板 | `campus_card/`（含本地 ONNX 验证码推理适配） |
-| 周课表、自建课程与单科样式定制 | `week.dart`、`personal_schedule.dart`、`course_editor.dart` |
-| 成绩查询、重修归组、平均分统计与培养方案表格 | `grade_results.dart`、`grade_selection.dart`、`course_grade_stats_page.dart`、`major_progress.dart`、`training_plan.dart`、`training_plan_view.dart` |
-| 本机统一认证、通行密钥、OTP 与校内服务 | `foundation/`、`local_academic.dart`、`foundation_service_page.dart`、`school_operation_status.dart` |
-| 洗衣机总览与区域/楼栋关注、寝室极验查询 | `laundry_page.dart`、`laundry_follow.dart`、`laundry_categories.dart`、`dorm.dart`、`geetest_verification.dart` |
-| 随包离线文章阅读器、原生工具与断点续传更新 | `article_reader.dart`、`native_pages.dart`、`app_update.dart`、`update_transport.dart`、`update_download.dart` |
+各功能的源码位置统一见[移动端代码索引](../mobile/README.md#找代码)。改动跨多个模块时，按[协作边界](architecture.md#多人并行改功能)确认需要调整的接口。历次验收的设备、版本和记录见[安卓版本索引](../mobile/HISTORY.md)。
 
 Android 原生层（`mobile/android/app/src/main/kotlin/` 与 `java/com/wustacm/wiki/`）负责 Keystore 密钥管理、ONNX Runtime 桥接、高刷新率控制（`HighRefreshRateController.kt`）、离线阅读器 WebView 首帧交接与美食接口转发（`FoodReaderProxy.java`）。
 
@@ -300,10 +291,10 @@ python -I -B -X utf8 mobile/scripts/build-local-preview.py --abi both
 | 2026-09-22 – 09-24 | 上线学科竞赛目录、食堂美食接入、学校微信扫码课表与成绩统一认证、武科大导航（78 项），移除校园墙 | `academic-query.md`、`food-integration.md`、`navigation-sources.md` |
 | 2026-09-26 – 10-04 | 校友博客切换 `FeedCard` 浮层卡片。培养方案平铺改版与全量附件哈希核验。周边去处地图定版（2 校区 + 15 点位） | `coder-blog-sources.md`、`curricula-directory.md`、`nearby-map.md` |
 | 2026-11-07 – 12-17 | 上线黄家湖三维校园（R2 分块托管、材质烘焙修复、6 并发加载、对数深度缓冲与 Meshopt 压缩 + 鸟瞰预载） | `campus-model.md` |
-| 2026-11-24 – 11-25 | Android `0.5.0` 接入教务，随后在 `0.6.0 – 0.6.3` 全面迁移至纯 Dart 实现，建立分层 SSO 会话与滑块轨迹校准 | `mobile/foundation-integration.md`、`mobile/migration/unified-0.6.3.md` |
-| 2026-11-30 – 12-22 | 培养方案持续扩充至 333 条目录、404 份公开附件。完成 Bing 收录索引治理。上线 2025 版竞赛目录与课程成绩统计 | `curricula-directory.md`、`bing-quality-release-2026-12-02.md` |
-| Android `0.6.17 – 0.6.32` | 支持校外 OTP 绑定、高刷新率、本机通行密钥免密登录、APK 符号剥离瘦身（约 28 MB）、楼栋洗衣关注与课程成绩统计自动同步 | `mobile/README.md`、`mobile/migration/release-0.6.32.md` |
-| Android `0.6.33 – 0.6.35` | 上线 Material 3 Expressive 与按压液态玻璃、自定义首页/底栏/动效、随包离线正文、五栏「钱包」（一卡通 + 双电表 + 消费看板）及平板横屏双栏布局 | `mobile/README.md`、`mobile/migration/release-0.6.35.md` |
+| 2026-11-24 – 11-25 | Android `0.5.0` 接入教务，随后在 `0.6.0 – 0.6.3` 全面迁移至纯 Dart 实现，建立分层 SSO 会话与滑块轨迹校准 | `mobile/migration/archive/platform/foundation-integration.md`、`mobile/migration/archive/platform/unified-0.6.3.md` |
+| 2026-11-30 – 12-22 | 培养方案持续扩充至 333 条目录、404 份公开附件。完成 Bing 收录索引治理。上线 2025 版竞赛目录与课程成绩统计 | `curricula-directory.md`、`archive/bing-quality-release-2026-12-02.md` |
+| Android `0.6.17 – 0.6.32` | 支持校外 OTP 绑定、高刷新率、本机通行密钥免密登录、APK 符号剥离瘦身（约 28 MB）、楼栋洗衣关注与课程成绩统计自动同步 | `mobile/README.md`、`mobile/migration/archive/releases/release-0.6.32.md` |
+| Android `0.6.33 – 0.6.35` | 上线 Material 3 Expressive 与按压液态玻璃、自定义首页/底栏/动效、随包离线正文、五栏「钱包」（一卡通 + 双电表 + 消费看板）及平板横屏双栏布局 | `mobile/README.md`、`mobile/migration/archive/releases/release-0.6.35.md` |
 | Android `0.6.36 – 0.7.0` | 成绩图表、沁湖双表、CNB 分段下载、切换账号时清理旧数据与重试保护 | [0.7.0 记录](../mobile/migration/release-0.7.0.md) · [代码边界](architecture.md) |
 
 ## 13. 文档差异与待补记录
@@ -314,6 +305,6 @@ python -I -B -X utf8 mobile/scripts/build-local-preview.py --abi both
 - **专业卡片背面标签**：早期指南曾简写为固定显示“学院地点”或“教学楼”，现 `MajorCards.vue` 已支持按学院数据自动区分显示`学院地点`、`教学楼参考（2024）`、`本科实验室（2026）`、`原理学院楼宇（2024）`或`待核实`。
 - **培养方案统计口径**：`app/data/curricula.json` 顶部的 `checked` 字段停留在早期基线日期，实际数据已包含 11 月至 12 月的多轮学院与 Issue 增补，统计数量直接读取 JSON 中的 `records`（333）与公开附件清单（404）。
 - **当前持续跟进的待办边界**：
-  1. 早期校车解析出现过 `invalid_schedule`。预览版 2067、2068 已在手机核对通知、方向和班次，见[反馈队列](../mobile/migration/preview-queue.md)。后续版本仍需按实际返回复测。
+  1. 早期校车解析出现过 `invalid_schedule`。预览版 2067、2068 已在手机核对通知、方向和班次，见[反馈队列](../mobile/migration/archive/interface/preview-queue.md)。后续版本仍需按实际返回复测。
   2. 尚未取得公开原件的少数本科主修/辅修培养方案、俱乐部与校友博客空缺字段仍在持续征集中。
   3. 三维校园教一楼的 4 处楼体立体文字标牌待后续从源建模工程提取合入。

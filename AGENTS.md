@@ -12,7 +12,7 @@
 
 ## 日常协作与验证（0.7.0）
 
-先看 [贡献说明](.github/CONTRIBUTING.md)、[维护速查](docs/maintenance-index.md)和[移动端说明](mobile/README.md)。设备状态、考试缓存与洗衣关注分在 `mobile/lib/academic/`。查询结果与敏感输入处理分在 `school_service_result.dart` 和 `school_service_privacy.dart`。沿用旧调用入口，切换账号时检查过期请求和缓存。只在本机保留实验和含个人资料的样本，提交前核对跟踪清单。
+先看 [贡献说明](.github/CONTRIBUTING.md)、[维护速查](docs/maintenance-index.md)和[移动端说明](mobile/README.md)。按[功能目录](docs/architecture.md#多人并行改功能)定位代码。设备状态、考试缓存与洗衣关注分在 `mobile/lib/academic/`，学校查询分在 `mobile/lib/foundation/academic/` 和 `mobile/lib/foundation/campus/`。历史记录见 [Android 版本索引](mobile/HISTORY.md)。查询结果与敏感输入处理分在 `school_service_result.dart` 和 `school_service_privacy.dart`。沿用旧调用入口，切换账号时检查过期请求和缓存。只在本机保留实验和含个人资料的样本，提交前核对跟踪清单。
 
 日常 PR 使用 [Quality](.github/workflows/quality.yml)。站点依赖版本以 `package.json` 为准。公开目录运行 `pnpm check:curricula:public`，`pnpm check:curricula` 需维护者另有采集归档。安卓预览运行 `python -I -B -X utf8 mobile/scripts/build-local-preview.py --abi both`。优先在独立构建目录生成站点，避免覆盖已有交付物。
 
@@ -22,23 +22,23 @@
 
 洗衣总览及关注在 `mobile/lib/laundry_page.dart`，按区域、楼栋选择，不选择楼层。`laundry_inventory.dart` 仅记录确认过的名称，未返回空闲的已记录设备保留为非空闲，不推断正在运行；黄家湖58个API名称及用户确认的南4楼3号机合计59个，门店声明60台，剩余名称不猜测。南4楼1–6与南5楼六台完整名单已确认。标题单行显示楼栋，完整地点在管理信息中。
 
-恢复NDK发布符号剥离后ARM64包约28MB，保留运行库与离线资源。234项Flutter回归、静态分析通过；0.6.31已在手机核对首页入口、南4楼六台及短标题。真实统计验证码提交和课表刷新同步的验收边界见 `mobile/migration/auto-sync-0.6.32.md`，正式发布过程另记 `mobile/migration/release-0.6.32.md`。
+恢复NDK发布符号剥离后ARM64包约28MB，保留运行库与离线资源。234项Flutter回归、静态分析通过；0.6.31已在手机核对首页入口、南4楼六台及短标题。真实统计验证码提交和课表刷新同步的验收边界见 `mobile/migration/archive/services/auto-sync-0.6.32.md`，正式发布过程另记 `mobile/migration/archive/releases/release-0.6.32.md`。
 
 ## 安卓统一认证现状补充（2026-11-25，0.6.3）
 
 当前维护统一认证SSO，再为各业务维护独立Cookie；原TGT REST配置端点本次核对返回404，正式调用使用authserver受控ST签发，不把教务Cookie冒充TGT。统一认证过期才用保存密码；明确密码错误、锁定或密码过期立即停止，清除已拒绝密码并阻止自动重复提交，用户手动更新才恢复。临时失败上限仍为累计5次。
 
-统一过程状态源在mobile/lib/foundation/progress.dart，登录、教务和校园服务显示实际阶段与等待时间。完整合同见mobile/migration/api.md和unified-0.6.3.md。已验证四项取票、图书馆和第二课堂查询；校车业务卡片解析返回invalid_schedule，不能声称校车查询已通过。0.6.1验证码统计和此前验收均须保留版本与环境边界。
+统一过程状态源在mobile/lib/foundation/progress.dart，登录、教务和校园服务显示实际阶段与等待时间。完整合同见mobile/migration/api.md和mobile/migration/archive/platform/unified-0.6.3.md。已验证四项取票、图书馆和第二课堂查询；校车业务卡片解析返回invalid_schedule，不能声称校车查询已通过。0.6.1验证码统计和此前验收均须保留版本与环境边界。
 
 ## 安卓 Dart 现状补充（2026-11-25）
 
 0.6.0 已将业务迁至 `mobile/lib/foundation/` 的 Dart 实现，Android 只保留系统能力；下方0.5.0的Swift构建说明属于历史记录，不是当前Flutter构建步骤。保留 `WUSTFoundation-android/Sources/` 原始快照，当前业务问题应修复Dart源码，不修改生成目录或直接改APK。
 
-0.6.0手机现场滑块失败（业务码0）已推翻“模拟器曾成功即可代表手机可用”的假设。0.6.1 修复轨迹末点精度、变速与小幅漂移、实际采样计时及短距离运动耗时下限；首次加四次登录重试限制保持。统计与同图同坐标诊断见 `mobile/migration/slider-0.6.1.md`，完整接口见 `mobile/migration/api.md`。成功率必须报告样本量、环境及学校业务码1计数，不把HTTP200、定位分数或匿名验证码成功等同真实账号登录／手机验收。
+0.6.0手机现场滑块失败（业务码0）已推翻“模拟器曾成功即可代表手机可用”的假设。0.6.1 修复轨迹末点精度、变速与小幅漂移、实际采样计时及短距离运动耗时下限；首次加四次登录重试限制保持。统计与同图同坐标诊断见 `mobile/migration/archive/platform/slider-0.6.1.md`，完整接口见 `mobile/migration/api.md`。成功率必须报告样本量、环境及学校业务码1计数，不把HTTP200、定位分数或匿名验证码成功等同真实账号登录／手机验收。
 
 ## 安卓 0.5.0 补充（2026-11-24）
 
-`mobile/` 的四栏正式界面已接入本机 WUSTFoundation 登录与教务查询，说明见 `mobile/foundation-integration.md`。用户已确认采用此方案，并按原库已有功能补齐入口。保留有效会话、过期用本机加密密码自动重登；首次失败后最多重试 4 次，累计 5 次失败停止。原网页/微信登录作为可选方式保留，继续调用已有后端。
+`mobile/` 的四栏正式界面已接入本机 WUSTFoundation 登录与教务查询，说明见 `mobile/migration/archive/platform/foundation-integration.md`。用户已确认采用此方案，并按原库已有功能补齐入口。保留有效会话、过期用本机加密密码自动重登；首次失败后最多重试 4 次，累计 5 次失败停止。原网页/微信登录作为可选方式保留，继续调用已有后端。
 
 原始 Swift 快照保留在 `WUSTFoundation-android/Sources/`，修改适配生成器及 `Android/swift/`；不要通过改生成目录或删运行库代替源码修复。`mobile/scripts/build-foundation.sh` 生成两个架构的运行库；Flutter 入口在 `mobile/lib/local_academic.dart`。图书馆、校车和第二课堂的 TGT 授权要求须明确展示，不以教务 Cookie 冒充。
 
@@ -95,7 +95,7 @@ Coder 组件移植已在博客组件迁移后完成。运行副本在 `app/xupt/
 | --- | --- |
 | 首页入口、顶部分类 | `app/data/wiki.ts`、`app/pages/index.vue` |
 | 全部文章 | `app/pages/articles.vue` |
-| Markdown 与侧栏结构 | `content/`、`content.config.ts`、`templates/article.md` |
+| Markdown 与侧栏结构 | `content/`、`content.config.ts`、`docs/templates/article.md` |
 | Coder 页面装配 | `app/pages/coder/`、`app/components/content/CoderDirectory.vue`、`app/components/content/WustLabList.vue`、`app/components/content/WustBlogList.vue` |
 | Coder 原版组件与样式接入 | `app/xupt/`、`app/assets/xupt-coder.css`、`app/assets/xupt-variables.css` |
 | Coder 相对链接兼容 | `app/utils/coder.ts` |
@@ -106,7 +106,7 @@ Coder 组件移植已在博客组件迁移后完成。运行副本在 `app/xupt/
 | 示例布局、组件映射、侧栏与许可插槽 | `app/pages/blog-components.vue` |
 | Wiki 样式 | `app/app.css` |
 | 博客样式接入 | `app/assets/blog-components.scss`、`vendor/blog-v3/styles/` |
-| 品牌、组件选项 | `app/app.config.ts`、`blog.config.ts` |
+| 品牌、组件选项 | `app/app.config.ts`、`app/blog.config.ts` |
 | 注册、Markdown 插件、构建配置 | `nuxt.config.ts` |
 | 全局浮层、搜索、页面外壳 | `app/app.vue` |
 

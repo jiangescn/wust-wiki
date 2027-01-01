@@ -185,7 +185,7 @@ class: gradient-card active
 
 #### 高亮和转换
 
-代码块通过 Shiki 进行高亮，可在 `blog.config.ts` 中配置语言（Markdown 中出现的所有语言）和代码高亮主题。
+代码块通过 Shiki 进行高亮，本站的明暗主题配置见 `app/shiki.config.ts`。
 
 转换器（如 diff）可通过 https://shiki.style/packages/transformers#transformers 配置，启用的转换器可在 `app/stores/shiki.ts` 查看。
 

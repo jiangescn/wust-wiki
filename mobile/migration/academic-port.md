@@ -196,7 +196,7 @@ POST `/jsxsd/framework/main_index_loadkb.jsp`，表单为 rq=2026-11-05。仅解
 
 入口 GET `/jsxsd/pyfa/topyfamx`。原正文要求 dataList 的直属 caption 及 mxh 课程表，必需列为课程编号、课程名称、学分、开设学期。课程行 title 为名称、fields 为全部课程列；非课程正文和其他表文本作为摘要行保留。
 
-预览版 2065 的补充见 [培养方案查询修复](dock-plan.md)。旧式课程表与 Word 导出的课程表共用多行列头解析，横跨多列的学时分类取最后一级标题，空表头按位置编号，同名附加列加序号。修复 Word 表格的标签后若出现外层 dataList 和 mxh，仍保留正文与附表。以下 rows 约定适用于旧式课程列表。
+预览版 2065 的补充见 [培养方案查询修复](archive/interface/dock-plan.md)。旧式课程表与 Word 导出的课程表共用多行列头解析，横跨多列的学时分类取最后一级标题，空表头按位置编号，同名附加列加序号。修复 Word 表格的标签后若出现外层 dataList 和 mxh，仍保留正文与附表。以下 rows 约定适用于旧式课程列表。
 
 合并单元格扩展成字段值，rowspan=0 仅延伸当前行组；校验跨行组、重叠、跨度。最多 4096 行/256 列/262144 个展开格、16 层嵌套。嵌套表行不混入外表。返回通用 rows，没有原 Swift TrainingPlanBlock/TrainingPlanCell 的专用布局模型。
 
@@ -297,4 +297,4 @@ flutter test --no-pub test/foundation/academic_parsers_test.dart test/foundation
 
 必要适配只扩展响应识别，复用原有一次教务会话恢复和重查。新增 5 项响应分类及 3 项认证恢复测试，覆盖有效 SSO 重用、已有密钥恢复和重复失效停止；正常页面中的函数、注释、示例、非 JavaScript 内容及无关跳转不触发恢复。完整 203 项 Flutter 回归通过，`flutter analyze --no-pub lib test` 无问题。
 
-上述调查阶段尚未连接用户手机，未采集这次实际账号响应，也未进行修复后手机验收；该匿名响应解释了截图错误的一条已复现路径。调查阶段未打包、推送或发布新版本。后续本地安装包交付见 [0.6.26 验证记录](academic-session-0.6.26.md)。
+上述调查阶段尚未连接用户手机，未采集这次实际账号响应，也未进行修复后手机验收；该匿名响应解释了截图错误的一条已复现路径。调查阶段未打包、推送或发布新版本。后续本地安装包交付见 [0.6.26 验证记录](archive/platform/academic-session-0.6.26.md)。

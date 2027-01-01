@@ -48,6 +48,12 @@ pnpm check:site
 
 最后一项检查生成的搜索索引以及 Node 测试。缺少本地采集归档时，用[公开目录检查](../docs/curricula-directory.md#公开仓库验证)即可。涉及文章时也要确认 Android 离线阅读能打开对应内容。
 
+## 多人同时开发
+
+先按[功能目录](../docs/architecture.md#多人并行改功能)找实现和测试。改查询解析时，把样本放到对应业务的测试中。改页面时，由外层提供需要的接口和跳转回调。新增工具的名称、图标和查询类型放在同一条[学习](../mobile/lib/navigation/study.dart)或[生活](../mobile/lib/navigation/life.dart)记录中。
+
+在完整检出中运行 `python -I -B scripts/check_coupling.py --compare HEAD` 检查依赖方向。质量检查会列出有问题的引用路径。移动归档记录后，运行 `node --test scripts/documentation.test.mjs` 检查本地链接和历史索引。
+
 ## 提交与审阅
 
 1. 从最新 `main` 建立主题分支，先记录复现方法。一次提交集中解决一类问题，尽量将批量挪动文件与行为改动分开。

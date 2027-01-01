@@ -166,7 +166,7 @@ Future<Map<String, dynamic>> query(
 
 结构化结果为 `schedule={title,departures,notes}`，班次为 `{operatingDays,origin,destination,departureTime,route}`。原查询合同的 rows 与 message 保留。严格解析仍拒绝越界时间等异常。学校明确的通勤通知或存在歧义的表格使用 `sourceText` 提供可选取的学校文字，去掉脚本、表单等内容，显示「学校原文」及门户入口。校车列表与原文两种状态分开展示。
 
-错误包括 `invalid_schedule`、`shuttle_empty`、`shuttle_image`、`invalid_response`、`shuttle_rejected_<门户业务码>` 以及学校授权、状态和重定向错误。空白、仅图片或不相关页面不作为有效班次。前文 0.6.3 的现场结果保留，2067 的测试范围另见[预览记录](dock-motion.md)。
+错误包括 `invalid_schedule`、`shuttle_empty`、`shuttle_image`、`invalid_response`、`shuttle_rejected_<门户业务码>` 以及学校授权、状态和重定向错误。空白、仅图片或不相关页面不作为有效班次。前文 0.6.3 的现场结果保留，2067 的测试范围另见[预览记录](archive/interface/dock-motion.md)。
 
 ### `second-class`
 
@@ -340,7 +340,7 @@ Foundational Thinking 使解析器先独立于 transport 落地；Sequence Work 
 
 ```tsv
 ts	phase	decision	why	evidence	result
-2026-11-25T00:12:25+08:00	frame	限定为校园模块和离线测试	遵守父级隔离实现及不调用真实个人服务的授权边界	mobile/migration/dart-plan.md	VERIFIED
+2026-11-25T00:12:25+08:00	frame	限定为校园模块和离线测试	遵守父级隔离实现及不调用真实个人服务的授权边界	mobile/migration/archive/platform/dart-plan.md	VERIFIED
 2026-11-25T00:12:25+08:00	parser	先落地独立纯解析器再实现请求	让原 Swift 行为断言能在缺主线文件的工作树中运行	mobile/test/foundation/campus_parsers_probe.dart	75 checks passed at this checkpoint
 2026-11-25T00:12:25+08:00	contract	要求响应 headers 并保留字符集解码能力	Location 与 Date 是原认证和订单时间行为必需值	mobile/lib/foundation/campus_services.dart	父级已确认并提供合同
 2026-11-25T00:12:25+08:00	library	将搜索明确为原有书单目录筛选	原 Swift 无全馆关键词检索端点证据	WUSTFoundation-android/Sources/WUSTFoundation/Library/Networking/LibraryRequestFactory.swift	VERIFIED

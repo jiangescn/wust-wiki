@@ -1,6 +1,6 @@
 # 本科专业卡片来源与核对记录
 
-本文件记录 `/campus/major`（本科专业列表）中 22 个学院（部）、76 张独立本科专业卡片的数据来源、楼宇参考依据及口径差异。前期检索底稿见 [官方资料检索记录](./major-research-agent.md)，录入规范见 [专业列表填写指南](./major-editing-guide.md)。
+本文件记录 `/campus/major`（本科专业列表）中 22 个学院（部）、76 张独立本科专业卡片的数据来源、楼宇参考依据及口径差异。前期检索底稿见 [官方资料检索记录](archive/major-research-agent.md)，录入规范见 [专业列表填写指南](./major-editing-guide.md)。
 
 ## 核心依据
 

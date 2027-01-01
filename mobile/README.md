@@ -36,7 +36,7 @@
 - **生活与图书服务**：
   - **洗衣机**：顶部查看胖乖进行中订单，下方按「南区/北区 → 楼栋」添加常用楼栋关注（胖乖设备接口仅返回空闲机号，已确认设备中未出现在空闲列表的显示为“非空闲”）。
   - **宿舍、图书馆、通知与第二课堂**：支持沁湖一舍寝室查询（极验弹层验证）、图书馆当前借阅与即将到期查询、学校通知阅读及第二课堂学分查看。统一认证和业务会话分别管理，过期时先尝试通过 SSO 恢复。
-  - **校车**：展示学校通知、线路、方向和时刻。遇到图片或空结果时提供门户入口，历史真机验证见[反馈队列](migration/preview-queue.md)。
+  - **校车**：展示学校通知、线路、方向和时刻。遇到图片或空结果时提供门户入口，历史真机验证见[反馈队列](migration/archive/interface/preview-queue.md)。
 
 ### 离线 Wiki 阅读与美食数据
 
@@ -60,7 +60,7 @@ flutter test --no-pub
 flutter test --no-pub tests/surface_probe.dart tests/plan_gestures.dart
 ```
 
-最后一条模拟启动、切换标签、编辑、考试展开和培养方案手势。查看 [0.7.0 回归记录](migration/release-0.7.0.md)了解测试范围。更多页面按[平板实绘](migration/tablet-2078.md)和[动效预览](migration/motion-2070.md)的字体与输出目录配置，在 `mobile/` 执行 `flutter test --no-pub tests/expressive_preview.dart`。实绘测试使用系统字体，结果随字库和当前时间变化。
+最后一条模拟启动、切换标签、编辑、考试展开和培养方案手势。查看 [0.7.0 回归记录](migration/release-0.7.0.md)了解测试范围。更多页面按[平板实绘](migration/archive/interface/tablet-2078.md)和[动效预览](migration/archive/interface/motion-2070.md)的字体与输出目录配置，在 `mobile/` 执行 `flutter test --no-pub tests/expressive_preview.dart`。实绘测试使用系统字体，结果随字库和当前时间变化。
 
 ## 构建本地预览包
 
@@ -74,7 +74,7 @@ python -I -B -X utf8 mobile/scripts/build-local-preview.py --abi both
 
 生成站点会重建 `.output/public/`，先把需要保留的本地交付物存到构建目录之外。已有同一份源码生成的站点时，可用 `--site <目录>` 指定。只构建手机包时省略 `--abi both`。
 
-[脚本](scripts/build-local-preview.py)生成导航数据、工具和离线文章，使用调试签名，检查应用 ID、签名和 APK 资源，将通过检查的 APK 留在仓库的 `.cache/android-preview/`。预览包 `com.wustacm.wiki.preview` 可与正式版 `com.wustacm.wiki` 共存。请勿把预览包上传到发行渠道。
+[脚本](scripts/build-local-preview.py)生成导航数据、工具和离线文章，使用调试签名，检查应用 ID、签名和 APK 资源，逐项比对打包前后的离线文章，将通过检查的 APK 留在仓库的 `.cache/android-preview/`。预览包 `com.wustacm.wiki.preview` 可与正式版 `com.wustacm.wiki` 共存。请勿把预览包上传到发行渠道。
 
 ## Windows 模拟器
 
@@ -101,11 +101,14 @@ T3 设备面板需要带 `libx264` 的 FFmpeg。在设备宿主机的 PATH 中�
 
 | 任务 | 入口 |
 | --- | --- |
-| 首页、导航、外观 | [main.dart](lib/main.dart)、[native_pages.dart](lib/native_pages.dart)、[界面布局](reference-layout.md) |
-| 教务和登录 | [页面入口](lib/academic.dart)、[状态和缓存](lib/academic/)、[服务协议](lib/foundation/)、[接口说明](migration/api.md) |
+| 首页、个人、课表 | [首页](lib/home/)、[个人](lib/profile/)、[课表入口](lib/week.dart)、[课表组件](lib/timetable/)、[考试显示](lib/exams/) |
+| 启动、导航与工具 | [应用启动](lib/main.dart)、[底栏和页面切换](lib/dashboard/dashboard.dart)、[入口定义](lib/navigation/)、[路由](lib/native_pages.dart)、[工具](lib/tools/) |
+| 外观与布局 | [主题](lib/wiki_design.dart)、[选色](lib/rgb_picker.dart)、[编辑预览](lib/style_example.dart)、[界面布局](reference-layout.md) |
+| 教务和登录 | [登录](lib/academic/login.dart)、[会话](lib/academic/session.dart)、[状态和缓存](lib/academic/)、[教务请求和解析](lib/foundation/academic/)、[接口说明](migration/api.md) |
 | 成绩与绩点图表 | [成绩归组](lib/grade_results.dart)、[统计计算](lib/grade_statistics.dart)、[图表页面](lib/grade_statistics_page.dart) |
-| 校园查询和培养方案 | [查询页](lib/foundation_service_page.dart)、[结果模型](lib/school_service_result.dart)、[敏感字段](lib/school_service_privacy.dart)、[培养方案](lib/training_plan_view.dart) |
-| 钱包和一卡通 | [业务目录](lib/campus_card/)、[钱包布局](lib/campus_card/wallet.dart) |
+| 校园服务与洗衣 | [请求和解析](lib/foundation/campus/)、[洗衣概览与关注](lib/laundry/)、[设备操作](lib/services/device_actions.dart) |
+| 校园查询和培养方案 | [查询页](lib/foundation_service_page.dart)、[各业务组件](lib/services/)、[结果模型](lib/school_service_result.dart)、[敏感字段](lib/school_service_privacy.dart)、[培养方案](lib/training_plan_view.dart) |
+| 钱包和一卡通 | [连接](lib/campus_card/connection.dart)、[双表](lib/campus_card/meter_controller.dart)、[消费报表](lib/campus_card/report_controller.dart)、[明细](lib/campus_card/detail_controller.dart)、[钱包布局](lib/campus_card/wallet.dart) |
 | 本机更新与发行 | [更新器](lib/app_update.dart)、[传输层](lib/update_transport.dart)、[分段下载](lib/update_download.dart)、[正式分发](migration/cnb-release.md) |
 
 跨端改动先看[数据与代码边界](../docs/architecture.md)。正式发布使用固定证书和递增版本码，由发布工作流处理。组合移动端按 AGPL-3.0 分发，其他组件保留各自许可，参阅 [licenses](licenses/) 与[第三方声明](../docs/THIRD_PARTY_NOTICES.md)。

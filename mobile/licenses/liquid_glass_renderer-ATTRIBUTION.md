@@ -1,6 +1,6 @@
 # Engine Attribution: `liquid_glass_renderer`
 
-This directory (`lib/src/engine/`) contains the foundational rendering engine derived from [`liquid_glass_renderer`](https://github.com/whynotmake-it/flutter_liquid_glass/tree/main/packages/liquid_glass_renderer) developed by **Tim Lehmann** ([whynotmake.it](https://github.com/whynotmake-it)), licensed under the **MIT License** (see [LICENSE](LICENSE)).
+This directory (`lib/src/engine/`) contains the foundational rendering engine derived from [`liquid_glass_renderer`](https://github.com/whynotmake-it/flutter_liquid_glass/tree/main/packages/liquid_glass_renderer) developed by **Tim Lehmann** ([whynotmake.it](https://github.com/whynotmake-it)), licensed under the **MIT License** (see [LICENSE](liquid_glass_renderer-LICENSE)).
 
 These files have been significantly evolved and maintained in-tree for `liquid_glass_widgets`. They are **not a hermetic third-party snapshot** — they are deeply integrated with the surrounding package and will continue to be modified as the package evolves.
 
