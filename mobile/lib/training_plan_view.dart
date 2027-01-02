@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
-import 'responsive_layout.dart';
 import 'archive_motion.dart';
 import 'balanced_text.dart';
-import 'training_plan.dart';
 import 'plan_grid.dart';
-import 'wiki_style.dart';
+import 'responsive_layout.dart';
+import 'training_plan.dart';
 import 'wiki_glass.dart';
 import 'wiki_motion.dart';
+import 'wiki_select.dart';
+import 'wiki_style.dart';
 
 /// Tabs are tap-only. Horizontal drags belong exclusively to the wide grid.
 /// Keeping the two viewports alive also preserves both scroll offsets.
@@ -379,17 +380,17 @@ class _PlanCoursesState extends State<_PlanCourses> {
           child: Row(
             children: [
               if (widget.tables.length > 1)
-                PopupMenuButton<int>(
-                  popUpAnimationStyle: WikiMotion.menuStyle(context),
+                WikiSelect<int>(
+                  compact: true,
+                  icon: Icons.table_chart_outlined,
                   tooltip: '切换课程表',
-                  itemBuilder: (_) => [
+                  value: active,
+                  options: {
                     for (final (index, _) in widget.tables.indexed)
-                      PopupMenuItem(
-                        value: index,
-                        child: ArchiveText('课程表 ${index + 1}'),
-                      ),
-                  ],
-                  onSelected: (next) {
+                      index: '课程表 ${index + 1}',
+                  },
+                  onChanged: (next) {
+                    if (next == null || next == active) return;
                     resetScroll();
                     setState(() {
                       active = next;
@@ -397,7 +398,6 @@ class _PlanCoursesState extends State<_PlanCourses> {
                       search.clear();
                     });
                   },
-                  icon: const Icon(Icons.table_chart_outlined),
                 ),
               Expanded(
                 child: TextField(
@@ -436,56 +436,19 @@ class _PlanCoursesState extends State<_PlanCourses> {
                   constraints: BoxConstraints(
                     maxWidth: MediaQuery.sizeOf(context).width * .36,
                   ),
-                  child: PopupMenuButton<String>(
-                    popUpAnimationStyle: WikiMotion.menuStyle(context),
+                  child: WikiSelect<String>(
                     key: const ValueKey('plan-filter'),
+                    compact: true,
                     tooltip: '筛选开设学期',
-                    initialValue: term ?? '',
-                    onSelected: (next) {
+                    value: term ?? '',
+                    options: {
+                      for (final t in ['', ...terms]) t: termLabel(t),
+                    },
+                    onChanged: (next) {
+                      if (next == null) return;
                       resetScroll();
                       setState(() => term = next.isEmpty ? null : next);
                     },
-                    itemBuilder: (_) => [
-                      for (final t in ['', ...terms])
-                        CheckedPopupMenuItem(
-                          value: t,
-                          checked: t == (term ?? ''),
-                          child: ArchiveText(termLabel(t)),
-                        ),
-                    ],
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(
-                          context.design.corner(18),
-                        ),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ArchiveText(
-                              termLabel(term ?? ''),
-                              style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSecondaryContainer,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Icon(
-                              Icons.arrow_drop_down_rounded,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSecondaryContainer,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
                   ),
                 ),
             ],

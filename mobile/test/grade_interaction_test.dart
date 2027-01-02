@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/academic.dart';
 import 'package:wust_wiki/grade_selection.dart';
 import 'package:wust_wiki/native_pages.dart';
+import 'package:wust_wiki/wiki_select.dart';
 
 const records = <Json>[
   {
@@ -182,12 +183,10 @@ void main() {
     expect(find.text('90'), findsOneWidget);
     expect(find.text('70'), findsNothing);
     expect(
-      t
-          .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
-          .value,
+      t.widget<WikiSelect<String>>(find.byType(WikiSelect<String>)).value,
       '2025-2026-2',
     );
-    await t.tap(find.byType(DropdownButton<String>));
+    await t.tap(find.byType(WikiSelect<String>));
     await t.pumpAndSettle();
     await t.tap(find.text('全部学期').last);
     await t.pumpAndSettle();

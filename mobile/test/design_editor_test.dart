@@ -481,9 +481,11 @@ void main() {
           expect(t.takeException(), isNull);
         }
         await tap(t, find.byTooltip('编辑首页'));
+        await tap(t, key('edit-schedule'));
         await tap(t, key('clock-picker'));
         await tap(t, key('clock-cardinal'));
         await tap(t, key('apply-clock'));
+        await tap(t, key('apply-area'));
         await tap(t, find.text('完成'));
         expect(
           HomeLayout.restore(prefs['homeLayout'], null).face,
@@ -499,7 +501,7 @@ void main() {
     (t) async {
       await start(t);
       await tap(t, find.byTooltip('编辑首页'));
-      await tap(t, key('paint-schedule'));
+      await tap(t, key('edit-schedule'));
       await tap(t, key('surface-strong'));
       await tap(t, key('apply-area'));
       await tap(t, key('toggle-exams'));
@@ -508,9 +510,10 @@ void main() {
       expect(prefs['wikiDesign'], isNull);
       expect(prefs['homeLayout'], isNull);
       await tap(t, find.byTooltip('编辑首页'));
-      await tap(t, key('paint-schedule'));
+      await tap(t, key('edit-schedule'));
       await tap(t, key('surface-strong'));
       await tap(t, key('apply-area'));
+      await tap(t, key('edit-schedule'));
       await tap(t, key('clock-picker'));
       await tap(t, find.byTooltip('时钟配色'));
       await tap(t, key('custom-accent'));
@@ -518,13 +521,16 @@ void main() {
       await tap(t, key('apply-rgb'));
       await tap(t, key('apply-area'));
       await tap(t, key('apply-clock'));
-      final tool = key('toggle-/study/grades');
+      await tap(t, key('apply-area'));
+      final tool = key('edit-/study/grades');
       await t.ensureVisible(tool);
       await t.pumpAndSettle();
-      await t.longPress(tool);
+      await t.tap(tool);
       await t.pumpAndSettle();
       await tap(t, key('surface-tint'));
       await tap(t, key('apply-area'));
+      await t.drag(key('home-scroll'), const Offset(0, 540));
+      await t.pumpAndSettle();
       await tap(t, key('toggle-exams'));
       await tap(t, find.text('完成'));
       await start(t);

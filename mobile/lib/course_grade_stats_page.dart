@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'academic/lesson_source.dart';
 import 'academic/login.dart' show requestAcademicLogin;
 import 'academic/models.dart';
+import 'academic/schedule_terms.dart';
 import 'archive_motion.dart';
 import 'blog_surface.dart' show WikiPageMark, WikiPageTitle;
 import 'course_grade_stats_service.dart';
@@ -13,6 +14,7 @@ import 'delayed_loading.dart';
 import 'geetest_verification.dart';
 import 'grades/course_grade_card.dart';
 import 'responsive_layout.dart';
+import 'wiki_select.dart';
 
 class CourseGradeStatsPage extends StatefulWidget {
   const CourseGradeStatsPage({
@@ -101,7 +103,7 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
           _scheduleTerm = _scheduleError = _loadingMine = '';
           _cancelLookup();
         } else if (changed && schedule != null) {
-          final term = courseGradeScheduleTerm(schedule);
+          final term = scheduleTermOf(schedule);
           if (schedule['lessons'] case final List lessons) {
             _schedules[term] = lessons.whereType<Json>().toList();
           }
@@ -203,12 +205,12 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
       final cached = store.schedule;
       final schedule =
           cached != null &&
-              (_grades.isEmpty || courseGradeScheduleTerms(cached).isNotEmpty)
+              (_grades.isEmpty || availableScheduleTerms(cached).isNotEmpty)
           ? cached
           : await store.academicResult('schedule');
       if (!current()) return;
-      final term = courseGradeScheduleTerm(schedule);
-      final schoolTerms = courseGradeScheduleTerms(schedule);
+      final term = scheduleTermOf(schedule);
+      final schoolTerms = availableScheduleTerms(schedule);
       setState(() {
         _schedules[term] = (schedule['lessons'] as List)
             .whereType<Json>()
@@ -216,7 +218,7 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
       });
       final transcriptTerms =
           _grades
-              .map((grade) => courseGradeTerm(grade['term']))
+              .map((grade) => validScheduleTerm(grade['term']))
               .where((value) => value.isNotEmpty)
               .toList()
             ..sort();
@@ -404,44 +406,18 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
     required Iterable<String> terms,
     required ValueChanged<String> onChanged,
   }) {
-    final colors = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        ArchiveText(label),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              border: Border.all(color: colors.outlineVariant),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                key: ValueKey(label),
-                value: value,
-                isExpanded: true,
-                style: Theme.of(context).textTheme.bodyMedium,
-                items: [
-                  DropdownMenuItem(value: '', child: ArchiveText(defaultLabel)),
-                  for (final term in terms)
-                    DropdownMenuItem(
-                      value: term,
-                      child: ArchiveText(
-                        term.isEmpty ? '学期未标注' : courseGradeTermLabel(term),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (term) {
-                  if (term != null && term != value) onChanged(term);
-                },
-              ),
-            ),
-          ),
-        ),
-      ],
+    return WikiSelect<String>(
+      key: ValueKey(label),
+      label: label,
+      value: value,
+      options: {
+        '': defaultLabel,
+        for (final term in terms)
+          term: term.isEmpty ? '学期未标注' : scheduleTermLabel(term),
+      },
+      onChanged: (term) {
+        if (term != null && term != value) onChanged(term);
+      },
     );
   }
 
@@ -628,7 +604,7 @@ class _CourseGradeStatsPageState extends State<CourseGradeStatsPage>
                                 child: ArchiveText(
                                   key.isEmpty
                                       ? '学期未标注'
-                                      : courseGradeTermLabel(key),
+                                      : scheduleTermLabel(key),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w600,
                                   ),

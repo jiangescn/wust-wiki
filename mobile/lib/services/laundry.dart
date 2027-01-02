@@ -7,7 +7,7 @@ import '../json_types.dart';
 import '../laundry_categories.dart';
 import '../laundry_follow.dart';
 import '../responsive_layout.dart';
-import '../wiki_motion.dart';
+import '../wiki_select.dart';
 import 'field_label.dart';
 
 class LaundryShops extends StatelessWidget {
@@ -249,41 +249,23 @@ class _LaundryMachinesState extends State<LaundryMachines> {
               spacing: 8,
               children: [
                 if (buildings.isNotEmpty)
-                  PopupMenuButton<String>(
-                    popUpAnimationStyle: WikiMotion.menuStyle(context),
+                  WikiSelect<String>(
+                    compact: true,
                     tooltip: '选择楼栋',
-                    onSelected: _selectFilter,
-                    itemBuilder: (_) => [
-                      for (final building in buildings)
-                        CheckedPopupMenuItem(
-                          value: building,
-                          checked:
+                    caption: '选楼栋',
+                    value: buildings
+                        .where(
+                          (b) =>
                               laundryFilterKey(_filter.text) ==
-                              laundryFilterKey(building),
-                          child: ArchiveText(building),
-                        ),
-                    ],
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ArchiveText(
-                            '选楼栋',
-                            style: TextStyle(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Icon(
-                            Icons.arrow_drop_down,
-                            color: colors.primary,
-                            size: 20,
-                          ),
-                        ],
-                      ),
-                    ),
+                              laundryFilterKey(b),
+                        )
+                        .firstOrNull,
+                    options: {
+                      for (final building in buildings) building: building,
+                    },
+                    onChanged: (v) {
+                      if (v != null) _selectFilter(v);
+                    },
                   ),
                 for (final (label, value) in [
                   ('全部', ''),

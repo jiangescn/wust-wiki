@@ -1,14 +1,14 @@
-import 'archive_motion.dart';
-import 'responsive_layout.dart';
-import 'balanced_text.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'archive_motion.dart';
+import 'balanced_text.dart';
 import 'blog_surface.dart';
 import 'expressive.dart';
-import 'wiki_style.dart';
+import 'responsive_layout.dart';
 import 'wiki_glass.dart';
+import 'wiki_select.dart';
+import 'wiki_style.dart';
 
 class WikiAppearance extends ChangeNotifier {
   static const _platform = MethodChannel('wiki/native');
@@ -252,23 +252,14 @@ class WikiSettingsPanel extends StatelessWidget {
                     ? null
                     : const BlogIcon(Icons.palette_outlined),
                 title: const ArchiveText('主题'),
-                trailing: DropdownButton<ThemeMode>(
+                trailing: WikiSelect<ThemeMode>(
+                  compact: true,
                   value: appearance.theme,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(
-                      value: ThemeMode.system,
-                      child: ArchiveText('跟随系统'),
-                    ),
-                    DropdownMenuItem(
-                      value: ThemeMode.light,
-                      child: ArchiveText('浅色'),
-                    ),
-                    DropdownMenuItem(
-                      value: ThemeMode.dark,
-                      child: ArchiveText('深色'),
-                    ),
-                  ],
+                  options: const {
+                    ThemeMode.system: '跟随系统',
+                    ThemeMode.light: '浅色',
+                    ThemeMode.dark: '深色',
+                  },
                   onChanged: (value) {
                     if (value != null) appearance.change(theme: value);
                   },

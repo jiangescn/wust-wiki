@@ -9,6 +9,7 @@ import 'package:prism_ui/liquid_glass.dart' as prism;
 import 'package:wust_wiki/main.dart' show WikiApp;
 import 'package:wust_wiki/third_party/prism_popup.dart' as popup;
 import 'package:wust_wiki/week_menu.dart';
+import 'package:wust_wiki/wiki_popup_menu.dart';
 import 'package:wust_wiki/wiki_style.dart';
 
 final button = find.byTooltip('课表设置');
@@ -22,8 +23,8 @@ popup.PopupMenuCard card(WidgetTester t) =>
 bool hostEnabled(WidgetTester t) =>
     t.widget<prism.LiquidGlassHost>(find.byType(prism.LiquidGlassHost)).enabled;
 void expectFlat(WidgetTester t) {
-  expect(prism.LiquidGlassDebug.lastCapture?.panes, isEmpty);
-  expect(prism.LiquidGlassDebug.lastCapture?.snapshots, 0);
+  expect(prism.LiquidGlassDebug.lastCapture?.panes ?? [], isEmpty);
+  expect(prism.LiquidGlassDebug.lastCapture?.snapshots ?? 0, 0);
   expect(prism.LiquidGlassDebug.heldCaptures, 0);
   expect(card(t).rim, isNull);
   expect(card(t).bare, isFalse);
@@ -35,6 +36,7 @@ Future<void> openWeek(
   List<String> actions, {
   bool reduceMotion = false,
   bool highContrast = false,
+  List<WikiMenuAction<String>> terms = const [],
   bool canClear = true,
   bool canExport = true,
   Brightness brightness = Brightness.light,
@@ -59,7 +61,7 @@ Future<void> openWeek(
           look: WikiLook.liquid,
           child: RepaintBoundary(
             key: captureKey,
-            child: WeekMenuHost(child: child!),
+            child: WikiPopupHost(child: child!),
           ),
         ),
       ),
@@ -70,6 +72,7 @@ Future<void> openWeek(
           child: Align(
             alignment: Alignment.topRight,
             child: WeekMenu(
+              terms: terms,
               campus: 'qingshan',
               canClear: canClear,
               canExport: canExport,
@@ -228,7 +231,7 @@ void main() {
       expect(menu, findsNothing);
     },
   );
-  testWidgets('Prism uses one lens in motion, no captured backdrop at rest', (
+  testWidgets('Prism morph retains solid menus without backdrop capture', (
     t,
   ) async {
     final actions = <String>[];
@@ -243,19 +246,10 @@ void main() {
     expect(menu, findsOneWidget);
     for (var i = 0; i < 12; i++) {
       await t.pump(const Duration(milliseconds: 16));
-      expect(hostEnabled(t), isTrue);
-      final lens = card(t).glass!;
-      expect(card(t).bare, isTrue);
-      expect(card(t).rim, isNull);
-      expect(lens.blur, 0);
-      expect(lens.rim, 0);
-      expect(lens.haze, 0);
-      expect(lens.rimAdded, 0);
-      expect(lens.hairlineSide, 0);
-      expect(lens.hairline, 0);
-      expect(lens.refraction, greaterThan(0));
+      expect(hostEnabled(t), isFalse);
+      expect(card(t).glass, isNull);
     }
-    expect(prism.LiquidGlassDebug.captures, greaterThan(before));
+    expect(prism.LiquidGlassDebug.captures, before);
     await gesture.up();
     await t.pumpAndSettle();
     expect(panel, findsOneWidget);
@@ -264,7 +258,7 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pump();
     await t.pump(const Duration(milliseconds: 75));
-    expect(hostEnabled(t), isTrue);
+    expect(hostEnabled(t), isFalse);
     expect(card(t).bare, isTrue);
     await t.pumpAndSettle();
     expect(panel, findsNothing);
@@ -304,6 +298,8 @@ void main() {
     expect(menu, findsNothing);
     await t.tap(button);
     await t.pumpAndSettle();
+    await t.tap(find.text('作息表'));
+    await t.pumpAndSettle();
     await t.tap(find.text('黄家湖校区作息'));
     await t.pumpAndSettle();
     expect(actions, ['huangjiahu']);
@@ -341,7 +337,7 @@ void main() {
       final finger = await t.startGesture(t.getCenter(panel));
       await t.pump();
       await t.pump(const Duration(milliseconds: 96));
-      expect(prism.LiquidGlassDebug.lastCapture!.panes, hasLength(1));
+      expect(card(t).glass, isNull);
       expect(card(t).bare, isFalse);
       expect(actions, isEmpty);
       await finger.cancel();
@@ -441,7 +437,12 @@ void main() {
     await t.tap(button);
     await t.pumpAndSettle();
     final entries = t.widget<popup.PopupMenu>(menu).items;
-    expect(entries.map((e) => e.checked), [false, true, null, null, null]);
+    expect(entries.first.label, '切换学期');
+    expect(
+      entries.map((e) => e.icon).whereType<IconData>().toSet(),
+      hasLength(entries.length),
+    );
+    expect(entries[1].subItems.map((e) => e.checked), [false, true]);
     expect(entries.last.danger, isTrue);
     await t.tap(panel);
     await t.pump();
@@ -474,6 +475,8 @@ void main() {
       expect(find.text('清除教务缓存'), findsNothing);
       expect(t.widget<popup.PopupMenu>(menu).items, hasLength(3));
       expect(find.text('课表样式'), findsOneWidget);
+      await t.tap(find.text('作息表'));
+      await t.pumpAndSettle();
       await t.tap(find.text('黄家湖校区作息'));
       await t.pumpAndSettle();
       expect(actions, ['huangjiahu']);
@@ -504,8 +507,33 @@ void main() {
     expect(pull, findsNothing);
     expect(menu, findsNothing);
     expect(panel, findsOneWidget);
-    await t.tap(find.byType(CheckedPopupMenuItem<String>).first);
+    await t.tap(find.text('作息表'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('黄家湖校区作息'));
     await t.pumpAndSettle();
     expect(actions, ['huangjiahu']);
+  });
+  testWidgets('短屏在融合菜单中滚动选择往期课表', (t) async {
+    final actions = <String>[];
+    await openWeek(
+      t,
+      actions,
+      size: const Size(320, 370),
+      terms: [
+        for (int n = 0; n < 12; n++)
+          WikiMenuAction('第$n学期', 'term:$n', checked: n == 0),
+      ],
+    );
+    await t.tap(button);
+    await t.pumpAndSettle();
+    await t.tap(find.text('切换学期'));
+    await t.pumpAndSettle();
+    expect(menu, findsOneWidget);
+    await t.ensureVisible(find.text('第11学期').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('第11学期').last);
+    await t.pumpAndSettle();
+    expect(actions, ['term:11']);
+    expect(menu, findsNothing);
   });
 }

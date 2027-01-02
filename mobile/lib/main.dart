@@ -9,8 +9,8 @@ import 'expressive.dart';
 import 'foundation/debug_probe.dart';
 import 'foundation/system_probe.dart';
 import 'navigation_catalog.dart';
-import 'week_menu.dart';
 import 'wiki_page.dart' show wikiTransitionsFor;
+import 'wiki_popup_menu.dart';
 import 'wiki_settings.dart';
 import 'wiki_style.dart';
 
@@ -137,7 +137,7 @@ class _WikiAppState extends State<WikiApp> {
                 data: appearance.motionOff
                     ? media.copyWith(disableAnimations: true)
                     : media,
-                child: WeekMenuHost(child: child!),
+                child: WikiPopupHost(child: child!),
               ),
             );
           },

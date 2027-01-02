@@ -1,13 +1,13 @@
-import 'responsive_layout.dart';
-import 'wiki_style.dart';
-
 import 'package:flutter/material.dart';
 
-import 'json_types.dart';
 import 'archive_motion.dart';
 import 'blog_surface.dart';
 import 'expressive.dart';
 import 'grade_course_summary.dart';
+import 'json_types.dart';
+import 'responsive_layout.dart';
+import 'wiki_select.dart';
+import 'wiki_style.dart';
 
 class GradeResults extends StatefulWidget {
   const GradeResults(this.courses, {super.key, required this.currentTerm});
@@ -81,26 +81,10 @@ class _GradeResultsState extends State<GradeResults> {
             second: Row(
               children: [
                 Expanded(
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: selectedTerm,
-                      isExpanded: true,
-                      borderRadius: BorderRadius.circular(14),
-                      icon: const Icon(Icons.expand_more_rounded),
-                      items: [
-                        for (final term in ['', ...terms])
-                          DropdownMenuItem(
-                            value: term,
-                            child: FittedBox(
-                              alignment: Alignment.centerLeft,
-                              fit: BoxFit.scaleDown,
-                              child: ArchiveText(term.isEmpty ? '全部学期' : term),
-                            ),
-                          ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => _selectedTerm = value ?? ''),
-                    ),
+                  child: WikiSelect<String>(
+                    value: selectedTerm,
+                    options: {'': '全部学期', for (final term in terms) term: term},
+                    onChanged: (v) => setState(() => _selectedTerm = v ?? ''),
                   ),
                 ),
                 const SizedBox(width: 24),

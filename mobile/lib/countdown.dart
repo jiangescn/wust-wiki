@@ -17,6 +17,7 @@ import 'exams/reminders.dart';
 import 'expressive.dart';
 import 'responsive_layout.dart';
 import 'school_operation_status.dart';
+import 'wiki_select.dart';
 import 'wiki_style.dart';
 
 export 'exams/presentation.dart' show SchoolExamRow, ExamDetails, ExamTimeBadge;
@@ -143,33 +144,19 @@ class _CountdownPageState extends State<CountdownPage> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (final filter in filters)
-          PopupMenuButton<String>(
+          WikiSelect<String>(
             key: ValueKey('exam-filter-${filter.key}'),
             tooltip: filter.label,
-            initialValue: current[filter.key],
-            enabled: !busy,
-            position: PopupMenuPosition.under,
-            onSelected: (value) {
-              if (value != current[filter.key]) {
-                _query(selection: {...current, filter.key: value});
-              }
-            },
-            itemBuilder: (_) => [
-              for (final item in filter.options.entries)
-                PopupMenuItem(value: item.key, child: Text(item.value)),
-            ],
-            child: Chip(
-              label: Text(
-                filter.options[current[filter.key]] ?? filter.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              avatar: const Icon(Icons.expand_more_rounded, size: 18),
-              side: BorderSide.none,
-              backgroundColor: Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerHigh,
-            ),
+            compact: true,
+            value: current[filter.key],
+            options: filter.options,
+            onChanged: busy
+                ? null
+                : (value) {
+                    if (value != null && value != current[filter.key]) {
+                      _query(selection: {...current, filter.key: value});
+                    }
+                  },
           ),
       ],
     );

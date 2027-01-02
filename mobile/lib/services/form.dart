@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../json_types.dart';
 import '../school_service_privacy.dart' as privacy;
 import '../school_service_result.dart' as service;
+import '../wiki_select.dart';
 
 /// A form owns both its text controllers and the sensitivity of each field.
 /// Never carry submitted private values into retry options or child routes.
@@ -81,18 +82,14 @@ class ServiceForm {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: control['type'] == 'select'
-          ? DropdownButtonFormField<String>(
+          ? WikiSelect<String>(
               key: ValueKey('foundation-select-$key-$_revision'),
-              initialValue: input.text,
-              isExpanded: true,
-              decoration: InputDecoration(labelText: label),
-              items: [
+              value: input.text,
+              label: label,
+              options: {
                 for (final choice in service.records(control['options']))
-                  DropdownMenuItem(
-                    value: service.text(choice['value']),
-                    child: Text(service.text(choice['label'])),
-                  ),
-              ],
+                  service.text(choice['value']): service.text(choice['label']),
+              },
               onChanged: locked
                   ? null
                   : (value) {

@@ -27,5 +27,7 @@ menu list, spring descriptions and the swipe-to-select recognizers. Local
 changes bridge Material theme and localization, blend clear refraction into
 a solid idle card with no rim or background blur, handle cancellation and
 interruption, and allow more room for 200% Chinese text and checked semantics.
+The timetable opts out of glass on both the anchor and the route. Material
+icons identify each action alongside Prism's submenu and check indicators.
 mobile/lib/week_menu.dart connects the menu to WUST timetable actions.
 License: GNU General Public License version 3. See GPL-3.0.txt.
