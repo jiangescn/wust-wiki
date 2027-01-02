@@ -5,24 +5,28 @@ import 'package:flutter/material.dart';
 import '../academic/lesson_source.dart' show WeekSource;
 import '../academic/models.dart';
 import '../academic/schedule_sync.dart';
+import '../academic/schedule_terms.dart';
 import '../archive_motion.dart';
 import '../balanced_text.dart';
 import '../blog_surface.dart';
 import '../course_editor.dart';
 import '../course_style_editor.dart';
+import '../delayed_loading.dart';
 import '../foundation/progress.dart';
 import '../native_data.dart';
 import '../personal_schedule.dart';
 import '../responsive_layout.dart';
 import '../school_operation_status.dart';
-import 'course_details.dart';
-import 'day_column.dart';
-import 'week_axis.dart';
-import 'week_picker.dart';
 import '../week_menu.dart';
 import '../wiki_motion.dart';
 import '../wiki_page.dart';
+import '../wiki_popup_menu.dart';
 import '../wiki_style.dart';
+import 'course_details.dart';
+import 'day_column.dart';
+import 'term_browser.dart';
+import 'week_axis.dart';
+import 'week_picker.dart';
 
 class TimetableView extends StatefulWidget {
   final WeekSource store;
@@ -75,6 +79,11 @@ class _TimetableViewState extends State<TimetableView>
     super.didUpdateWidget(oldWidget);
     // The home agenda explicitly points at today. Dock switches preserve browsing.
     if (widget.todayRequest == oldWidget.todayRequest) return;
+    browser.reset();
+    resetWeek();
+  }
+
+  void resetWeek() {
     chosen = null;
     picking = false;
     outgoingWeek = null;
@@ -86,6 +95,7 @@ class _TimetableViewState extends State<TimetableView>
 
   @override
   void dispose() {
+    browser.reset();
     weekMotion.dispose();
     dragOffset.dispose();
     strip.dispose();
@@ -94,18 +104,107 @@ class _TimetableViewState extends State<TimetableView>
   }
 
   void moveStrip(bool open) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (WikiMotion.reduced(context)) {
       strip.value = open ? 1 : 0;
     } else if (open) {
       strip.forward();
     } else {
-      strip.reverse();
+      strip.reverse().then((_) {
+        if (mounted && strip.isDismissed) setState(() {});
+      });
     }
   }
 
   void toggleStrip() {
     setState(() => picking = !picking);
     moveStrip(picking);
+  }
+
+  final browser = TermBrowser();
+  bool get editable => widget.store.initialized && !browser.browsing;
+  List<Lesson> get displayed {
+    final data = browser.snapshot;
+    if (data == null) return widget.store.displayedLessons;
+    return [
+      ...(data['lessons'] as List).whereType<Json>().map(Lesson.new),
+      ...widget.store.personalLessonsForTerm(browser.selected!),
+    ];
+  }
+
+  int? get currentWeek =>
+      browser.browsing ? null : widget.store.courseWeekOn(chinaDay());
+  List<WikiMenuAction<String>> get termChoices {
+    final terms = availableScheduleTerms(widget.store.schedule).toList()
+      ..sort((a, b) => b.compareTo(a));
+    final selected = browser.selected ?? browser.current;
+    return [
+      if ((browser.browsing || browser.pending != null) &&
+          !terms.contains(browser.current))
+        const WikiMenuAction('返回当前学期', 'current', icon: Icons.today_rounded),
+      for (final id in terms)
+        WikiMenuAction(
+          '${id.substring(0, 9)} · 第${id.substring(10)}学期',
+          'term:$id',
+          icon: Icons.event_outlined,
+          checked: selected == id,
+          subtitle: id == browser.current ? '当前学期' : null,
+        ),
+      if (terms.isEmpty)
+        const WikiMenuAction('同步课表以获取学期', 'sync', icon: Icons.sync_rounded),
+    ];
+  }
+
+  void revealTerm() {
+    resetWeek();
+    weekVisit++;
+    if (!MediaQuery.disableAnimationsOf(context) &&
+        context.design.motion != MotionChoice.off) {
+      slideFrom = .06;
+      fadeWeek = true;
+      weekMotion.forward(from: 0);
+    }
+  }
+
+  Future<void> switchTerm(String id, {bool force = false}) async {
+    final store = widget.store;
+    if (browser.bind(store)) {
+      setState(resetWeek);
+      return;
+    }
+    if (id == browser.current) {
+      setState(() {
+        final changed = browser.browsing;
+        browser.reset();
+        if (changed) revealTerm();
+      });
+      return;
+    }
+    if (!force &&
+        (id == browser.pending ||
+            id == browser.selected && browser.pending == null))
+      return;
+    final old = browser.selected;
+    final request = browser.load(store, id);
+    final immediate = browser.selected;
+    setState(() {
+      if (immediate != old) revealTerm();
+    });
+    try {
+      await request;
+    } on Exception catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e is FormatException ? e.message : '课表加载失败，请稍后重试'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted)
+        setState(() {
+          if (browser.selected == id && immediate != id) revealTerm();
+        });
+    }
   }
 
   int? chosen;
@@ -117,7 +216,11 @@ class _TimetableViewState extends State<TimetableView>
 
   Future<void> sync() async {
     final store = widget.store;
-    if (syncing) return;
+    if (syncing || browser.pending != null) return;
+    if (browser.selected case final id?) {
+      await switchTerm(id, force: true);
+      return;
+    }
     setState(
       () => syncProgress = FoundationProgress(
         message: '正在查询课表',
@@ -141,7 +244,6 @@ class _TimetableViewState extends State<TimetableView>
   }
 
   Future<void> customize({Lesson? lesson, int? index, int? week}) async {
-    final store = widget.store;
     final save = widget.onDesign;
     if (save == null) return;
     final current = context.design;
@@ -152,7 +254,7 @@ class _TimetableViewState extends State<TimetableView>
         MaterialPageRoute(
           builder: (_) => CourseStyleEditor(
             initial: current,
-            lessons: store.displayedLessons.where((l) => l.placed).toList(),
+            lessons: displayed.where((l) => l.placed).toList(),
           ),
         ),
       );
@@ -162,7 +264,7 @@ class _TimetableViewState extends State<TimetableView>
         design: current,
         course: lesson,
         index: index!,
-        canManage: store.initialized,
+        canManage: editable,
       );
       next = result?.design;
       manage = result?.manage ?? false;
@@ -196,7 +298,13 @@ class _TimetableViewState extends State<TimetableView>
 
   Future<void> option(String value) async {
     final store = widget.store;
-    if (value == 'style') {
+    if (value == 'current') {
+      await switchTerm(browser.current);
+    } else if (value.startsWith('term:')) {
+      await switchTerm(value.substring(5));
+    } else if (value == 'sync') {
+      await sync();
+    } else if (value == 'style') {
       await customize();
     } else if (value == 'export') {
       final build = widget.exportPage;
@@ -205,6 +313,7 @@ class _TimetableViewState extends State<TimetableView>
         WikiRoute(build(context), MediaQuery.disableAnimationsOf(context)),
       );
     } else if (value == 'clear') {
+      final account = store.accountRevision;
       final clear = await showWikiDialog<bool>(
         context,
         (ctx) => AlertDialog(
@@ -221,21 +330,23 @@ class _TimetableViewState extends State<TimetableView>
           ],
         ),
       );
-      if (clear == true && mounted) await store.clearSchedule();
-    } else {
+      if (clear == true &&
+          mounted &&
+          identical(store, widget.store) &&
+          store.accountRevision == account)
+        await store.clearSchedule();
+    } else if (value == 'huangjiahu' || value == 'qingshan') {
       await store.saveCampus(value);
     }
   }
 
   void select(int? selection, {double? swipe}) {
-    final current = widget.store.courseWeekOn(chinaDay()) ?? 1;
+    final current = currentWeek ?? 1;
     final previous = chosen ?? current, next = selection ?? current;
     setState(() {
       chosen = selection;
       if (swipe == null && previous != next) weekVisit++;
-      picking = false;
     });
-    moveStrip(false);
     if (previous != next) {
       touch.clear();
       if (MediaQuery.disableAnimationsOf(context)) {
@@ -265,7 +376,7 @@ class _TimetableViewState extends State<TimetableView>
     bool edit = false,
     CourseSlot? slot,
   }) async {
-    if (!mounted || !widget.store.initialized) return;
+    if (!mounted || !editable) return;
     await openCourseEditor(
       context,
       widget.store,
@@ -279,11 +390,22 @@ class _TimetableViewState extends State<TimetableView>
 
   @override
   Widget build(BuildContext context) {
-    final store = widget.store, term = store.schedule ?? {};
+    final store = widget.store;
+    if (browser.bind(store)) resetWeek();
+    final account = store.accountRevision;
+    void selectOption(String value) {
+      if (mounted &&
+          identical(store, widget.store) &&
+          account == store.accountRevision)
+        option(value);
+    }
+
+    final term = browser.snapshot ?? store.schedule ?? {};
+    final choices = termChoices;
     final today = chinaDay();
-    final current = store.courseWeekOn(today);
+    final current = currentWeek;
     final week = chosen ?? current ?? 1;
-    final allLessons = store.displayedLessons;
+    final allLessons = displayed;
     final lessons = allLessons.where((l) => l.placed).toList();
     final names = lessons.map((l) => l.name).toSet().toList()..sort();
     final courseColors = {for (final (i, name) in names.indexed) name: i};
@@ -296,7 +418,11 @@ class _TimetableViewState extends State<TimetableView>
       (m, l) => math.max(m, l.sections!.last),
     );
     final colors = Theme.of(context).colorScheme;
-    final start = store.courseWeekStart(week);
+    final start = browser.browsing
+        ? store
+              .mondayForTerm(browser.selected!)
+              ?.add(Duration(days: 7 * (week - 1)))
+        : store.courseWeekStart(week);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final wide = WikiPageWidth.wide(context);
     final axis = wide
@@ -326,15 +452,84 @@ class _TimetableViewState extends State<TimetableView>
     ].join(' · ');
     final subtitleBelow =
         MediaQuery.sizeOf(context).width -
-            (current != null && current != week ? 214 : 166) <
+            (browser.browsing || current != null && current != week
+                ? 214
+                : 166) <
         MediaQuery.textScalerOf(context).scale(12) * 17;
     final subtitle = ArchivePart(
       start: .24,
       end: .94,
       travel: const Offset(-5, 0),
-      child: BalancedText(headerSubtitle, style: headerStyle),
+      child: WikiPopupMenu<String>(
+        identifier: 'week-term-trigger',
+        glass: false,
+        tooltip: '选择学期',
+        actions: choices,
+        onSelected: selectOption,
+        trigger: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: BalancedText(headerSubtitle, style: headerStyle),
+        ),
+      ),
     );
-    return Column(
+    // Keep some of the grid visible below the overview on short screens.
+    final short = WeekPicker.compactFor(MediaQuery.sizeOf(context));
+    final empty = lessons.isEmpty
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 3),
+            child: ArchivePart.staggered(
+              2,
+              child: BlogPanel(
+                InkWell(
+                  onTap: store.schedule == null && !syncing ? sync : null,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_month_outlined,
+                            color: colors.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ArchiveText(
+                              store.schedule == null
+                                  ? store.syncingSchedule || syncing
+                                        ? '正在同步课表…'
+                                        : store.needsVerification
+                                        ? '继续验证并同步'
+                                        : store.needsLogin
+                                        ? '登录并同步课表'
+                                        : '同步课表'
+                                  : allLessons.isEmpty
+                                  ? '本学期暂无排课'
+                                  : '排课时间待确认',
+                              style: TextStyle(
+                                color: colors.onSurface,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          if (store.schedule == null)
+                            Icon(Icons.chevron_right, color: colors.primary),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                padding: EdgeInsets.zero,
+              ),
+            ),
+          )
+        : null;
+    final timetable = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ColoredBox(
@@ -431,7 +626,13 @@ class _TimetableViewState extends State<TimetableView>
                           ],
                         ),
                       ),
-                      if (current != null && current != week)
+                      if (browser.browsing)
+                        IconButton(
+                          tooltip: '返回当前学期',
+                          onPressed: () => switchTerm(browser.current),
+                          icon: const Icon(Icons.today_outlined),
+                        )
+                      else if (current != null && current != week)
                         IconButton(
                           tooltip: '回到本周',
                           onPressed: () => select(null),
@@ -445,9 +646,7 @@ class _TimetableViewState extends State<TimetableView>
                                 foregroundColor: titleBar.onAccent,
                               ),
                         tooltip: '添加课程',
-                        onPressed: store.initialized
-                            ? () => editCourse(week)
-                            : null,
+                        onPressed: editable ? () => editCourse(week) : null,
                         icon: const Icon(Icons.add),
                       ),
                       IconButton(
@@ -458,15 +657,32 @@ class _TimetableViewState extends State<TimetableView>
                                 foregroundColor: colors.onSurface,
                               ),
                         tooltip: '同步课表',
-                        onPressed: syncing ? null : sync,
-                        icon: const Icon(Icons.sync_rounded),
+                        onPressed: syncing || browser.pending != null
+                            ? null
+                            : sync,
+                        icon: browser.pending == null
+                            ? const Icon(Icons.sync_rounded)
+                            : const DelayedLoading(
+                                placeholder: Icon(Icons.sync_rounded),
+                                child: SizedBox.square(
+                                  dimension: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    semanticsLabel: '正在查询学期课表',
+                                  ),
+                                ),
+                              ),
                       ),
                       WeekMenu(
+                        terms: choices,
                         campus: store.campus,
                         canClear: store.schedule != null,
-                        canExport: store.loggedIn && widget.exportPage != null,
+                        canExport:
+                            !browser.browsing &&
+                            store.loggedIn &&
+                            widget.exportPage != null,
                         canCustomize: widget.onDesign != null,
-                        onSelected: option,
+                        onSelected: selectOption,
                       ),
                     ],
                   ),
@@ -509,60 +725,7 @@ class _TimetableViewState extends State<TimetableView>
                   ),
                 ),
         ),
-        if (lessons.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 2, 12, 3),
-            child: ArchivePart.staggered(
-              2,
-              child: BlogPanel(
-                InkWell(
-                  onTap: store.schedule == null && !syncing ? sync : null,
-                  borderRadius: BorderRadius.circular(12),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.calendar_month_outlined,
-                            color: colors.primary,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ArchiveText(
-                              store.schedule == null
-                                  ? store.syncingSchedule || syncing
-                                        ? '正在同步课表…'
-                                        : store.needsVerification
-                                        ? '继续验证并同步'
-                                        : store.needsLogin
-                                        ? '登录并同步课表'
-                                        : '同步课表'
-                                  : allLessons.isEmpty
-                                  ? '本学期暂无排课'
-                                  : '排课时间待确认',
-                              style: TextStyle(
-                                color: colors.onSurface,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                          if (store.schedule == null)
-                            Icon(Icons.chevron_right, color: colors.primary),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                padding: EdgeInsets.zero,
-              ),
-            ),
-          ),
+        if (empty != null && !short) empty,
         ArchivePart.staggered(
           1,
           child: WeekDateHeader(
@@ -587,7 +750,7 @@ class _TimetableViewState extends State<TimetableView>
                 day: day,
                 times: data['times'][store.campus] as List,
                 campus: campus,
-                onManage: store.initialized
+                onManage: editable
                     ? (lesson, edit) =>
                           editCourse(week, source: lesson, edit: edit)
                     : null,
@@ -608,8 +771,14 @@ class _TimetableViewState extends State<TimetableView>
                   final gridWidth = math.max(1.0, bounds.maxWidth - axis);
                   final reduced = MediaQuery.disableAnimationsOf(context);
                   final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+                  // Scaffold.extendBody includes the floating dock in the bottom
+                  // inset. Let rows pass behind it and reserve space only at the end.
+                  final inset = MediaQuery.paddingOf(context).bottom;
                   final unit = math.max(
-                    (bounds.maxHeight / 10).clamp(wide ? 42.0 : 54.0, 83.0),
+                    ((bounds.maxHeight - inset) / 10).clamp(
+                      wide ? 42.0 : 54.0,
+                      83.0,
+                    ),
                     (wide ? 42.0 : 55.0) * scale.clamp(1.0, 1.65),
                   );
                   Widget columns(int page) => Row(
@@ -646,10 +815,10 @@ class _TimetableViewState extends State<TimetableView>
                                       index: courseColors[lesson.name],
                                       week: page,
                                     ),
-                              onAdd: store.initialized
+                              onAdd: editable
                                   ? (slot) => editCourse(page, slot: slot)
                                   : null,
-                              onManage: store.initialized
+                              onManage: editable
                                   ? (lesson, edit) => editCourse(
                                       page,
                                       source: lesson,
@@ -705,7 +874,15 @@ class _TimetableViewState extends State<TimetableView>
                       }
                     },
                     child: ListView(
+                      key: const ValueKey('week-grid'),
+                      padding: EdgeInsets.only(bottom: inset),
+                      // The overview owns the entire closing drag, including
+                      // its fling. Unlock the next scroll after reverse finishes.
+                      physics: picking || !strip.isDismissed
+                          ? const NeverScrollableScrollPhysics()
+                          : const AlwaysScrollableScrollPhysics(),
                       children: [
+                        if (empty != null && short) empty,
                         SizedBox(
                           height: unit * sections,
                           child: Stack(
@@ -880,6 +1057,11 @@ class _TimetableViewState extends State<TimetableView>
         ),
       ],
     );
+    return WeekOverviewGesture(
+      open: picking,
+      onToggle: toggleStrip,
+      child: timetable,
+    );
   }
 
   List<Widget> _extras(Iterable<Lesson> lessons, List notes, int week) => [
@@ -892,9 +1074,7 @@ class _TimetableViewState extends State<TimetableView>
         ),
         trailing: IconButton(
           tooltip: '添加上课时间',
-          onPressed: widget.store.initialized
-              ? () => editCourse(week, source: l)
-              : null,
+          onPressed: editable ? () => editCourse(week, source: l) : null,
           icon: const Icon(Icons.add),
         ),
       ),

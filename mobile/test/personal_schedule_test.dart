@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/academic.dart';
 import 'package:wust_wiki/main.dart';
 import 'package:wust_wiki/personal_schedule.dart';
+import 'package:wust_wiki/wiki_select.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -141,9 +142,7 @@ void main() {
     expect(find.text('已选 7 周'), findsOneWidget);
     await t.tap(find.text('确定'));
     await t.pumpAndSettle();
-    t
-        .widget<DropdownButton<int>>(find.byType(DropdownButton<int>).at(1))
-        .onChanged!(3);
+    t.widget<WikiSelect<int>>(find.byType(WikiSelect<int>).at(1)).onChanged!(3);
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextFormField).first, '实验楼 101');
     await t.tap(find.text('保存'));

@@ -23,9 +23,10 @@ class PersonalTimetable {
     return '$startYear-${startYear + 1}-$semester';
   }
 
-  DateTime? get courseTermMonday =>
-      _termMondays[courseTerm] ??
-      (courseTerm == '2026-2027-1' ? autumnStart : null);
+  DateTime? get courseTermMonday => mondayFor(courseTerm);
+
+  DateTime? mondayFor(String term) =>
+      _termMondays[term] ?? (term == '2026-2027-1' ? autumnStart : null);
 
   DateTime? courseWeekStart(int week) =>
       courseTermMonday?.add(Duration(days: (week - 1) * 7));
@@ -35,11 +36,11 @@ class PersonalTimetable {
     return monday == null ? null : weekAt(monday, date);
   }
 
-  List<Lesson> lessonsFor(String courseOwner) => [
+  List<Lesson> lessonsFor(String courseOwner, {String? term}) => [
     for (final course in _personalCourses)
-      if (course.term == courseTerm &&
+      if (course.term == (term ?? courseTerm) &&
           (course.owner.isEmpty || course.owner == courseOwner))
-        ...course.lessons(courseTermMonday),
+        ...course.lessons(mondayFor(course.term)),
   ];
 
   Future<void> restore() async {

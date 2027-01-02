@@ -161,6 +161,93 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('下拉速览，点击连续切周并保留展开状态，横滑切周与上推收起互不影响', (t) async {
+    await mount(t);
+    final grid = find.byKey(const ValueKey('week-grid'));
+    final first = find.byKey(const ValueKey('week-mini-1'));
+    expect(first, findsNothing);
+    await t.drag(grid, const Offset(0, 105));
+    await t.pumpAndSettle();
+    expect(first, findsOneWidget);
+    final mini = t.getSize(first);
+    expect(mini.height / 5, greaterThan(mini.width / 7));
+    for (final n in [2, 2, 3]) {
+      await t.tap(find.byKey(ValueKey('week-mini-$n')));
+      await t.pumpAndSettle();
+      expect(find.text('第 $n 周'), findsNWidgets(2));
+      expect(first, findsOneWidget);
+    }
+    await t.drag(grid, const Offset(-165, 0));
+    await t.pumpAndSettle();
+    expect(find.text('第 4 周'), findsNWidgets(2));
+    await t.drag(first, const Offset(0, -105));
+    await t.pumpAndSettle();
+    expect(first, findsNothing);
+    expect(find.text('第 4 周'), findsOneWidget);
+    await t.drag(find.text('周五'), const Offset(0, 95));
+    await t.pumpAndSettle();
+    expect(first, findsOneWidget);
+    ScrollPosition position() => t
+        .state<ScrollableState>(
+          find.descendant(of: grid, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    final offset = position().pixels;
+    await t.drag(grid, const Offset(0, -105));
+    await t.pump(const Duration(milliseconds: 60));
+    expect(position().pixels, offset);
+    await t.pumpAndSettle();
+    expect(position().pixels, offset);
+    expect(first, findsNothing);
+  });
+
+  testWidgets('收速览的手势和惯性由速览消耗，下一次上推才能滚动课表', (t) async {
+    await mount(t, scale: 1.6);
+    final grid = find.byKey(const ValueKey('week-grid'));
+    final first = find.byKey(const ValueKey('week-mini-1'));
+    double y() => column(t, 1).top;
+    final resting = y();
+    await t.tap(find.byTooltip('选择教学周'));
+    await t.pumpAndSettle();
+    expect(first, findsOneWidget);
+    final hand = await t.startGesture(t.getCenter(grid));
+    await hand.moveBy(const Offset(0, -90));
+    await t.pump();
+    await hand.moveBy(const Offset(0, -90));
+    await t.pumpAndSettle();
+    expect(first, findsNothing);
+    expect(y(), closeTo(resting, .1));
+    await hand.moveBy(const Offset(0, -60));
+    await hand.up();
+    await t.pumpAndSettle();
+    expect(y(), closeTo(resting, .1));
+    await t.drag(grid, const Offset(0, -160));
+    await t.pumpAndSettle();
+    expect(y(), lessThan(resting - 30));
+  });
+
+  testWidgets('回滚到课表中段不会触发展开，速览横滑不切换主课表', (t) async {
+    await mount(t, scale: 1.6);
+    final grid = find.byKey(const ValueKey('week-grid'));
+    final first = find.byKey(const ValueKey('week-mini-1'));
+    await t.drag(grid, const Offset(0, -260));
+    await t.pumpAndSettle();
+    await t.drag(grid, const Offset(0, 85));
+    await t.pumpAndSettle();
+    expect(first, findsNothing);
+    await t.tap(find.byTooltip('选择教学周'));
+    await t.pumpAndSettle();
+    await t.drag(
+      find.byKey(const ValueKey('week-mini-4')),
+      const Offset(-192, 0),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('week-mini-7')), findsOneWidget);
+    await t.tap(find.byTooltip('选择教学周'));
+    await t.pumpAndSettle();
+    expect(find.text('第 1 周'), findsOneWidget);
+  });
+
   for (final look in WikiLook.values) {
     testWidgets('统一小圆角，保留星期详情并移除说明 ${look.name}', (t) async {
       await mount(t, look: look, design: const WikiDesign(radius: 34));

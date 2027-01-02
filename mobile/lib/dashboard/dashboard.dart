@@ -310,13 +310,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       case WikiTab.schedule:
         return SafeArea(
           bottom: false,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: _bottomSpace),
-            child: WeekPage(
-              store,
-              todayRequest: todayRequest,
-              onDesign: widget.appearance?.saveDesign,
-            ),
+          child: WeekPage(
+            store,
+            todayRequest: todayRequest,
+            onDesign: widget.appearance?.saveDesign,
           ),
         );
 

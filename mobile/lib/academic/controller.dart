@@ -248,6 +248,11 @@ class AcademicController extends SchoolSession
   @override
   String get courseTerm => _personal.courseTerm;
   @override
+  DateTime? mondayForTerm(String term) => _personal.mondayFor(term);
+  @override
+  List<Lesson> personalLessonsForTerm(String term) =>
+      _personal.lessonsFor(courseOwner, term: term);
+  @override
   DateTime? get courseTermMonday => _personal.courseTermMonday;
   @override
   DateTime? courseWeekStart(int week) => _personal.courseWeekStart(week);

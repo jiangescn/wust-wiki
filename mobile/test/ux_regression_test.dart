@@ -256,11 +256,11 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('第 16 周').last);
       await t.pumpAndSettle();
-      expect(find.text('第 16 周'), findsOneWidget);
+      expect(find.text('第 16 周'), findsNWidgets(2));
       for (final tab in ['首页', '课表', '首页', '完整课表']) {
         await t.tap(find.text(tab).last);
         await t.pumpAndSettle();
-        if (tab == '课表') expect(find.text('第 16 周'), findsOneWidget);
+        if (tab == '课表') expect(find.text('第 16 周'), findsNWidgets(2));
       }
       expect(find.text('第 15 周'), findsOneWidget);
       await t.binding.handlePopRoute();
