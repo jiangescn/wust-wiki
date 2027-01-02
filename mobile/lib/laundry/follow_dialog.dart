@@ -4,6 +4,7 @@ import '../academic/campus_source.dart';
 import '../delayed_loading.dart';
 import '../json_types.dart';
 import '../laundry_categories.dart';
+import '../wiki_select.dart';
 import 'devices.dart';
 
 class FollowLocationDialog extends StatefulWidget {
@@ -69,16 +70,14 @@ class _FollowLocationState extends State<FollowLocationDialog> {
             const Text('楼栋加载失败'),
             TextButton(onPressed: _load, child: const Text('重新加载')),
           ] else ...[
-            DropdownButtonFormField<String>(
+            WikiSelect<String>(
               key: const ValueKey('laundry-follow-area'),
-              initialValue: _area,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: '区域'),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('全部区域')),
-                for (final area in _areas)
-                  DropdownMenuItem(value: area.key, child: Text(area.label)),
-              ],
+              value: _area,
+              label: '区域',
+              options: {
+                '': '全部区域',
+                for (final area in _areas) area.key: area.label,
+              },
               onChanged: (value) => setState(() {
                 _area = value ?? '';
                 _building = '';
@@ -88,19 +87,15 @@ class _FollowLocationState extends State<FollowLocationDialog> {
                 case final area?)
               if (area.buildings.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
+                WikiSelect<String>(
                   key: ValueKey('laundry-follow-building-$_area'),
-                  initialValue: _building,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: '楼栋'),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('全部楼栋')),
+                  value: _building,
+                  label: '楼栋',
+                  options: {
+                    '': '全部楼栋',
                     for (final building in area.buildings)
-                      DropdownMenuItem(
-                        value: '$building',
-                        child: Text('${area.key}$building楼'),
-                      ),
-                  ],
+                      '$building': '${area.key}$building楼',
+                  },
                   onChanged: (value) => setState(() => _building = value ?? ''),
                 ),
               ],

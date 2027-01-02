@@ -195,7 +195,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('选楼栋'));
     await tester.pumpAndSettle();
-    final building = find.widgetWithText(CheckedPopupMenuItem<String>, '南5楼');
+    final building = find.widgetWithText(MenuItemButton, '南5楼');
     expect(tester.getSize(building).height, greaterThanOrEqualTo(48));
     await tester.tap(building);
     await tester.pumpAndSettle();

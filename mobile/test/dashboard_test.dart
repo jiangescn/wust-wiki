@@ -1,25 +1,25 @@
-import 'package:wust_wiki/wiki_style.dart';
-import 'package:wust_wiki/wiki_glass.dart' show WikiDockVisibility;
-import 'package:wust_wiki/blog_surface.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:wust_wiki/main.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/academic.dart';
+import 'package:wust_wiki/archive_motion.dart';
+import 'package:wust_wiki/blog_surface.dart';
+import 'package:wust_wiki/countdown.dart';
+import 'package:wust_wiki/daily_timeline.dart';
+import 'package:wust_wiki/exam_schedule.dart';
 import 'package:wust_wiki/grade_selection.dart';
+import 'package:wust_wiki/home_agenda.dart';
+import 'package:wust_wiki/main.dart';
 import 'package:wust_wiki/native_pages.dart';
 import 'package:wust_wiki/week.dart';
-import 'package:wust_wiki/archive_motion.dart';
+import 'package:wust_wiki/wiki_glass.dart' show WikiDockVisibility;
+import 'package:wust_wiki/wiki_select.dart';
 import 'package:wust_wiki/wiki_sticker_flight.dart';
-import 'package:wust_wiki/countdown.dart';
-import 'package:wust_wiki/exam_schedule.dart';
-import 'package:wust_wiki/home_agenda.dart';
-import 'package:wust_wiki/daily_timeline.dart';
+import 'package:wust_wiki/wiki_style.dart';
 
 Future<void> editHome(WidgetTester tester) async {
   await tester.tap(find.byTooltip('编辑首页'));
@@ -95,6 +95,9 @@ Future<void> chooseWeek(WidgetTester tester, int week) async {
   }
   await tester.scrollUntilVisible(label, 100, scrollable: scroll);
   await tester.tap(label);
+  await tester.pumpAndSettle();
+  expect(strip, findsOneWidget);
+  await tester.tap(find.byTooltip('选择教学周'));
   await tester.pumpAndSettle();
 }
 
@@ -377,7 +380,7 @@ void main() {
     await t.pump();
     await t.tap(find.text('上课时间'));
     await t.pumpAndSettle();
-    await t.tap(find.byType(DropdownButton<String>));
+    await t.tap(find.byType(WikiSelect<String>));
     await t.pumpAndSettle();
     await t.tap(find.text('青山校区').last);
     await t.pumpAndSettle();
@@ -434,7 +437,10 @@ void main() {
     expect(find.text('课表采集'), findsNothing);
     await t.scrollUntilVisible(find.text('查宿舍'), 180);
     await t.pumpAndSettle();
-    expect(find.text('查宿舍').hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('edit-/tools/dorm')).hitTestable(),
+      findsOneWidget,
+    );
     expect(find.text('床铺尺寸'), findsNothing);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
@@ -476,11 +482,13 @@ void main() {
     final handle = find.byKey(const ValueKey('drag-/tools/times'));
     await t.ensureVisible(handle);
     await t.pumpAndSettle();
-    await t.dragFrom(
-      t.getCenter(handle),
-      t.getCenter(find.byKey(const ValueKey('tool-/tools/gpa'))) -
-          t.getCenter(handle),
+    final hand = await t.startGesture(t.getCenter(handle));
+    await t.pump(const Duration(milliseconds: 560));
+    await hand.moveTo(
+      t.getCenter(find.byKey(const ValueKey('tool-/tools/gpa'))),
     );
+    await t.pump();
+    await hand.up();
     await t.pumpAndSettle();
     await saveHome(t);
     expect(preferences['pinnedHomeTools'], '');
@@ -1248,9 +1256,9 @@ void main() {
     }
 
     await show(false);
-    t
-        .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
-        .onChanged!('qingshan');
+    t.widget<WikiSelect<String>>(find.byType(WikiSelect<String>)).onChanged!(
+      'qingshan',
+    );
     await t.pump();
     await t.pump(const Duration(milliseconds: 120));
     final reveal = t.renderObject<ArchiveRevealRender>(
@@ -1264,9 +1272,9 @@ void main() {
     expect(reveal.progress, 1);
     await show(true);
     expect(find.byType(ArchiveReveal), findsNothing);
-    t
-        .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
-        .onChanged!('huangjiahu');
+    t.widget<WikiSelect<String>>(find.byType(WikiSelect<String>)).onChanged!(
+      'huangjiahu',
+    );
     await t.pump();
     expect(find.text('08:20 — 09:05'), findsOneWidget);
     expect(find.byType(ArchiveReveal), findsNothing);

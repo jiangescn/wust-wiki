@@ -29,7 +29,7 @@ void main() {
     expect(find.text('编辑钱包'), findsOneWidget);
   }
 
-  testWidgets('钱包编辑和取消原位弹入，减弱动效和单独设置的卡片过渡仍有效', (t) async {
+  testWidgets('钱包进入和退出时原位挤开标题，关闭动画时立即切换', (t) async {
     final card = prepare(t);
     for (final effect in [PageEffect.turn, PageEffect.fade, PageEffect.none]) {
       await t.pumpWidget(
@@ -42,30 +42,31 @@ void main() {
       );
       await t.pumpAndSettle();
       final label = t.element(find.text('一卡通余额'));
+      final title = key('wallet-title');
+      final original = t.element(title);
+      final left = t.getTopRight(title).dx;
       for (final action in ['编辑钱包', '取消']) {
         await t.tap(find.byTooltip(action));
         await t.pump();
         await t.pump(const Duration(milliseconds: 56));
-        final planes = t.widgetList<PagePlane>(
+        expect(
           find.descendant(
             of: key('wallet-editor'),
             matching: find.byType(PagePlane),
           ),
-        );
-        expect(planes, isNotEmpty);
-        expect(
-          planes.every(
-            (p) =>
-                p.effect ==
-                (effect == PageEffect.turn ? PageEffect.spring : effect),
-          ),
-          isTrue,
+          findsNothing,
         );
         if (effect != PageEffect.none) {
-          expect(planes.any((p) => p.enter > 0 && p.enter < 1), isTrue);
+          expect(t.element(title), same(original));
+          expect(t.getTopRight(title).dx, greaterThan(left));
+          final face = key('section-face-balance');
+          final start = t.getTopLeft(key('wallet-edit-list')).dy + 4;
+          expect(t.getTopLeft(face).dy - start, inExclusiveRange(0, 54));
         }
         await t.pumpAndSettle();
       }
+      expect(t.element(title), same(original));
+      expect(t.getTopRight(title).dx, closeTo(left, .01));
       expect(t.element(find.text('一卡通余额')), same(label));
     }
     expect(card.calls.where((p) => p == 'user/info'), hasLength(1));
@@ -137,15 +138,22 @@ void main() {
     await slide(
       t,
       key('drag-balance'),
-      t.getCenter(key('drag-electricity')) + const Offset(0, 65),
+      t.getCenter(key('drag-report')) + const Offset(0, 28),
     );
     expect(
       t.getCenter(key('drag-electricity')).dy,
       lessThan(t.getCenter(key('drag-balance')).dy),
     );
+    expect(key('wallet-field-address'), findsNothing);
+    await tap(t, key('edit-electricity'));
+    expect(key('meter-address'), findsOneWidget);
     await tap(t, key('wallet-field-address'));
+    expect(key('meter-address'), findsNothing);
+    await tap(t, key('apply-area'));
+    await tap(t, key('edit-balance'));
     await tap(t, key('wallet-field-accounts'));
-    await tap(t, key('paint-balance'));
+    expect(find.text('26.00 元'), findsOneWidget);
+    expect(saves, 0);
     await tap(t, key('surface-tint'));
     await tap(t, key('apply-area'));
     expect(saves, 0);
@@ -262,7 +270,9 @@ void main() {
     expect(card.calls, isNot(contains(reportApi)));
     await edit(t);
     await tap(t, key('toggle-report'));
+    await tap(t, key('edit-report'));
     await tap(t, key('wallet-field-comparison'));
+    await tap(t, key('apply-area'));
     await tap(t, find.text('完成'));
     expect(find.text('消费看板'), findsOneWidget);
     expect(card.calls, contains(reportApi));
@@ -314,7 +324,10 @@ void main() {
     expect(find.text('月支出对比'), findsNothing);
     final requests = card.calls.length;
     await edit(t);
+    await tap(t, key('edit-report'));
     await tap(t, key('wallet-field-ranking'));
+    expect(find.text('单笔支出排行'), findsOneWidget);
+    await tap(t, key('apply-area'));
     await tap(t, find.text('完成'));
     expect(find.text('单笔支出排行'), findsOneWidget);
     expect(card.calls, hasLength(requests));

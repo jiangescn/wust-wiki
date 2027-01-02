@@ -280,7 +280,7 @@ void main() {
       final statsFilter = find.byKey(const ValueKey('统计学期'));
       await tester.tap(statsFilter);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(_previousLabel).last);
+      await tester.tap(find.widgetWithText(MenuItemButton, _previousLabel));
       await tester.pumpAndSettle();
       expect(find.text('90.00'), findsNothing);
       expect(find.text('查询'), findsNWidgets(2));
@@ -321,7 +321,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('课表学期')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(_previousLabel).last);
+      await tester.tap(find.widgetWithText(MenuItemButton, _previousLabel));
       await tester.pumpAndSettle();
       expect(find.text('大学英语'), findsNothing);
       expect(find.text('体育'), findsOneWidget);

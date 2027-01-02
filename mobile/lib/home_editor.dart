@@ -1,22 +1,21 @@
-import 'archive_motion.dart';
-import 'blog_surface.dart' show ContentReveal;
-import 'responsive_layout.dart';
-import 'wiki_glass.dart';
-import 'color_picker.dart';
-import 'daily_timeline.dart';
-import 'dashboard_edit.dart';
-import 'balanced_text.dart';
-import 'clock_picker.dart';
-import 'exam_schedule.dart';
-import 'home_exam_picker.dart';
-
 import 'package:flutter/material.dart';
 
+import 'archive_motion.dart';
+import 'balanced_text.dart';
+import 'blog_surface.dart' show ContentReveal, WikiPageMark;
+import 'clock_picker.dart';
+import 'wiki_page.dart';
+import 'daily_timeline.dart';
+import 'dashboard_edit.dart';
+import 'exam_schedule.dart';
 import 'home_clock.dart';
+import 'home_exam_picker.dart';
 import 'home_layout.dart';
 import 'home_tools.dart';
-import 'third_party/flclash_dashboard_edit.dart';
+import 'responsive_layout.dart';
+import 'wiki_glass.dart';
 import 'wiki_motion.dart';
+import 'wiki_select.dart';
 import 'wiki_style.dart';
 
 /// Normal and editable cards occupy the same keyed, reorderable list.
@@ -28,6 +27,7 @@ class HomeEditor extends StatefulWidget {
     required this.appBar,
     required this.status,
     required this.panels,
+    required this.mark,
     required this.buildPreview,
     required this.bottomSpace,
     required this.layout,
@@ -42,8 +42,10 @@ class HomeEditor extends StatefulWidget {
   });
 
   final bool editing;
+  final WikiPageMark Function(Entry) mark;
   final ScrollController controller;
-  final Widget appBar, status;
+  final AppBar appBar;
+  final Widget status;
   final Map<HomePanel, Widget> panels;
   final Map<HomePanel, Widget> Function(HomeLayout, WikiDesign) buildPreview;
   final double bottomSpace;
@@ -60,11 +62,10 @@ class HomeEditor extends StatefulWidget {
   State<HomeEditor> createState() => _HomeEditorState();
 }
 
-class _HomeEditorState extends State<HomeEditor>
-    with SingleTickerProviderStateMixin {
+class _HomeEditorState extends State<HomeEditor> {
   late HomeLayout draft = widget.layout;
   bool saving = false;
-  final _outgoing = <HomePanel, Widget>{};
+
   late WikiDesign style = widget.design;
   void setDesign(WikiDesign value) {
     if (mounted && !saving) setState(() => style = value);
@@ -88,26 +89,6 @@ class _HomeEditorState extends State<HomeEditor>
     edit(const HomeLayout());
   }
 
-  Future<void> paintArea(Object id, String title) async {
-    final next = await pickAreaStyle(
-      context,
-      title,
-      style.style(id),
-      scheme: Theme.of(context).colorScheme,
-      area: id,
-      design: style,
-      layout: draft,
-    );
-    if (next != null) setDesign(style.paint(id, next));
-  }
-
-  // Only two oscillations at entry. Idle editing needs no running ticker.
-  late final sway = AnimationController(
-    vsync: this,
-    duration: DashboardEditSway.loop * .1,
-  );
-  late final phase = Tween<double>(begin: 0, end: .1).animate(sway);
-
   @override
   void didUpdateWidget(HomeEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -115,19 +96,9 @@ class _HomeEditorState extends State<HomeEditor>
       draft = widget.layout;
       style = widget.design;
       saving = false;
-      if (!WikiMotion.reduced(context) && style.motion == MotionChoice.full) {
-        sway.forward(from: 0);
-      }
     } else if (!widget.editing && oldWidget.editing) {
       saving = false;
-      sway.value = 1;
     }
-  }
-
-  @override
-  void dispose() {
-    sway.dispose();
-    super.dispose();
   }
 
   void edit(HomeLayout value) {
@@ -148,126 +119,122 @@ class _HomeEditorState extends State<HomeEditor>
     }
   }
 
-  Widget section(BuildContext context, int index) {
-    final theme = Theme.of(context);
-    final c = theme.colorScheme;
-    final panel = draft.panels[index];
-    final hidden = draft.hiddenPanels.contains(panel);
+  Future<void> configure(
+    BuildContext anchor,
+    HomePanel panel,
+    ColorZone zone,
+  ) async {
+    final original = draft;
+    final oldStyle = style;
+    if (panel == HomePanel.exams) {
+      final value = await pickHomeExams(
+        anchor,
+        draft.exams,
+        widget.exams,
+        onPreview: (value) => edit(draft.copyWith(exams: value)),
+        onPaint: () => dashboardSettings(
+          anchor,
+          title: '考试配色',
+          area: zone,
+          design: () => style,
+          onDesign: setDesign,
+        ),
+      );
+      if (value == null) setDesign(oldStyle);
+      edit(value == null ? original : draft.copyWith(exams: value));
+      return;
+    }
+    final applied = await dashboardSettings(
+      anchor,
+      title: panel.title,
+      area: zone,
+      design: () => style,
+      onDesign: setDesign,
+      settings: (context, refresh) {
+        void update(HomeLayout value) {
+          edit(value);
+          if (context.mounted) refresh();
+        }
+
+        if (panel == HomePanel.schedule) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ClockEditor(
+                layout: draft,
+                now: widget.now,
+                onEdit: update,
+                week: widget.week,
+                segments: widget.segments,
+                onStyle: (value) {
+                  setDesign(value);
+                  if (context.mounted) refresh();
+                },
+              ),
+              wikiSwitchTile(
+                context,
+                title: const BalancedText('课程时间轴'),
+                contentPadding: EdgeInsets.zero,
+                value: draft.timeline,
+                onChanged: (show) => update(draft.copyWith(timeline: show)),
+              ),
+            ],
+          );
+        }
+        return WikiSelect<int>(
+          label: '工具列数',
+          tooltip: '${panel.title}工具列数',
+          value: draft.columns[panel] ?? 0,
+          options: {for (int n = 0; n <= 4; n++) n: n == 0 ? '自动列数' : '$n 列'},
+          onChanged: (n) => update(draft.withColumns(panel, n == 0 ? null : n)),
+        );
+      },
+    );
+    if (!applied) edit(original);
+  }
+
+  Widget section(
+    BuildContext context,
+    int index,
+    HomePanel panel,
+    bool editing,
+    Map<HomePanel, Widget> previews,
+  ) {
     final tools = panel == HomePanel.study || panel == HomePanel.life;
-    final columns = draft.columns[panel];
-    final compact =
-        MediaQuery.sizeOf(context).width - 244 <
-        MediaQuery.textScalerOf(context).scale(16) * 3;
     final zone = switch (panel) {
       HomePanel.schedule => ColorZone.schedule,
       HomePanel.exams => ColorZone.exams,
       HomePanel.study => ColorZone.study,
       HomePanel.life => ColorZone.life,
     };
-    final tones = style.resolve(
-      zone,
-      c,
-      fill: panel == HomePanel.schedule
-          ? c.primaryContainer
-          : c.surfaceContainer,
-    );
-    final reduced =
-        WikiMotion.reduced(context) || style.motion != MotionChoice.full;
     return dashboardEditSection(
       context,
       name: panel.name,
-      title: panel.title,
+      title: panel == HomePanel.exams ? '考试倒计时' : panel.title,
       index: index,
-      seed: panel.index,
-      hidden: hidden,
-      reduced: reduced,
-      tones: tones,
-      sway: sway,
-      phase: phase,
-      onPaint: () => paintArea(zone, panel.title),
+      hidden: editing
+          ? draft.hiddenPanels.contains(panel)
+          : !previews.containsKey(panel),
+      editing: editing,
+      alreadyTitled: tools,
+      interactive: tools,
+      onEdit: (anchor) => configure(anchor, panel, zone),
       onToggle: () => edit(draft.togglePanel(panel)),
-      extra: !hidden && tools
-          ? PopupMenuButton<int>(
-              popUpAnimationStyle: WikiMotion.menuStyle(context),
-              tooltip: '${panel.title}工具列数',
-              initialValue: columns ?? 0,
-              onSelected: (n) =>
-                  edit(draft.withColumns(panel, n == 0 ? null : n)),
-              itemBuilder: (context) => [
-                for (int n = 0; n <= 4; n++)
-                  CheckedPopupMenuItem(
-                    value: n,
-                    checked: (columns ?? 0) == n,
-                    child: Text(n == 0 ? '自动列数' : '$n 列'),
-                  ),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 4,
-                ),
-                child: compact
-                    ? const Icon(Icons.view_column_outlined, size: 22)
-                    : Row(
-                        children: [
-                          ArchiveText(
-                            columns == null ? '自动' : '$columns 列',
-                            style: theme.textTheme.labelMedium,
-                          ),
-                          const Icon(Icons.arrow_drop_down_rounded, size: 18),
-                        ],
-                      ),
+      child: editing && tools
+          ? HomeToolGroup.edit(
+              group: panel,
+              layout: draft,
+              mark: widget.mark,
+              onEdit: edit,
+              onColor: (anchor, entry) => dashboardSettings(
+                anchor,
+                title: entry.label,
+                area: WikiDesign.tool(entry.path),
+                design: () => style,
+                onDesign: setDesign,
               ),
             )
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (panel == HomePanel.schedule) ...[
-            _ClockEditor(
-              layout: draft,
-              now: widget.now,
-              onEdit: edit,
-              week: widget.week,
-              segments: widget.segments,
-              onStyle: setDesign,
-            ),
-            wikiSwitchTile(
-              context,
-              title: const BalancedText('课程时间轴'),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-              value: draft.timeline,
-              onChanged: (show) => edit(draft.copyWith(timeline: show)),
-            ),
-          ],
-          if (panel == HomePanel.exams)
-            ListTile(
-              key: const ValueKey('edit-exams'),
-              leading: const Icon(Icons.event_available_rounded),
-              title: BalancedText(draft.exams.label),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () async {
-                final value = await pickHomeExams(
-                  context,
-                  draft.exams,
-                  widget.exams,
-                );
-                if (value != null) edit(draft.copyWith(exams: value));
-              },
-            ),
-          if (tools)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              child: HomeToolGroup.edit(
-                group: panel,
-                onColor: (entry) =>
-                    paintArea(WikiDesign.tool(entry.path), entry.label),
-                layout: draft,
-                onEdit: edit,
-              ),
-            ),
-        ],
-      ),
+          : previews[panel] ?? const SizedBox.shrink(),
     );
   }
 
@@ -317,17 +284,18 @@ class _HomeEditorState extends State<HomeEditor>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final editing = widget.editing;
+    return DashboardMorph(editing: widget.editing, builder: buildDashboard);
+  }
+
+  Widget buildDashboard(BuildContext context, bool editing) {
     final classic = WikiStyle.classic(context);
     final reduced =
         WikiMotion.reduced(context) || style.motion != MotionChoice.full;
     final panels = editing ? draft.panels : widget.layout.panels;
     final wide = WikiPageWidth.split(context);
     final tablet = WikiPageWidth.tablet(context);
-    // Keep the source list, its drag targets and the full-width resting
-    // dashboard mounted. Only the editable card faces occupy the left half.
-    Widget editPane(Widget child) => tablet
+    // On phones the keyed list and card faces stay mounted in both modes.
+    Widget editPane(Widget child) => tablet && editing
         ? FractionallySizedBox(
             alignment: Alignment.centerLeft,
             widthFactor: .5,
@@ -338,8 +306,7 @@ class _HomeEditorState extends State<HomeEditor>
           )
         : child;
     final columns = wide && widget.panels.length >= 2;
-    Widget normal(HomePanel panel, int index) {
-      if (!columns) return widget.panels[panel] ?? const SizedBox.shrink();
+    Widget columnLayout(int index) {
       if (index != 0) return const SizedBox.shrink();
       return WikiColumns(
         key: const ValueKey('home-columns'),
@@ -351,7 +318,10 @@ class _HomeEditorState extends State<HomeEditor>
       );
     }
 
-    if (editing) _outgoing.clear();
+    final previews = editing
+        ? widget.buildPreview(draft, style)
+        : const <HomePanel, Widget>{};
+
     final editorBar = dashboardEditBar(
       title: '编辑首页',
       saving: saving,
@@ -359,7 +329,7 @@ class _HomeEditorState extends State<HomeEditor>
       onReset: reset,
       onDone: done,
     );
-    return PopScope(
+    return WikiPopScope(
       canPop: !editing,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && editing && !saving) widget.onClose();
@@ -368,12 +338,11 @@ class _HomeEditorState extends State<HomeEditor>
         absorbing: saving,
         child: Column(
           children: [
-            WikiSwap(
-              editor: true,
+            DashboardToolbar(
               key: const ValueKey('home-edit-toolbar'),
-              showSecond: editing,
-              first: widget.appBar,
-              second: editorBar,
+              normal: widget.appBar,
+              editor: editorBar,
+              editing: widget.editing,
             ),
             Expanded(
               child: SafeArea(
@@ -385,14 +354,14 @@ class _HomeEditorState extends State<HomeEditor>
                       : WikiPageWidth.reading,
                   child: ArchiveBatch(
                     playOnMount: true,
-                    revision: editing,
+                    revision: null,
                     scene: MotionScene.cards,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        ReorderableListView.builder(
-                          key: const ValueKey('home-scroll'),
-                          scrollController: widget.controller,
+                        DashboardEditList(
+                          listKey: const ValueKey('home-scroll'),
+                          controller: widget.controller,
                           padding: EdgeInsets.fromLTRB(
                             16,
                             classic ? 12 : 4,
@@ -402,7 +371,7 @@ class _HomeEditorState extends State<HomeEditor>
                                     ? MediaQuery.viewPaddingOf(context).bottom
                                     : widget.bottomSpace),
                           ),
-                          buildDefaultDragHandles: false,
+
                           header: WikiSwap(
                             editor: true,
                             showSecond: editing,
@@ -418,50 +387,36 @@ class _HomeEditorState extends State<HomeEditor>
                                   ),
                               ],
                             ),
-                            second: editPane(
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
-                                child: BalancedText(
-                                  '拖动排序，点工具名隐藏或显示，长按调色',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            second: const SizedBox.shrink(),
                           ),
                           itemCount: panels.length,
                           itemBuilder: (context, index) {
                             final panel = panels[index];
-                            return WikiSwap(
-                              editor: true,
-                              key: ValueKey(panel),
-                              showSecond: editing,
-                              first: normal(panel, index),
-                              second: editPane(
-                                WikiPageWidth(
-                                  child: editing
-                                      ? _outgoing.putIfAbsent(
-                                          panel,
-                                          () => WikiStyle(
-                                            look: WikiStyle.of(context),
-                                            design: style,
-                                            child: Builder(
-                                              builder: (context) =>
-                                                  section(context, index),
-                                            ),
-                                          ),
-                                        )
-                                      : _outgoing[panel] ??
-                                            const SizedBox.shrink(),
+                            final design = editing ? style : widget.design;
+                            final face = WikiStyle(
+                              look: WikiStyle.of(context),
+                              design: design,
+                              child: Builder(
+                                builder: (context) => section(
+                                  context,
+                                  index,
+                                  panel,
+                                  editing,
+                                  editing ? previews : widget.panels,
                                 ),
                               ),
                             );
+                            return KeyedSubtree(
+                              key: ValueKey(panel),
+                              child: columns && !editing
+                                  ? columnLayout(index)
+                                  : editPane(face),
+                            );
                           },
-                          onReorderItem: (from, to) {
+                          onReorder: (from, to) {
                             if (editing) edit(draft.movePanel(from, to));
                           },
-                          proxyDecorator: dashboardEditProxy(reduced),
+                          reduced: reduced,
                         ),
                         if (editing && tablet)
                           FractionallySizedBox(
@@ -505,12 +460,22 @@ class _ClockEditor extends StatelessWidget {
     final leading = layout.clockLeading;
     final visible = face != ClockFace.hidden;
     Future<void> pick() async {
-      final next = await pickClockFace(context, now, layout, week, onStyle);
-      if (context.mounted && next != null) onEdit(next);
+      final previous = context.design;
+      final next = await pickClockFace(
+        context,
+        now,
+        layout,
+        week,
+        onStyle,
+        onEdit,
+      );
+      if (!context.mounted) return;
+      if (next == null) onStyle(previous);
+      onEdit(next ?? layout);
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      padding: EdgeInsets.zero,
       child: LayoutBuilder(
         builder: (context, box) {
           final side = ((box.maxWidth < 280 ? 78.0 : 96.0) * layout.clockSize)

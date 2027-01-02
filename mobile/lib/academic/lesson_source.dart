@@ -1,4 +1,4 @@
-import '../json_types.dart';
+import 'models.dart';
 import 'session.dart';
 import 'timetable_source.dart';
 
@@ -11,6 +11,8 @@ abstract interface class ScheduleSyncSource implements SchoolSession {
 
 abstract interface class WeekSource
     implements ScheduleSyncSource, TimetableSource {
+  DateTime? mondayForTerm(String term);
+  List<Lesson> personalLessonsForTerm(String term);
   DateTime? courseWeekStart(int week);
   Future<void> saveCampus(String value);
   Future<void> clearSchedule();

@@ -43,6 +43,9 @@ python -I -B scripts/test_coupling.py
 
 - 网站与服务端通过共享类型通信。两端各自维护实现，共享类型不能反向依赖任一端。
 - 功能页从调用方取得所需接口或回调。只有装配层和保留的兼容入口可以引入完整控制器或具体学校客户端。
+- [首页](../mobile/lib/home_editor.dart)和[钱包](../mobile/lib/campus_card/wallet_editor.dart)共用[编辑列表、卡片操作和设置抽屉](../mobile/lib/dashboard_edit.dart)。两页通过同一条可反向播放的动画展开标题栏，卡面用当前草稿渲染。返回或下滑关闭抽屉会撤销本次调整，「应用」保留到草稿，点页面上的「完成」才写入偏好。预览钱包时沿用现有数据与金额隐藏状态。
+- 表单和筛选统一用 [WikiSelect](../mobile/lib/wiki_select.dart)。传入选项、当前值和选择回调即可。空间有限时用 `compact`，选项较长时用 `caption` 指定收起后的短标题。
+- 按钮需要展开多级操作时，使用 [WikiPopupMenu](../mobile/lib/wiki_popup_menu.dart) 和 `WikiMenuAction.submenu`。玻璃动效和系统菜单共用一份操作列表。可参考[课表菜单](../mobile/lib/week_menu.dart)。[学期浏览](../mobile/lib/timetable/term_browser.dart)独立处理缓存和异步请求，避免查看往期课程时改动首页课表。
 - 首页复用考试展示和课程详情，洗衣页复用查询结果组件。跨功能跳转由调用方传入回调。导航定义只保存元数据，检查器会拦截经共享组件引入其他功能整页或控制器的路径。
 - 不同业务的教务查询和校园服务共用传输与认证策略，解析器独立处理数据。钱包的报表、明细与电表控制器相互独立。
 - 自维护的 Dart 文件使用独立库和显式导入。共享私有作用域的 `part` 会触发检查。

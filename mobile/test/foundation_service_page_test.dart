@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/academic.dart';
 import '../lib/foundation/academic_parsers.dart';
 import '../lib/foundation_service_page.dart';
+import '../lib/wiki_select.dart';
 import 'foundation/academic_fixtures.dart';
 
 class _Store extends AcademicStore {
@@ -499,7 +500,7 @@ void main() {
         },
       );
       expect(find.text('校园'), findsOneWidget);
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(find.byType(WikiSelect<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('教务').last);
       await tester.pumpAndSettle();

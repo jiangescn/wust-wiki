@@ -11,6 +11,7 @@ import 'package:wust_wiki/local_academic.dart';
 import 'package:wust_wiki/native_pages.dart';
 import 'package:wust_wiki/responsive_layout.dart';
 import 'package:wust_wiki/wiki_design.dart';
+import 'package:wust_wiki/wiki_select.dart';
 
 import 'tablet_examples.dart';
 
@@ -86,9 +87,7 @@ void main() {
     await resize(t, vertical);
     expect(place, findsNothing);
     expect(
-      t
-          .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
-          .value,
+      t.widget<WikiSelect<String>>(find.byType(WikiSelect<String>)).value,
       '1',
     );
     await resize(t, const Size(390, 844), scale: 2);
@@ -165,7 +164,7 @@ void main() {
     expect(t.getCenter(first).dy, lessThan(t.getCenter(second).dy));
     await resize(t, const Size(900, 560));
     paired(t, first, second);
-    await hit(t, find.byType(DropdownButton<String>));
+    await hit(t, find.byType(WikiSelect<String>));
     await hit(t, find.text('全部学期').last);
     expect(find.text('9 门课程'), findsOneWidget);
   });
@@ -349,7 +348,7 @@ void main() {
     expect(find.text('上课时间有重叠'), findsOneWidget);
     expect(find.textContaining('高等数学 · 周一'), findsOneWidget);
     await t.enterText(find.byType(TextFormField).first, '课程草稿');
-    await hit(t, find.byType(DropdownButton<int>).first);
+    await hit(t, find.byType(WikiSelect<int>).first);
     await hit(t, find.text('周日').last);
     expect(find.text('未发现时间冲突'), findsOneWidget);
     await resize(t, vertical);

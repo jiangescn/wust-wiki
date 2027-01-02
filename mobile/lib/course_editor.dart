@@ -10,6 +10,7 @@ import 'responsive_layout.dart';
 import 'timetable/week_selector.dart';
 import 'wiki_motion.dart';
 import 'wiki_page.dart';
+import 'wiki_select.dart';
 
 typedef CourseSlot = ({int day, int first, int last});
 
@@ -488,7 +489,7 @@ class _CourseEditorState extends State<_CourseEditor> {
         : _newCourse
         ? '添加课程'
         : '添加上课时间';
-    return PopScope(
+    return WikiPopScope(
       canPop: !_saving && !_dirty,
       onPopInvokedWithResult: _back,
       child: Scaffold(
@@ -786,23 +787,14 @@ Widget _numberField(
   int max,
   ValueChanged<int> changed, {
   List<String>? labels,
-}) => InputDecorator(
-  decoration: InputDecoration(labelText: label),
-  child: DropdownButtonHideUnderline(
-    child: DropdownButton<int>(
-      isDense: true,
-      isExpanded: true,
-      value: value,
-      onChanged: (value) {
-        if (value != null) changed(value);
-      },
-      items: [
-        for (var number = min; number <= max; number++)
-          DropdownMenuItem(
-            value: number,
-            child: Text(labels?[number - 1] ?? '$number'),
-          ),
-      ],
-    ),
-  ),
+}) => WikiSelect<int>(
+  label: label,
+  value: value,
+  options: {
+    for (var number = min; number <= max; number++)
+      number: labels?[number - 1] ?? '$number',
+  },
+  onChanged: (v) {
+    if (v != null) changed(v);
+  },
 );

@@ -166,6 +166,7 @@ class AnchoredPopupRoute<T> extends PopupRoute<T> {
     required this.barrierLabel,
     this.speed = 1,
     this.anchorTheme,
+    this.allowGlass = true,
     this.placement = PopupPlacement.overAnchorEnd,
     this.elevated = false,
     this.sourceColor = Colors.transparent,
@@ -177,6 +178,7 @@ class AnchoredPopupRoute<T> extends PopupRoute<T> {
 
   final WidgetBuilder builder;
   final ThemeData? anchorTheme;
+  final bool allowGlass;
   // Host preference scales the route clock. Keep Prism's normalized morph
   // and return curves in sync, including an interrupted open.
   final double speed;
@@ -376,7 +378,7 @@ class AnchoredPopupRoute<T> extends PopupRoute<T> {
     Widget child,
   ) {
     final colorScheme = context.colorScheme;
-    final glass = LiquidGlassScope.of(context);
+    final glass = allowGlass && LiquidGlassScope.of(context);
     return Stack(
       children: [
         Positioned.fill(child: _buildDismissLayer()),
@@ -1624,6 +1626,7 @@ class _PopupAnchorState extends State<PopupAnchor> {
       speed: widget.speed,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       anchorTheme: Theme.of(context),
+      allowGlass: LiquidGlassScope.of(context),
       builder: (context) => widget.popupBuilder(context),
       anchorOf: _sourceRect,
       placement: widget.placement,
@@ -1878,6 +1881,7 @@ class PopupMenuItem {
     this.detail,
     this.subtitle,
     this.glyph,
+    this.icon,
     this.onPressed,
     this.danger = false,
     this.checked,
@@ -1892,6 +1896,7 @@ class PopupMenuItem {
   final String? detail;
   final String? subtitle;
   final Glyph? glyph;
+  final IconData? icon;
   final VoidCallback? onPressed;
   final bool danger;
   final bool? checked;
@@ -2134,7 +2139,7 @@ class _PopupMenuState extends State<PopupMenu>
       final checked = item.checked == true;
       final row =
           (checked ? _itemArrowPadding : _itemPadding).horizontal +
-          (item.glyph != null ? _itemIconSize + 12 : 0) +
+          (item.glyph != null || item.icon != null ? _itemIconSize + 12 : 0) +
           label +
           detail +
           (checked ? 8 + _submenuArrowSize : 0);
@@ -2494,7 +2499,10 @@ class _PopupMenuState extends State<PopupMenu>
           padding: arrow != null ? _itemArrowPadding : _itemPadding,
           child: Row(
             children: [
-              if (item.glyph case final glyph?) ...[
+              if (item.icon case final icon?) ...[
+                Icon(icon, size: _itemIconSize, color: foregroundColor),
+                const SizedBox(width: 12),
+              ] else if (item.glyph case final glyph?) ...[
                 GlyphIcon(glyph, size: _itemIconSize, color: foregroundColor),
                 const SizedBox(width: 12),
               ],

@@ -1,18 +1,20 @@
-import 'package:liquid_glass_widgets/widgets/shared/glass_effect.dart';
-import 'package:liquid_glass_widgets/widgets/shared/animated_glass_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
+import 'package:liquid_glass_widgets/widgets/shared/animated_glass_indicator.dart';
+import 'package:liquid_glass_widgets/widgets/shared/glass_effect.dart';
 import 'package:wust_wiki/academic.dart';
-import 'package:wust_wiki/main.dart';
 import 'package:wust_wiki/dock_editor.dart';
-import 'package:wust_wiki/navigation_catalog.dart';
 import 'package:wust_wiki/home_layout.dart';
+import 'package:wust_wiki/main.dart';
+import 'package:wust_wiki/navigation_catalog.dart';
 import 'package:wust_wiki/style_example.dart';
 import 'package:wust_wiki/third_party/prism_elastic_press.dart';
 import 'package:wust_wiki/third_party/prism_popup.dart' as popup;
+import 'package:wust_wiki/timetable/week_axis.dart';
 import 'package:wust_wiki/wiki_glass.dart';
 import 'package:wust_wiki/wiki_motion.dart';
+import 'package:wust_wiki/wiki_select.dart';
 import 'package:wust_wiki/wiki_style.dart';
 
 Finder _tab(int index) => find.bySemanticsIdentifier('wiki-tab-$index');
@@ -122,6 +124,23 @@ void main() {
     expect(t.takeException(), isNull);
   }
 
+  testWidgets('课表延伸至悬浮底栏下，末节能完整滚到底栏上方', (t) async {
+    await start(t, size: const Size(390, 760), bottom: 24);
+    await _tap(t, find.text('课表').last);
+    final grid = find.byKey(const ValueKey('week-grid'));
+    final last = find.byType(WeekTimeRange).last;
+    final bar = t.getRect(_dock);
+    expect(t.getBottomLeft(grid).dy, greaterThanOrEqualTo(bar.bottom));
+    expect(t.getBottomLeft(last).dy, greaterThan(bar.top));
+    await t.dragFrom(
+      t.getTopLeft(grid) + const Offset(60, 280),
+      const Offset(0, -530),
+    );
+    await t.pumpAndSettle();
+    expect(t.getBottomLeft(last).dy, lessThanOrEqualTo(bar.top));
+    expect(t.getBottomLeft(last).dy, greaterThan(bar.top - 40));
+  });
+
   testWidgets(
     'settings retain the active route, preferences and single session across looks',
     (t) async {
@@ -138,7 +157,7 @@ void main() {
       expect(saved['classicStyle'], isTrue);
       expect(saved['liquidGlass'], isTrue);
       expect(saved['systemColor'], isTrue);
-      expect(find.byType(DropdownButton<ThemeMode>), findsOneWidget);
+      expect(find.byType(WikiSelect<ThemeMode>), findsOneWidget);
       expect(
         Theme.of(t.element(_classic)).colorScheme.primary,
         const Color(0xff51a2ff),
@@ -596,14 +615,19 @@ void main() {
       await _select(t, 1);
       final button = find.byTooltip('课表设置');
       final menu = find.byType(popup.PopupMenu);
-      expect(find.byType(popup.PopupAnchor), findsOneWidget);
+      expect(find.byType(popup.PopupAnchor), findsNWidgets(2));
       expect(menu, findsNothing);
       await t.tap(button);
       await t.pump();
       await t.pump(const Duration(milliseconds: 90));
       expect(menu, findsOneWidget);
       await t.pumpAndSettle();
+      expect(find.text('青山校区作息'), findsNothing);
+      await _tap(t, find.text('作息表'));
       expect(find.text('青山校区作息'), findsWidgets);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(menu, findsOneWidget);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(menu, findsNothing);
@@ -613,6 +637,7 @@ void main() {
         const DockOrder().indexOf(WikiTab.values[1]),
       );
       await _tap(t, button);
+      await _tap(t, find.text('作息表'));
       await _tap(t, find.text('青山校区作息').last);
       expect(menu, findsNothing);
       expect(find.textContaining('青山作息'), findsWidgets);

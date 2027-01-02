@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wust_wiki/grade_results.dart';
 import 'package:wust_wiki/main.dart';
+import 'package:wust_wiki/wiki_select.dart';
 
 void main() {
   testWidgets('窄屏深色下可读成绩、按学期筛选并搜索展开课程', (tester) async {
@@ -40,9 +41,9 @@ void main() {
     expect(find.text('1 门课程'), findsOneWidget);
     expect(find.text('92'), findsOneWidget);
     expect(find.text('良好'), findsNothing);
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.byType(WikiSelect<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('全部学期').last);
+    await tester.tap(find.widgetWithText(MenuItemButton, '全部学期'));
     await tester.pumpAndSettle();
     expect(find.text('2 门课程'), findsOneWidget);
     expect(find.text('良好'), findsOneWidget);
@@ -52,7 +53,7 @@ void main() {
 
     await tester.tap(find.text('全部学期'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('2026-2027-1').last);
+    await tester.tap(find.widgetWithText(MenuItemButton, '2026-2027-1'));
     await tester.pumpAndSettle();
     expect(find.text('数据结构与算法实验'), findsNothing);
     await tester.enterText(find.byType(TextField), 'ma03');
@@ -91,9 +92,9 @@ void main() {
     expect(find.text('本学期暂无成绩'), findsOneWidget);
     expect(find.text('往期课程'), findsNothing);
     expect(find.text('2026-2027-2'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.byType(WikiSelect<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('2026-2027-1').last);
+    await tester.tap(find.widgetWithText(MenuItemButton, '2026-2027-1'));
     await tester.pumpAndSettle();
     expect(find.text('往期课程'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -121,9 +122,9 @@ void main() {
     await open('2026-2027-2');
     expect(find.text('秋季课程'), findsNothing);
     expect(find.text('春季课程'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.byType(WikiSelect<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('全部学期').last);
+    await tester.tap(find.widgetWithText(MenuItemButton, '全部学期'));
     await tester.pumpAndSettle();
     await open('2026-2027-2');
     expect(find.text('2 门课程'), findsOneWidget);

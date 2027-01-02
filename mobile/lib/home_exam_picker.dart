@@ -5,20 +5,30 @@ import 'package:flutter/services.dart';
 
 import 'balanced_text.dart';
 import 'daily_timeline.dart';
+import 'dashboard_edit.dart';
 import 'exam_schedule.dart';
 import 'wiki_motion.dart';
 
 Future<HomeExamFilter?> pickHomeExams(
   BuildContext context,
   HomeExamFilter filter,
-  List<ScheduledExam> records,
-) => showWikiSheet<HomeExamFilter>(
+  List<ScheduledExam> records, {
+  required ValueChanged<HomeExamFilter> onPreview,
+  required VoidCallback onPaint,
+}) => showDashboardSheet<HomeExamFilter>(
   context,
-  (_) => _ExamFilterSheet(filter, records),
+  (_) => _ExamFilterSheet(filter, records, onPreview, onPaint),
 );
 
 class _ExamFilterSheet extends StatefulWidget {
-  const _ExamFilterSheet(this.filter, this.records);
+  const _ExamFilterSheet(
+    this.filter,
+    this.records,
+    this.onPreview,
+    this.onPaint,
+  );
+  final ValueChanged<HomeExamFilter> onPreview;
+  final VoidCallback onPaint;
   final HomeExamFilter filter;
   final List<ScheduledExam> records;
 
@@ -45,17 +55,18 @@ class _ExamFilterSheetState extends State<_ExamFilterSheet> {
     super.dispose();
   }
 
-  void apply() {
-    Navigator.pop(
-      context,
-      HomeExamFilter(
-        days: window ?? widget.filter.days,
-        selection: picks == null ? null : Set.unmodifiable(selected),
-        manual: manual,
-        includePersonal: personal,
-      ),
-    );
+  HomeExamFilter get draft => HomeExamFilter(
+    days: window ?? widget.filter.days,
+    selection: picks == null ? null : Set.unmodifiable(selected),
+    manual: manual,
+    includePersonal: personal,
+  );
+  void change(VoidCallback action) {
+    setState(action);
+    if (manual || window != null) widget.onPreview(draft);
   }
+
+  void apply() => Navigator.pop(context, draft);
 
   String description(ScheduledExam exam) {
     final time = exam.startsAt!.toUtc().add(const Duration(hours: 8));
@@ -94,6 +105,11 @@ class _ExamFilterSheetState extends State<_ExamFilterSheet> {
                         child: Text('首页考试', style: type.titleLarge),
                       ),
                     ),
+                    IconButton(
+                      tooltip: '考试配色',
+                      icon: const Icon(Icons.palette_outlined),
+                      onPressed: widget.onPaint,
+                    ),
                     FilledButton(
                       key: const ValueKey('apply-exams'),
                       onPressed: manual || window != null ? apply : null,
@@ -119,7 +135,7 @@ class _ExamFilterSheetState extends State<_ExamFilterSheet> {
                               showCheckmark: false,
                               selected: manual == item.key,
                               label: Text(item.value),
-                              onSelected: (_) => setState(() {
+                              onSelected: (_) => change(() {
                                 if (manual != item.key)
                                   FocusScope.of(context).unfocus();
                                 manual = item.key;
@@ -153,7 +169,7 @@ class _ExamFilterSheetState extends State<_ExamFilterSheet> {
                                     selected: window == item.key,
                                     showCheckmark: false,
                                     label: Text(item.value),
-                                    onSelected: (_) => setState(
+                                    onSelected: (_) => change(
                                       () => days.text = item.key.toString(),
                                     ),
                                   ),
@@ -175,7 +191,7 @@ class _ExamFilterSheetState extends State<_ExamFilterSheet> {
                                     ? '可填写 1 到 180'
                                     : null,
                               ),
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) => change(() {}),
                               textInputAction: TextInputAction.done,
                             ),
                             wikiSwitchTile(
@@ -184,7 +200,7 @@ class _ExamFilterSheetState extends State<_ExamFilterSheet> {
                               title: const BalancedText('包含个人倒计时'),
                               value: personal,
                               onChanged: (value) =>
-                                  setState(() => personal = value),
+                                  change(() => personal = value),
                             ),
                             if (window != null)
                               Text(
@@ -216,7 +232,7 @@ class _ExamFilterSheetState extends State<_ExamFilterSheet> {
                                       ),
                                     ),
                                     TextButton(
-                                      onPressed: () => setState(() {
+                                      onPressed: () => change(() {
                                         selected.addAll(
                                           upcoming.map((e) => e.selectionId),
                                         );
@@ -224,7 +240,7 @@ class _ExamFilterSheetState extends State<_ExamFilterSheet> {
                                       child: const Text('全选'),
                                     ),
                                     TextButton(
-                                      onPressed: () => setState(selected.clear),
+                                      onPressed: () => change(selected.clear),
                                       child: const Text('清空'),
                                     ),
                                   ],
@@ -234,7 +250,7 @@ class _ExamFilterSheetState extends State<_ExamFilterSheet> {
                                   key: ValueKey(exam.selectionId),
                                   contentPadding: EdgeInsets.zero,
                                   value: selected.contains(exam.selectionId),
-                                  onChanged: (value) => setState(() {
+                                  onChanged: (value) => change(() {
                                     if (value == true) {
                                       selected.add(exam.selectionId);
                                     } else {

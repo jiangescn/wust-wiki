@@ -10,6 +10,7 @@ import '../expressive.dart';
 import '../home_editor.dart';
 import '../home_layout.dart';
 import '../home_tools.dart';
+import '../responsive_layout.dart';
 import '../school_operation_status.dart';
 import '../wiki_motion.dart';
 import '../wiki_page.dart';
@@ -118,7 +119,7 @@ class _HomeTabState extends State<HomeTab> {
     }
   }
 
-  Widget homeContent(Widget appBar) {
+  Widget homeContent(AppBar appBar) {
     final design = context.design;
     final now = beijingNow;
     return HomeSchedule(
@@ -132,13 +133,17 @@ class _HomeTabState extends State<HomeTab> {
       builder: (week, todaySegments, timetable) {
         Map<HomePanel, Widget> buildPanels(
           HomeLayout layout,
-          WikiDesign style,
-        ) {
+          WikiDesign style, {
+          bool inlineHeadings = false,
+        }) {
           final order = layout.panels.where(
             (panel) =>
                 !layout.hiddenPanels.contains(panel) &&
                 HomeToolGroup.visible(panel, layout),
           );
+          final sharedHeadings =
+              inlineHeadings &&
+              (!WikiPageWidth.split(context) || order.length < 2);
           final panels = <HomePanel, Widget>{};
           for (final (index, panel) in order.indexed) {
             panels[panel] = Padding(
@@ -150,6 +155,7 @@ class _HomeTabState extends State<HomeTab> {
                 layout,
                 style,
                 () => timetable(layout, style),
+                sharedHeadings,
               ),
             );
           }
@@ -157,7 +163,7 @@ class _HomeTabState extends State<HomeTab> {
         }
 
         final layout = store.homeLayout;
-        final panels = buildPanels(layout, design);
+        final panels = buildPanels(layout, design, inlineHeadings: true);
         final inset = widget.bottomSpace;
         return ValueListenableBuilder<bool>(
           valueListenable: widget.editing,
@@ -168,6 +174,7 @@ class _HomeTabState extends State<HomeTab> {
             appBar: appBar,
             status: status!,
             panels: panels,
+            mark: widget.mark,
             buildPreview: buildPanels,
             bottomSpace: inset,
             layout: layout,
@@ -195,6 +202,7 @@ class _HomeTabState extends State<HomeTab> {
     HomeLayout layout,
     WikiDesign style,
     Widget Function() timetable,
+    bool inlineHeadings,
   ) => switch (panel) {
     HomePanel.schedule => ContentReveal.grouped(
       timetable(),
@@ -216,6 +224,7 @@ class _HomeTabState extends State<HomeTab> {
       group: panel,
       layout: layout,
       open: widget.open,
+      showHeading: !inlineHeadings,
       mark: widget.mark,
     ),
   };

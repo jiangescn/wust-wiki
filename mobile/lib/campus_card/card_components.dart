@@ -10,6 +10,7 @@ import '../expressive.dart';
 import '../responsive_layout.dart';
 import '../wiki_glass.dart';
 import '../wiki_motion.dart';
+import '../wiki_select.dart';
 import '../wiki_style.dart';
 import 'details.dart';
 import 'meter.dart';
@@ -457,63 +458,15 @@ class CardSelect<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: context.design.spacing(12)),
-    child: InputDecorator(
-      decoration: const InputDecoration(
-        contentPadding: EdgeInsets.fromLTRB(14, 10, 12, 2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          DropdownButtonHideUnderline(
-            child: DropdownButton<T>(
-              icon: const Icon(Icons.expand_more_rounded),
-              isExpanded: true,
-              value: selected,
-              itemHeight: null,
-              // Keep balances in the open menu. A long, unselected wallet
-              // must not increase the height of its collapsed neighbour.
-              selectedItemBuilder: selectedName == null
-                  ? null
-                  : (context) => [
-                      if (all != null) DropdownMenuItem<T>(child: Text(all!)),
-                      for (final item in items)
-                        DropdownMenuItem<T>(
-                          value: item,
-                          child: BalancedText(selectedName!(item)),
-                        ),
-                    ],
-              menuMaxHeight: MediaQuery.sizeOf(context).height * .52,
-              borderRadius: BorderRadius.circular(context.design.corner(18)),
-              hint: all == null
-                  ? null
-                  : BalancedText(
-                      all!,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-              items: [
-                if (all != null) DropdownMenuItem<T>(child: Text(all!)),
-                for (final item in items)
-                  DropdownMenuItem<T>(
-                    value: item,
-                    child: BalancedText(
-                      name(item),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: onChanged,
-            ),
-          ),
-        ],
-      ),
+    child: WikiSelect<T>(
+      label: label,
+      value: selected,
+      caption: selected != null ? selectedName?.call(selected as T) : null,
+      options: {
+        if (all != null) null: all!,
+        for (final item in items) item: name(item),
+      },
+      onChanged: onChanged,
     ),
   );
 }

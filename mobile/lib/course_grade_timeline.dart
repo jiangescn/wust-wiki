@@ -1,5 +1,6 @@
-import 'json_types.dart';
+import 'academic/schedule_terms.dart';
 import 'course_grade_stats_service.dart';
+import 'json_types.dart';
 
 typedef PersonalCourseScore = ({String score, String attempt});
 
@@ -20,42 +21,11 @@ class CourseGradeRow {
 }
 
 String _text(Object? value) => value is String ? value.trim() : '';
-final _termFormat = RegExp(r'^(\d{4})-(\d{4})-[12]$');
+
 final _missingScore = RegExp(r'^(?:[-—–－]+|暂无成绩|无成绩|未录入|未公布|未出分|无考试|未考试)$');
 final _extraAttempt = RegExp(r'补考|重修|重考|缓考');
 final _teacherSeparator = RegExp(r'[、,，;；\n]');
 final _spaces = RegExp(r'\s+');
-
-String courseGradeTerm(Object? value) {
-  if (value is! String) return '';
-  final match = _termFormat.firstMatch(value);
-  if (match == null || int.parse(match[2]!) != int.parse(match[1]!) + 1)
-    return '';
-  return value;
-}
-
-String courseGradeScheduleTerm(Json schedule) =>
-    courseGradeTerm('${schedule['schoolYear']}-${schedule['semester']}');
-
-String courseGradeTermLabel(String term) =>
-    '${term.substring(0, 9)} 学年 第${term.endsWith('-1') ? '一' : '二'}学期';
-
-Set<String> courseGradeScheduleTerms(Json? schedule) {
-  final listed = schedule?['schoolTerms'];
-  if (listed is List) {
-    return listed.map(courseGradeTerm).where((term) => term.isNotEmpty).toSet();
-  }
-  final controls = schedule?['controls'];
-  if (controls is! List) return {};
-  return {
-    for (final control in controls.whereType<Json>())
-      if (control['key'] == 'termID' && control['options'] is List)
-        for (final option in (control['options'] as List).whereType<Json>())
-          if (courseGradeTerm(option['value']) case final term
-              when term.isNotEmpty)
-            term,
-  };
-}
 
 String _courseKey(String value) => String.fromCharCodes(
   value.runes.map(
@@ -70,7 +40,7 @@ Map<String, List<CourseGradeRow>> courseGradeTimeline(
   final gradesByTerm = <String, List<Json>>{};
   for (final grade in grades) {
     if (_text(grade['name']).isEmpty) continue;
-    (gradesByTerm[courseGradeTerm(grade['term'])] ??= []).add(grade);
+    (gradesByTerm[validScheduleTerm(grade['term'])] ??= []).add(grade);
   }
   final terms = {...gradesByTerm.keys, ...schedule.keys}.toList()
     ..sort((left, right) => right.compareTo(left));
@@ -82,9 +52,10 @@ Map<String, List<CourseGradeRow>> courseGradeTimeline(
   };
 }
 
-String _groupKey(Object? value) => _courseKey(_text(value))
-    .replaceFirst(RegExp(r'^\(?分组(?:名)?[:：]?'), '')
-    .replaceFirst(RegExp(r'\)$'), '');
+String _groupKey(Object? value) =>
+    _courseKey(_text(value))
+        .replaceFirst(RegExp(r'^\(?分组(?:名)?[:：]?'), '')
+        .replaceFirst(RegExp(r'\)$'), '');
 
 typedef _ClassId = ({String code, String group, String teachingClass});
 

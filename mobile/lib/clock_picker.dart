@@ -1,4 +1,5 @@
 import 'color_picker.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,7 @@ import 'daily_timeline.dart';
 import 'home/schedule_agenda.dart';
 import 'home_clock.dart';
 import 'home_layout.dart';
-import 'wiki_motion.dart';
+import 'dashboard_edit.dart';
 import 'wiki_style.dart';
 
 Future<HomeLayout?> pickClockFace(
@@ -16,11 +17,12 @@ Future<HomeLayout?> pickClockFace(
   HomeLayout layout,
   int? week,
   ValueChanged<WikiDesign> onStyle,
+  ValueChanged<HomeLayout> onPreview,
 ) {
   final design = context.design;
-  return showWikiSheet<HomeLayout>(
+  return showDashboardSheet<HomeLayout>(
     context,
-    (_) => _ClockSheet(layout, now, week, design, onStyle),
+    (_) => _ClockSheet(layout, now, week, design, onStyle, onPreview),
   );
 }
 
@@ -32,7 +34,9 @@ class _ClockSheet extends StatefulWidget {
     this.week,
     this.design,
     this.onStyle,
+    this.onPreview,
   );
+  final ValueChanged<HomeLayout> onPreview;
   final WikiDesign design;
   final ValueChanged<WikiDesign> onStyle;
   final HomeLayout layout;
@@ -45,6 +49,12 @@ class _ClockSheet extends StatefulWidget {
 class _ClockSheetState extends State<_ClockSheet> {
   late HomeLayout draft = widget.layout;
   late WikiDesign design = widget.design;
+  void change(VoidCallback mutate) {
+    setState(mutate);
+    widget.onStyle(design);
+    widget.onPreview(draft);
+  }
+
   static const start = 18 * 60 + 40, end = 20 * 60 + 20;
   int sample = 19 * 60 + 53;
   @override
@@ -98,7 +108,7 @@ class _ClockSheetState extends State<_ClockSheet> {
                           accentOnly: true,
                         );
                         if (mounted && next != null)
-                          setState(
+                          change(
                             () => design = design.paint(ColorZone.clock, next),
                           );
                       },
@@ -207,7 +217,7 @@ class _ClockSheetState extends State<_ClockSheet> {
                                       ),
                                       child: InkWell(
                                         key: ValueKey('clock-${face.name}'),
-                                        onTap: () => setState(
+                                        onTap: () => change(
                                           () => draft = draft.copyWith(
                                             face: face,
                                           ),
@@ -276,7 +286,7 @@ class _ClockSheetState extends State<_ClockSheet> {
                                   max: 1.35,
                                   divisions: 13,
                                   value: draft.clockSize,
-                                  onChanged: (value) => setState(
+                                  onChanged: (value) => change(
                                     () => draft = draft.copyWith(
                                       clockSize: value,
                                     ),

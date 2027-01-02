@@ -27,7 +27,7 @@ Future<void> tap(WidgetTester t, Finder target) async {
 Future<void> slide(WidgetTester t, Finder from, Offset target) async {
   final start = t.getCenter(from);
   final hand = await t.startGesture(start);
-  await t.pump(const Duration(milliseconds: 80));
+  await t.pump(const Duration(milliseconds: 560));
   for (int i = 1; i <= 18; i++) {
     await hand.moveTo(Offset.lerp(start, target, i / 18)!);
     await t.pump(const Duration(milliseconds: 23));
@@ -271,22 +271,129 @@ void main() {
     );
   });
 
+  testWidgets('学习标题保留同一元素，字号与横坐标随编辑进度连续变化', (t) async {
+    await start(t);
+    final heading = key('section-title-study');
+    final original = t.element(heading);
+    double size() => t.widget<Text>(heading).style!.fontSize!;
+    double x() => t.getTopLeft(heading).dx;
+    final large = size(), left = x();
+    await t.tap(find.byTooltip('编辑首页'));
+    await t.pump();
+    expect(t.element(heading), same(original));
+    expect(x(), closeTo(left, .1));
+    await t.pump(const Duration(milliseconds: 150));
+    final middle = size(), midX = x();
+    await t.pumpAndSettle();
+    expect(middle, inExclusiveRange(size(), large));
+    expect(midX, inExclusiveRange(left, x()));
+    await t.tap(find.byTooltip('取消'));
+    await t.pumpAndSettle();
+    expect(t.element(heading), same(original));
+    expect(size(), large);
+    expect(x(), closeTo(left, .1));
+  });
+
+  testWidgets('编辑时课表原位移动，标题和操作居中对齐，退出沿原路径收回', (t) async {
+    await start(t);
+    final clock = find.byType(HomeClock).first;
+    final original = t.element(clock);
+    final top = t.getTopLeft(clock).dy;
+    await t.tap(find.byTooltip('编辑首页'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 150));
+    final middle = t.getTopLeft(clock).dy;
+    expect(t.element(clock), same(original));
+    await t.pumpAndSettle();
+    final end = t.getTopLeft(clock).dy;
+    expect(middle, inExclusiveRange(top, end));
+    for (final name in ['schedule', 'exams', 'study']) {
+      final y = t.getCenter(key('drag-$name')).dy;
+      expect(t.getCenter(key('edit-$name')).dy, closeTo(y, .1));
+      expect(t.getCenter(key('toggle-$name')).dy, closeTo(y, .1));
+    }
+    await t.tap(find.byTooltip('取消'));
+    await t.pumpAndSettle();
+    expect(t.element(clock), same(original));
+    expect(t.getTopLeft(clock).dy, closeTo(top, .1));
+  });
+
+  testWidgets('学习分组抽屉实时改列，返回仅撤销当次调整，已隐藏工具可以恢复', (t) async {
+    await start(t);
+    await tap(t, find.byTooltip('编辑首页'));
+    expect(find.byType(BottomSheet), findsNothing);
+    final first = key('tool-/tools/gpa');
+    final next = key('tool-/study/grades');
+    await tap(t, key('edit-study'));
+    expect(
+      t.getTopLeft(first).dy,
+      lessThan(t.getTopLeft(find.byType(BottomSheet)).dy),
+    );
+    expect(t.getTopLeft(first).dy, t.getTopLeft(next).dy);
+    await tap(t, find.byTooltip('学习工具列数'));
+    await tap(t, find.widgetWithText(MenuItemButton, '1 列'));
+    expect(t.getTopLeft(first).dy, lessThan(t.getTopLeft(next).dy));
+    expect(saves, 0);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(first).dy, t.getTopLeft(next).dy);
+    await tap(t, key('toggle-/tools/gpa'));
+    expect(find.byTooltip('显示绩点计算'), findsOneWidget);
+    await tap(t, key('toggle-/tools/gpa'));
+    await tap(t, find.text('完成'));
+    expect(saved().hiddenTools, isEmpty);
+    expect(saved().columns, isEmpty);
+  });
+
+  testWidgets('考试筛选实时更新原卡片，下滑取消不会改动草稿', (t) async {
+    await start(t);
+    await tap(t, find.byTooltip('编辑首页'));
+    await tap(t, key('edit-exams'));
+    await tap(t, find.text('一周'));
+    expect(find.text('近一周考试'), findsOneWidget);
+    final position = t.getTopLeft(find.text('近一周考试'));
+    await tap(t, find.byTooltip('考试配色'));
+    await tap(t, key('apply-area'));
+    expect(t.getTopLeft(find.text('近一周考试')), position);
+    await t.dragFrom(
+      t.getTopLeft(find.byType(BottomSheet)) + const Offset(140, 10),
+      const Offset(0, 550),
+    );
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('近两周考试'), findsOneWidget);
+    expect(saves, 0);
+  });
+
   testWidgets(
     'drag the live clock, tools and whole sections, save once, reopen and reset',
     (t) async {
       await start(t);
       await tap(t, find.byTooltip('编辑首页'));
+      expect(key('clock-picker'), findsNothing);
+      await tap(t, key('edit-schedule'));
       await tap(t, key('clock-picker'));
       await tap(t, key('clock-progress'));
       expect(find.text('余 27 分'), findsWidgets);
+      await t.ensureVisible(key('sample-time'));
+      await t.pumpAndSettle();
       await t.drag(key('sample-time'), const Offset(-60, 0));
       await t.pumpAndSettle();
       expect(find.text('余 27 分'), findsNothing);
+      await t.ensureVisible(key('clock-size'));
+      await t.pumpAndSettle();
       await t.drag(key('clock-size'), const Offset(48, 0));
       await t.pumpAndSettle();
       await tap(t, key('apply-clock'));
-      await slide(t, key('drag-clock'), const Offset(86, 204));
+      await slide(
+        t,
+        key('drag-clock'),
+        Offset(52, t.getCenter(key('drag-clock')).dy),
+      );
       await tap(t, find.text('课程时间轴'));
+      await tap(t, key('apply-area'));
+      await t.ensureVisible(key('drag-/study/grades'));
+      await t.pumpAndSettle();
       await slide(
         t,
         key('drag-/study/grades'),
@@ -297,6 +404,8 @@ void main() {
         lessThan(t.getCenter(key('tool-/tools/gpa')).dx),
       );
       await tap(t, key('toggle-/study/credits'));
+      await t.drag(key('home-scroll'), const Offset(0, 660));
+      await t.pumpAndSettle();
       await t.ensureVisible(key('drag-schedule'));
       await t.pumpAndSettle();
       final next = t.getCenter(key('drag-exams'));
@@ -336,12 +445,15 @@ void main() {
     (t) async {
       await start(t);
       await tap(t, find.byTooltip('编辑首页'));
+      expect(key('clock-picker'), findsNothing);
+      await tap(t, key('edit-schedule'));
       await tap(t, key('clock-picker'));
       for (final face in ClockFace.values) {
         await tap(t, key('clock-${face.name}'));
       }
       await tap(t, key('apply-clock'));
       expect(key('drag-clock'), findsNothing);
+      await tap(t, key('apply-area'));
       await tap(t, key('toggle-exams'));
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
@@ -351,8 +463,10 @@ void main() {
       expect(find.text('近两周考试'), findsOneWidget);
       await tap(t, find.byTooltip('编辑首页'));
       await tap(t, key('toggle-exams'));
+      await tap(t, key('edit-study'));
       await tap(t, find.byTooltip('学习工具列数'));
-      await tap(t, find.widgetWithText(CheckedPopupMenuItem<int>, '3 列'));
+      await tap(t, find.widgetWithText(MenuItemButton, '3 列'));
+      await tap(t, key('apply-area'));
       fail = true;
       await tap(t, find.text('完成'));
       expect(find.text('首页保存失败，请重试'), findsOneWidget);
@@ -396,7 +510,7 @@ void main() {
       await open();
       await tap(t, find.text('手动选择'));
       await tap(t, find.text('清空'));
-      await tap(t, find.text('考试28'));
+      await tap(t, find.widgetWithText(CheckboxListTile, '考试28'));
       await save();
       await start(t);
       expect(find.text('考试2'), findsNothing);
@@ -581,8 +695,10 @@ void main() {
       matching: find.byType(DailyTimeline),
     );
     expect(timeline, findsOneWidget);
+    await tap(t, key('edit-schedule'));
     await tap(t, find.text('课程时间轴'));
     expect(timeline, findsNothing);
+    await tap(t, key('apply-area'));
     await tap(t, key('toggle-exams'));
     expect(key('draft-exams'), findsNothing);
     await tap(t, find.byTooltip('取消'));
@@ -660,14 +776,11 @@ void main() {
     await t.pump(const Duration(milliseconds: 52));
     final middle = height();
     void checkHandoff() {
-      final planes = t.widgetList<PagePlane>(
+      expect(
         find.descendant(of: bar, matching: find.byType(PagePlane)),
+        findsNothing,
       );
-      expect(planes.map((plane) => plane.effect), [
-        PageEffect.spring,
-        PageEffect.spring,
-      ]);
-      expect(planes.last.enter, inExclusiveRange(0, 1));
+      expect(height(), inExclusiveRange(kToolbarHeight, resting));
     }
 
     checkHandoff();

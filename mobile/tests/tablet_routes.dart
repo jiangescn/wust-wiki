@@ -86,9 +86,25 @@ Future<void> renderTabletRoutes(
   await tap('首页');
   await t.tap(find.byTooltip('编辑首页'));
   await t.pumpAndSettle();
+  await pressKey('edit-schedule');
   await pressKey('clock-picker');
   await snap('clocks');
   await back();
+  await back();
+  final examEdit = find.byKey(const ValueKey('edit-exams'));
+  if (examEdit.evaluate().isEmpty) {
+    await t.scrollUntilVisible(
+      examEdit,
+      140,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('home-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await t.pumpAndSettle();
+  }
   await pressKey('edit-exams');
   await snap('exam-options');
   await tap('手动选择');
@@ -111,6 +127,21 @@ Future<void> renderTabletRoutes(
   await push(CourseGradeStatsPage(store: store, service: SampleStatistics()));
   await t.enterText(find.byType(TextField).last, '示例教师');
   await tap('查找课程');
+  if (find.text('大学物理').evaluate().isEmpty) {
+    await t.scrollUntilVisible(
+      find.text('大学物理'),
+      160,
+      scrollable: find
+          .descendant(
+            of: find.byType(CourseGradeStatsPage),
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first,
+    );
+    await t.pumpAndSettle();
+  }
   await snap('average');
   expect(find.text('大学物理'), findsWidgets);
   await tap('我的课程');
