@@ -9,13 +9,12 @@ class WikiToolGrid<T> extends StatelessWidget {
   const WikiToolGrid({
     required this.items,
     required this.builder,
-    this.editing = false,
     this.balance = false,
     this.requested,
     super.key,
   });
   final List<T> items;
-  final bool editing, balance;
+  final bool balance;
   final int? requested;
   final Widget Function(
     int index,
@@ -32,12 +31,12 @@ class WikiToolGrid<T> extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, bounds) {
         final font = MediaQuery.textScalerOf(context).scale(15);
-        final gap = editing ? 8.0 : context.design.spacing(classic ? 8 : 4);
-        final minWidth = editing ? 6 * font + 48 : 4 * font + 78;
+        final gap = context.design.spacing(classic ? 8 : 4);
+        final minWidth = 4 * font + 78;
         final autoColumns =
             bounds.maxWidth >= 680 && bounds.maxWidth >= 4 * minWidth + 3 * gap
             ? 4
-            : !editing && bounds.maxWidth >= 3 * minWidth + 2 * gap
+            : bounds.maxWidth >= 3 * minWidth + 2 * gap
             ? 3
             : bounds.maxWidth >= 2 * minWidth + gap
             ? 2
@@ -63,8 +62,7 @@ class WikiToolGrid<T> extends StatelessWidget {
         }
 
         BorderRadius corners(int i) {
-          if (classic || editing)
-            return BorderRadius.circular(context.design.corner(14));
+          if (classic) return BorderRadius.circular(context.design.corner(14));
           final outer = Radius.circular(context.design.corner(26)),
               inner = Radius.circular(context.design.corner(7, max: 7));
           final first = i < columns,

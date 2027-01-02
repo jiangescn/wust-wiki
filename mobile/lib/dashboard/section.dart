@@ -5,7 +5,7 @@ import '../responsive_layout.dart';
 import '../wiki_style.dart';
 
 /// Shared geometry for the root tabs. Each tab supplies its own actions.
-Widget dashboardBar(
+AppBar dashboardBar(
   BuildContext context, {
   required ColorZone zone,
   required String title,

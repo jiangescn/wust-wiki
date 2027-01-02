@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as glass;
 import 'package:wust_wiki/campus_card/models.dart';
 import 'package:wust_wiki/campus_card/page.dart';
+import 'package:wust_wiki/wiki_select.dart';
 import 'package:wust_wiki/wiki_style.dart';
 
 import 'client_test.dart' show expired, ok;
@@ -67,7 +68,7 @@ void main() {
     await t.pumpAndSettle();
     await tapText(t, '交易记录');
     expect(find.text('学生食堂 · 一楼'), findsOneWidget);
-    await t.tap(find.byType(DropdownButtonHideUnderline).first);
+    await t.tap(find.bySubtype<WikiSelect>().first);
     await t.pumpAndSettle();
     await t.tap(find.textContaining('电子钱包').last);
     await t.pumpAndSettle();

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'archive_motion.dart';
-import 'balanced_text.dart';
 import 'blog_surface.dart';
 import 'expressive.dart';
+import 'dashboard_edit.dart';
 import 'home_layout.dart';
 import 'responsive_layout.dart';
 import 'tool_grid.dart';
@@ -26,6 +26,7 @@ class HomeToolGroup extends StatelessWidget {
     required this.group,
     required this.layout,
     required this.open,
+    this.showHeading = true,
     required this.mark,
     super.key,
   }) : onEdit = null,
@@ -36,16 +37,18 @@ class HomeToolGroup extends StatelessWidget {
     required this.layout,
     required this.onEdit,
     required this.onColor,
+    required this.mark,
     super.key,
   }) : open = null,
-       mark = null;
+       showHeading = false;
 
   final HomePanel group;
+  final bool showHeading;
   final HomeLayout layout;
   final _OpenTool? open;
-  final WikiPageMark Function(Entry)? mark;
+  final WikiPageMark Function(Entry) mark;
   final ValueChanged<HomeLayout>? onEdit;
-  final ValueChanged<Entry>? onColor;
+  final void Function(BuildContext, Entry)? onColor;
 
   @override
   Widget build(BuildContext context) {
@@ -60,16 +63,22 @@ class HomeToolGroup extends StatelessWidget {
 
     final tiles = WikiToolGrid<String>(
       items: ordered,
-      editing: editing,
-      requested: editing ? null : layout.columns[group],
-      balance: !editing && WikiPageWidth.tablet(context),
+      requested: layout.columns[group],
+      balance: WikiPageWidth.tablet(context),
       builder: (index, path, corners, width, font) => editing
           ? _ToolEditTile(
               entry: tools[path]!,
               width: width,
               hidden: layout.hiddenTools.contains(path),
-              group: group,
-              onColor: () => onColor!(tools[path]!),
+              child: _tile(
+                context,
+                tools[path]!,
+                corners,
+                classic,
+                width,
+                font,
+              ),
+              onColor: (anchor) => onColor!(anchor, tools[path]!),
               onToggle: () => onEdit!(layout.toggleTool(path)),
               accepts: (from) => from != path && tools.containsKey(from),
               onDrop: (from) =>
@@ -88,6 +97,7 @@ class HomeToolGroup extends StatelessWidget {
             ),
     );
     if (editing) return tiles;
+    if (!showHeading) return ContentReveal.sequence(tiles);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -111,7 +121,7 @@ class HomeToolGroup extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final design = context.design;
-    final original = mark!(entry);
+    final original = mark(entry);
     final tone = design.resolve(
       WikiDesign.tool(entry.path),
       colors,
@@ -153,7 +163,7 @@ class HomeToolGroup extends StatelessWidget {
       corners: corners,
       width: width,
       font: font,
-      onTap: () => open!(entry, source),
+      onTap: () => open?.call(entry, source),
     );
   }
 }
@@ -165,104 +175,79 @@ class _ToolEditTile extends StatelessWidget {
     required this.hidden,
     required this.onToggle,
     required this.onColor,
-    required this.group,
     required this.accepts,
     required this.onDrop,
+    required this.child,
   });
-
   final Entry entry;
   final double width;
   final bool hidden;
-  final VoidCallback onToggle, onColor;
-  final HomePanel group;
+  final VoidCallback onToggle;
+  final ValueChanged<BuildContext> onColor;
   final bool Function(String) accepts;
   final ValueChanged<String> onDrop;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context), c = theme.colorScheme;
-    final tones = context.design.resolve(
-      WikiDesign.tool(entry.path),
-      c,
-      parent: group == HomePanel.study ? ColorZone.study : ColorZone.life,
-      fill: c.surfaceContainerLowest,
-    );
-    final label = BalancedText(
-      entry.label,
-      maxLines: 2,
-      style: theme.textTheme.titleSmall?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: tones.ink,
-      ),
-    );
-    final grip = SizedBox(
-      width: 44,
-      height: 52,
-      child: Icon(Icons.drag_indicator, size: 21, color: tones.muted),
+    final colors = Theme.of(context).colorScheme;
+    final progress = DashboardMorph.progressOf(context);
+    final face = HeroMode(
+      enabled: false,
+      child: IgnorePointer(child: ExcludeFocus(child: child)),
     );
     return DragTarget<String>(
       onWillAcceptWithDetails: (d) => accepts(d.data),
       onAcceptWithDetails: (d) => onDrop(d.data),
-      builder: (context, accepted, rejected) => Material(
-        color: tones.fill,
-        shape: RoundedRectangleBorder(
+      builder: (context, accepted, rejected) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          side: accepted.isEmpty
-              ? BorderSide.none
-              : BorderSide(color: c.primary, width: 2),
+          border: accepted.isEmpty
+              ? null
+              : Border.all(color: colors.primary, width: 2),
         ),
-        child: Row(
+        child: Stack(
           children: [
-            Draggable<String>(
-              data: entry.path,
-              maxSimultaneousDrags: 1,
-              feedback: Material(
-                color: tones.fill,
-                elevation: 5,
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(
-                  width: width,
-                  height: 52,
-                  child: Row(
-                    children: [
-                      grip,
-                      Expanded(child: label),
-                    ],
-                  ),
-                ),
+            AnimatedBuilder(
+              animation: progress,
+              builder: (context, child) => Padding(
+                padding: EdgeInsets.only(top: 14 * progress.value),
+                child: child,
               ),
-              childWhenDragging: const SizedBox(width: 44, height: 52),
-              child: Semantics(
-                label: '拖动${entry.label}',
-                child: SizedBox(
-                  key: ValueKey('drag-${entry.path}'),
-                  child: grip,
+              child: LongPressDraggable<String>(
+                key: ValueKey('drag-${entry.path}'),
+                data: entry.path,
+                maxSimultaneousDrags: 1,
+                feedback: Material(
+                  color: Colors.transparent,
+                  child: SizedBox(width: width, child: face),
+                ),
+                childWhenDragging: Opacity(opacity: .26, child: face),
+                child: Semantics(
+                  button: true,
+                  label: '${hidden ? '显示' : '编辑'}${entry.label}',
+                  hint: '长按拖动排序',
+                  child: GestureDetector(
+                    key: ValueKey('edit-${entry.path}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: hidden ? onToggle : () => onColor(context),
+                    child: Opacity(opacity: hidden ? .42 : 1, child: face),
+                  ),
                 ),
               ),
             ),
-            Expanded(
-              child: Tooltip(
-                message: '${hidden ? "显示" : "隐藏"}${entry.label}',
-                child: InkWell(
+            Positioned(
+              right: 0,
+              top: 0,
+              child: FadeTransition(
+                opacity: progress,
+                child: DashboardAction(
                   key: ValueKey('toggle-${entry.path}'),
+                  small: true,
+                  label: '${hidden ? '显示' : '隐藏'}${entry.label}',
+                  icon: hidden ? Icons.add_rounded : Icons.remove_rounded,
                   onTap: onToggle,
-                  onLongPress: onColor,
-                  child: SizedBox(
-                    height: 52,
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: hidden
-                          ? BalancedText(
-                              entry.label,
-                              maxLines: 2,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                decoration: TextDecoration.lineThrough,
-                                color: tones.muted,
-                              ),
-                            )
-                          : label,
-                    ),
-                  ),
                 ),
               ),
             ),

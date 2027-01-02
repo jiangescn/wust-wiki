@@ -6,6 +6,7 @@ import '../archive_motion.dart';
 import '../balanced_text.dart';
 import '../blog_surface.dart';
 import '../delayed_loading.dart';
+import '../dashboard_edit.dart';
 import '../responsive_layout.dart';
 import '../wiki_style.dart';
 import 'card_components.dart';
@@ -45,6 +46,10 @@ class _ReportStatus extends StatelessWidget {
 class ReportBoard extends StatefulWidget {
   const ReportBoard({
     this.preview = false,
+    this.inlineReport = false,
+    this.focus,
+    this.initialView = (false, false),
+    this.onViewChanged,
     this.layout,
     this.balance,
     this.meter,
@@ -62,7 +67,10 @@ class ReportBoard extends StatefulWidget {
     required this.onCompare,
   });
 
-  final bool preview;
+  final bool preview, inlineReport;
+  final WalletField? focus;
+  final (bool, bool) initialView;
+  final ValueChanged<(bool, bool)>? onViewChanged;
   final WalletLayout? layout;
   final Widget? balance;
   final Widget Function({required bool wide})? meter;
@@ -80,7 +88,7 @@ class ReportBoard extends StatefulWidget {
 }
 
 class _ReportBoardState extends State<ReportBoard> {
-  bool _income = false, _merchants = false;
+  late bool _income = widget.initialView.$1, _merchants = widget.initialView.$2;
   int? _selection;
   int _limit = 5;
   final _scroll = ScrollController(keepScrollOffset: false);
@@ -178,6 +186,7 @@ class _ReportBoardState extends State<ReportBoard> {
         if (_income == (i == 1)) return;
         setState(() {
           _income = i == 1;
+          widget.onViewChanged?.call((_income, _merchants));
           _resetSelection();
         });
       },
@@ -316,6 +325,7 @@ class _ReportBoardState extends State<ReportBoard> {
       selected: _merchants ? 1 : 0,
       onChanged: (i) => setState(() {
         _merchants = i == 1;
+        widget.onViewChanged?.call((_income, _merchants));
         _resetSelection();
       }),
     );
@@ -458,13 +468,17 @@ class _ReportBoardState extends State<ReportBoard> {
         : reportSlices(_merchants ? side.merchants : side.types, widget.tones);
     return LayoutBuilder(
       builder: (context, bounds) {
-        final width = bounds.maxWidth - 32;
+        final width = bounds.maxWidth - (widget.inlineReport ? 0 : 32);
         final fixed = layout == null && bounds.maxHeight >= 520 && em <= 21;
         final wide = width >= math.max(730, 46 * em);
         final tablet = WikiPageWidth.tablet(context);
         final labelWidth = 8 * em + 24;
         final inlineFilters =
-            tablet && layout != null && em <= 18 && width >= labelWidth + 800;
+            !widget.inlineReport &&
+            tablet &&
+            layout != null &&
+            em <= 18 &&
+            width >= labelWidth + 800;
         final filters = report
             ? _filters(context, inlineFilters ? width - labelWidth : width)
             : const SizedBox.shrink();
@@ -489,7 +503,7 @@ class _ReportBoardState extends State<ReportBoard> {
 
         var firstData = 0, endData = 0;
         void addReport() {
-          if (layout != null) {
+          if (layout != null && !widget.inlineReport) {
             final label = Padding(
               padding: EdgeInsetsDirectional.only(
                 start: 4,
@@ -515,7 +529,19 @@ class _ReportBoardState extends State<ReportBoard> {
                   : label,
             );
           }
-          if (!fixed && !inlineFilters) blocks.add(filters);
+          if (widget.inlineReport) {
+            final closing = ReverseAnimation(
+              DashboardMorph.progressOf(context),
+            );
+            blocks.add(
+              SizeTransition(
+                sizeFactor: closing,
+                child: FadeTransition(opacity: closing, child: filters),
+              ),
+            );
+          } else if (!fixed && !inlineFilters) {
+            blocks.add(filters);
+          }
           firstData = blocks.length;
           if (widget.error case final error?) {
             blocks.add(
@@ -531,7 +557,9 @@ class _ReportBoardState extends State<ReportBoard> {
             blocks.add(
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: layout == null ? 0 : bounds.maxHeight,
+                  minHeight: layout == null || widget.inlineReport
+                      ? 0
+                      : bounds.maxHeight,
                 ),
                 child: Align(
                   alignment: Alignment.topCenter,
@@ -545,12 +573,12 @@ class _ReportBoardState extends State<ReportBoard> {
             );
           }
           if (side != null) {
-            final charts = <Widget>[
-              _trend(side),
+            final chartsByField = <WalletField, Widget>{
+              WalletField.trend: _trend(side),
               if (side.total != 0 && _shows(WalletField.composition))
-                _composition(side, slices),
+                WalletField.composition: _composition(side, slices),
               if (_shows(WalletField.comparison))
-                ReportComparison(
+                WalletField.comparison: ReportComparison(
                   key: ValueKey((_range.period, _range.dates)),
                   range: _range,
                   book: widget.reports,
@@ -568,8 +596,17 @@ class _ReportBoardState extends State<ReportBoard> {
                   onRange: widget.onRange,
                 ),
               if (side.total != 0 && _shows(WalletField.ranking))
-                _ranking(side, slices),
-            ];
+                WalletField.ranking: _ranking(side, slices),
+            };
+            // Use the actual chart the user just enabled. Keeping one chart
+            // in the drag target also makes the whole report movable.
+            if (widget.inlineReport) {
+              blocks.add(
+                chartsByField[widget.focus] ?? chartsByField.values.first,
+              );
+              return;
+            }
+            final charts = chartsByField.values.toList();
             for (var i = 0; i < charts.length; i += 2) {
               pair(charts[i], i + 1 < charts.length ? charts[i + 1] : null);
             }
@@ -577,6 +614,18 @@ class _ReportBoardState extends State<ReportBoard> {
           endData = blocks.length;
         }
 
+        if (widget.inlineReport) {
+          addReport();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, block) in blocks.indexed) ...[
+                if (index > 0) SizedBox(height: gap),
+                block,
+              ],
+            ],
+          );
+        }
         // Keep one lazy scroll view. Only adjacent balance and electricity
         // panels share a row, in the same order as the editor.
         final panels = layout?.visible ?? const [WalletPanel.report];

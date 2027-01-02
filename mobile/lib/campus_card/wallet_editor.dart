@@ -1,95 +1,91 @@
 import 'package:flutter/material.dart';
 
 import '../archive_motion.dart';
-import '../area_picker.dart';
-import '../balanced_text.dart';
 import '../dashboard_edit.dart';
 import '../expressive.dart';
 import '../responsive_layout.dart';
-import '../style_preview_frame.dart';
-import '../third_party/flclash_dashboard_edit.dart';
 import '../wiki_motion.dart';
 import '../wiki_style.dart';
 import 'card_components.dart';
-import 'style_sample.dart';
+
+WikiDesign resetWalletDesign(WikiDesign design) {
+  var next = design.copyWith(wallet: const WalletLayout());
+  for (final panel in WalletPanel.values) {
+    next = next.paint(panel.area, const AreaStyle());
+  }
+  return next;
+}
 
 class WalletEditor extends StatefulWidget {
   const WalletEditor({
     super.key,
-    required this.initial,
+    required this.draft,
+    this.initialOffset = 0,
+    required this.onChanged,
+    required this.panelBuilder,
     required this.preview,
-    required this.onCancel,
-    required this.onDone,
     required this.saving,
   });
-
-  final WikiDesign initial;
+  final double initialOffset;
+  final WikiDesign draft;
+  final ValueChanged<WikiDesign> onChanged;
+  final Widget Function(WikiDesign, WalletPanel, WalletField?)? panelBuilder;
   final Widget Function(WikiDesign)? preview;
-  final VoidCallback onCancel;
-  final ValueChanged<WikiDesign> onDone;
   final bool saving;
-
   @override
   State<WalletEditor> createState() => _WalletEditorState();
 }
 
-class _WalletEditorState extends State<WalletEditor>
-    with SingleTickerProviderStateMixin {
-  late WikiDesign draft = widget.initial;
-  WalletLayout get layout => draft.wallet;
-  late final sway = AnimationController(
-    vsync: this,
-    duration: DashboardEditSway.loop * .1,
+class _WalletEditorState extends State<WalletEditor> {
+  late WikiDesign draft = widget.draft;
+  late final scroll = ScrollController(
+    initialScrollOffset: widget.initialOffset.clamp(0.0, double.infinity),
+    keepScrollOffset: false,
   );
-  late final phase = Tween<double>(begin: 0, end: .1).animate(sway);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (WikiMotion.reduced(context) || draft.motion != MotionChoice.full) {
-      sway.value = 1;
-    } else if (sway.isDismissed) {
-      sway.forward();
-    }
-  }
 
   @override
   void dispose() {
-    sway.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
-  void change(WalletLayout next) => setState(() {
-    draft = draft.copyWith(wallet: next);
-  });
-
-  void reset() => setState(() {
-    draft = draft.copyWith(wallet: const WalletLayout());
-    for (final panel in WalletPanel.values) {
-      draft = draft.paint(panel.area, const AreaStyle());
-    }
-  });
-
-  Future<void> paint(WalletPanel panel) async {
-    final next = await pickAreaColors(
-      context,
-      panel.title,
-      draft.style(panel.area),
-      scheme: Theme.of(context).colorScheme,
-      area: panel.area,
-      design: draft,
-      preview: (design, theme) => StylePreviewFrame(
-        theme: theme,
-        design: design,
-        content: (context) => walletStyleSample(context, design, panel),
-      ),
-    );
-    if (mounted && next != null) {
-      setState(() => draft = draft.paint(panel.area, next));
-    }
+  WalletLayout get layout => draft.wallet;
+  WalletField? focus;
+  @override
+  void didUpdateWidget(WalletEditor old) {
+    super.didUpdateWidget(old);
+    draft = widget.draft;
   }
 
-  Widget _options(WalletPanel panel, AreaColors tones) {
+  void update(WikiDesign value) {
+    if (!mounted || widget.saving) return;
+    draft = value;
+    widget.onChanged(value);
+  }
+
+  void change(WalletLayout value) => update(draft.copyWith(wallet: value));
+
+  Future<void> configure(BuildContext anchor, WalletPanel panel) async {
+    final accepted = await dashboardSettings(
+      anchor,
+      title: panel.title,
+      area: panel.area,
+      design: () => draft,
+      onDesign: update,
+      settings: (context, refresh) {
+        final c = Theme.of(context).colorScheme;
+        final tones = panel.colors(
+          draft,
+          c,
+          WikiStyle.classic(context) ? c.surface : c.panel,
+        );
+        return _options(panel, tones, refresh);
+      },
+    );
+    if (!accepted && mounted) setState(() => focus = null);
+  }
+
+  Widget _options(WalletPanel panel, AreaColors tones, VoidCallback refresh) {
     final quiet = Color.alphaBlend(
       tones.ink.withValues(alpha: .055),
       tones.fill,
@@ -113,7 +109,11 @@ class _WalletEditorState extends State<WalletEditor>
               checkmarkColor: tones.onTint,
               side: BorderSide.none,
               selected: layout.includes(field),
-              onSelected: (_) => change(layout.toggleField(field)),
+              onSelected: (enabled) {
+                if (panel == WalletPanel.report) focus = enabled ? field : null;
+                change(layout.toggleField(field));
+                refresh();
+              },
             ),
         ],
       ),
@@ -129,61 +129,47 @@ class _WalletEditorState extends State<WalletEditor>
         WikiMotion.reduced(context) || draft.motion != MotionChoice.full;
     return AbsorbPointer(
       absorbing: widget.saving,
-      child: Scaffold(
-        appBar: dashboardEditBar(
-          title: '编辑钱包',
-          saving: widget.saving,
-          onCancel: widget.onCancel,
-          onReset: reset,
-          onDone: () => widget.onDone(draft),
-        ),
-        body: SafeArea(
+      child: WikiStyle(
+        look: WikiStyle.of(context),
+        design: draft,
+        child: SafeArea(
           top: false,
           child: CardPageWidth(
             width: preview != null ? WikiPageWidth.dashboard : 760,
             child: Row(
               children: [
                 Expanded(
-                  child: ReorderableListView.builder(
-                    key: const ValueKey('wallet-edit-list'),
+                  child: DashboardEditList(
+                    listKey: const ValueKey('wallet-edit-list'),
+                    controller: scroll,
                     padding: EdgeInsets.fromLTRB(16, classic ? 12 : 4, 16, 24),
-                    buildDefaultDragHandles: false,
-                    proxyDecorator: dashboardEditProxy(reduced),
-                    header: Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
-                      child: BalancedText(
-                        '拖动排序，点眼睛显示或隐藏板块',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
+
+                    reduced: reduced,
                     itemCount: layout.order.length,
-                    onReorderItem: (from, to) => change(layout.move(from, to)),
+                    onReorder: (from, to) => change(layout.move(from, to)),
                     itemBuilder: (context, index) {
                       final panel = layout.order[index];
-                      final scheme = theme.colorScheme;
-                      final tones = panel.colors(
-                        draft,
-                        scheme,
-                        classic ? scheme.surface : scheme.panel,
-                      );
                       return KeyedSubtree(
                         key: ValueKey(panel),
-                        child: dashboardEditSection(
-                          context,
-                          name: panel.name,
-                          title: panel.title,
-                          index: index,
-                          seed: panel.index,
-                          hidden: !layout.shows(panel),
-                          reduced: reduced,
-                          tones: tones,
-                          sway: sway,
-                          phase: phase,
-                          onToggle: () => change(layout.toggle(panel)),
-                          onPaint: () => paint(panel),
-                          child: _options(panel, tones),
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: draft.spacing(12)),
+                          child: dashboardEditSection(
+                            context,
+                            name: panel.name,
+                            title: panel.title,
+                            index: index,
+                            hidden: !layout.shows(panel),
+                            alreadyTitled: panel == WalletPanel.report,
+                            onToggle: () => change(layout.toggle(panel)),
+                            onEdit: (anchor) => configure(anchor, panel),
+                            child:
+                                widget.panelBuilder?.call(
+                                  draft,
+                                  panel,
+                                  focus,
+                                ) ??
+                                const SizedBox.shrink(),
+                          ),
                         ),
                       );
                     },

@@ -181,11 +181,12 @@ Future<void> _record(
   Future<void> pull(
     Offset start,
     Offset end, {
+    int hold = 5,
     int steps = 15,
     int rest = 20,
   }) async {
     final hand = await tester.startGesture(start);
-    await draw(5);
+    await draw(hold);
     for (var i = 1; i <= steps; i++) {
       await hand.moveTo(
         Offset.lerp(start, end, Curves.easeInOut.transform(i / steps))!,
@@ -226,8 +227,10 @@ Future<void> _record(
 
   await draw(16);
   await press(tester.getCenter(find.byTooltip('编辑首页')), rest: 22);
+  await byId('edit-schedule');
   await press(control('clock-picker'), rest: 24);
   await byId('clock-progress', rest: 12);
+  await reveal(find.byKey(const ValueKey('sample-time')));
   final slider = tester.getRect(find.byKey(const ValueKey('sample-time')));
   await pull(
     Offset(slider.left + slider.width * .70, slider.center.dy),
@@ -238,15 +241,18 @@ Future<void> _record(
   await press(control('apply-clock'), rest: 20);
   final clock = control('drag-clock');
   await pull(clock, Offset(78, clock.dy), steps: 18, rest: 14);
+  await byId('apply-area');
   await byId('edit-exams');
   await press(target('一周'), rest: 12);
   await press(target('手动选择'), rest: 14);
+  await reveal(find.byType(CheckboxListTile).last);
   await press(tester.getCenter(find.byType(CheckboxListTile).last), rest: 14);
   await byId('apply-exams');
   await reveal(find.byKey(const ValueKey('drag-/study/grades')));
   await pull(
     control('drag-/study/grades'),
     control('tool-/tools/gpa'),
+    hold: 17,
     steps: 17,
     rest: 14,
   );
@@ -257,18 +263,20 @@ Future<void> _record(
   await draw(6);
   final anchor = tester.getCenter(find.byTooltip('课表设置'));
   await press(anchor, rest: 29);
-  expect(find.text('青山校区作息'), findsOneWidget);
+  expect(find.text('作息表'), findsOneWidget);
   await close();
   await draw(5);
   final finger = await tester.startGesture(anchor);
   await draw(16);
-  final choice = tester.getCenter(find.text('青山校区作息'));
+  final choice = tester.getCenter(find.text('作息表'));
   for (var step = 1; step <= 9; step++) {
     await finger.moveTo(Offset.lerp(anchor, choice, step / 9)!);
     await draw();
   }
   await draw(6);
   await finger.up();
+  await draw(30);
+  await press(tester.getCenter(find.text('青山校区作息')));
   await draw(23);
   expect(find.text('青山校区作息'), findsNothing);
   expect(find.textContaining('青山作息'), findsWidgets);
@@ -826,10 +834,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('edit-exams')));
       await capture('exams');
       await tap('手动选择');
+      await tester.ensureVisible(find.byType(CheckboxListTile).last);
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile).last);
       await capture('select-exams');
       await tester.tap(find.byKey(const ValueKey('apply-exams')));
       await tester.pumpAndSettle();
+      await tester.drag(
+        find.byKey(const ValueKey('home-scroll')),
+        const Offset(0, 720),
+      );
+      await tester.pumpAndSettle();
+      await pressKey('edit-schedule');
       await tester.tap(find.byKey(const ValueKey('clock-picker')));
       await capture('clocks');
       final style = find.byKey(const ValueKey('clock-progress'));
@@ -844,6 +860,7 @@ void main() {
         const Offset(-210, 0),
       );
       await tester.pumpAndSettle();
+      await pressKey('apply-area');
       await tap('完成');
       await capture('custom');
       await tap('个人');

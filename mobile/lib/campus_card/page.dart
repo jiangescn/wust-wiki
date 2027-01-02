@@ -9,9 +9,11 @@ import '../archive_motion.dart';
 import '../balanced_text.dart';
 import '../blog_surface.dart';
 import '../delayed_loading.dart';
+import '../dashboard_edit.dart';
 import '../expressive.dart';
 import '../responsive_layout.dart';
 import '../wiki_motion.dart';
+import '../wiki_select.dart';
 import '../wiki_style.dart';
 import 'access.dart';
 import 'card_components.dart';
@@ -124,7 +126,10 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
 
   bool _interrupted = false;
   bool _editing = false, _saving = false, _checkPanels = false;
-  int _editorId = 0;
+  late WikiDesign _draft = _walletDesign;
+  int _editSession = 0;
+  double _walletOffset = 0;
+  (bool, bool) _reportView = (false, false);
   WikiDesign? _inheritedDesign;
   late WikiDesign _walletDesign;
 
@@ -146,7 +151,10 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
     if (_saving || open == _editing) return;
     setState(() {
       _editing = open;
-      if (open) _editorId++;
+      if (open) {
+        _draft = _walletDesign;
+        _editSession++;
+      }
     });
     widget.onEditing?.call(open);
   }
@@ -585,13 +593,34 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
 
   Widget _previewWallet(WikiDesign draft) => _board(draft: draft);
 
-  Widget _board({WikiDesign? draft}) {
+  Widget _editPanel(WikiDesign design, WalletPanel panel, WalletField? focus) =>
+      switch (panel) {
+        WalletPanel.balance => walletBalance(
+          context,
+          profile: _profile,
+          hidden: _hidden,
+          layout: design.wallet,
+          tones: _walletTones(panel, design),
+        ),
+        WalletPanel.electricity => _meter(wide: false, draft: design),
+        WalletPanel.report => _board(
+          draft: design,
+          reportOnly: true,
+          focus: focus,
+        ),
+      };
+
+  Widget _board({
+    WikiDesign? draft,
+    bool reportOnly = false,
+    WalletField? focus,
+  }) {
     final layout = widget.wallet ? draft?.wallet ?? _layout : null;
     if (layout != null && layout.visible.isEmpty) {
       return const Center(child: BalancedText('所有板块已隐藏'));
     }
     final summary = ReportSummary(
-      layout?.shows(WalletPanel.balance) == true
+      !reportOnly && layout?.shows(WalletPanel.balance) == true
           ? walletBalance(
               context,
               profile: _profile,
@@ -600,7 +629,7 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
               tones: _walletTones(WalletPanel.balance, draft),
             )
           : null,
-      layout?.shows(WalletPanel.electricity) == true
+      !reportOnly && layout?.shows(WalletPanel.electricity) == true
           ? ({required bool wide}) => _meter(wide: wide, draft: draft)
           : null,
     );
@@ -608,6 +637,10 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
       valueListenable: _reportChanges,
       builder: (_, _, _) => ReportBoard(
         preview: draft != null,
+        inlineReport: reportOnly,
+        focus: focus,
+        initialView: draft == null ? (false, false) : _reportView,
+        onViewChanged: draft == null ? (view) => _reportView = view : null,
         layout: layout,
         balance: summary.balance,
         meter: summary.meter,
@@ -764,8 +797,56 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
             ),
           );
     final boardWidth = WikiPageWidth.results(context, compact: 1080);
-    final page = Scaffold(
-      appBar: AppBar(
+    Widget buildPage(BuildContext context, bool editing) {
+      Widget editableBody(Widget body) => !widget.wallet
+          ? body
+          : Stack(
+              key: const ValueKey('wallet-editor'),
+              fit: StackFit.expand,
+              children: [
+                Offstage(
+                  offstage: editing,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (event) {
+                      if (!editing &&
+                          event.depth == 0 &&
+                          event.metrics.axis == Axis.vertical) {
+                        _walletOffset = event.metrics.pixels;
+                      }
+                      return false;
+                    },
+                    child: TickerMode(enabled: !editing, child: body),
+                  ),
+                ),
+                if (editing)
+                  WalletEditor(
+                    key: ValueKey(_editSession),
+                    initialOffset: _walletOffset,
+                    draft: _draft,
+                    saving: _saving,
+                    onChanged: (v) {
+                      if (mounted && _editing && !_saving)
+                        setState(() => _draft = v);
+                    },
+                    panelBuilder: showContent && _profile != null
+                        ? _editPanel
+                        : null,
+                    preview: showContent && _profile != null
+                        ? _previewWallet
+                        : null,
+                  ),
+              ],
+            );
+      final editor = dashboardEditBar(
+        title: '编辑钱包',
+        saving: _saving,
+        onCancel: () => _editWallet(false),
+        onReset: () {
+          if (!_saving) setState(() => _draft = resetWalletDesign(_draft));
+        },
+        onDone: () => _saveWallet(_draft),
+      );
+      final regular = AppBar(
         toolbarHeight:
             MediaQuery.viewInsetsOf(context).bottom > 0 &&
                 MediaQuery.orientationOf(context) == Orientation.landscape
@@ -818,98 +899,114 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
               ),
             ),
         ],
-      ),
-      body: SafeArea(
-        top: false,
-        // The outer Scaffold already includes the floating dock in padding.
-        // Let charts scroll behind it and inset only the last list item.
-        bottom:
-            !(widget.wallet &&
-                signedIn &&
-                _profile != null &&
-                !_meters.choosing),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: boardWidth),
-            child: Column(
-              children: [
-                // Wallet and report content have inline status. An overlapping
-                // initial balance or meter read must not put a bar above them.
-                if (!widget.wallet)
-                  SizedBox(
-                    height: 3,
-                    child: _busy && !_onBoard && !_reportOnly
-                        ? const DelayedLoading(child: LinearProgressIndicator())
-                        : null,
-                  ),
-
-                Expanded(
-                  // The tab deck already animates wallet entry. Restoring a
-                  // session only fills this body, never turns a second page.
-                  child: widget.wallet
-                      ? showContent
-                            ? ArchiveBatch(
-                                playOnMount: true,
-                                revision: _meters.choosing
-                                    ? _meters.choices
-                                    : null,
-                                child: _walletBody(),
+      );
+      return Scaffold(
+        appBar: widget.wallet
+            ? DashboardToolbar(
+                normal: regular,
+                editor: editor,
+                editing: _editing,
+                wallet: true,
+              )
+            : regular,
+        body: editableBody(
+          SafeArea(
+            top: false,
+            // The outer Scaffold already includes the floating dock in padding.
+            // Let charts scroll behind it and inset only the last list item.
+            bottom:
+                !(widget.wallet &&
+                    signedIn &&
+                    _profile != null &&
+                    !_meters.choosing),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: boardWidth),
+                child: Column(
+                  children: [
+                    // Wallet and report content have inline status. An overlapping
+                    // initial balance or meter read must not put a bar above them.
+                    if (!widget.wallet)
+                      SizedBox(
+                        height: 3,
+                        child: _busy && !_onBoard && !_reportOnly
+                            ? const DelayedLoading(
+                                child: LinearProgressIndicator(),
                               )
-                            : gate
-                      : WikiSlidingPanes(
-                          showSecond: showContent,
-                          keepSecond: false,
-                          first: gate,
-                          second: showContent
-                              ? ArchiveBatch(
-                                  playOnMount: true,
-                                  revision: (
-                                    _profile,
-                                    _meters.reading,
-                                    _meters.choices,
-                                    detail,
-                                    _meters.choosing,
-                                  ),
-                                  child: WikiSlidingPanes(
-                                    showSecond: detail,
-                                    keepSecond: false,
-                                    first: _overview(),
-                                    second: _section == CardSection.dashboard
-                                        ? _board()
-                                        : CardPageWidth(
-                                            width: _detail.readingNotice
-                                                ? 760
-                                                : WikiPageWidth.results(
-                                                    context,
-                                                    compact: 760,
+                            : null,
+                      ),
+
+                    Expanded(
+                      // The tab deck already animates wallet entry. Restoring a
+                      // session only fills this body, never turns a second page.
+                      child: widget.wallet
+                          ? showContent
+                                ? ArchiveBatch(
+                                    playOnMount: true,
+                                    revision: _meters.choosing
+                                        ? _meters.choices
+                                        : null,
+                                    child: _walletBody(),
+                                  )
+                                : gate
+                          : WikiSlidingPanes(
+                              showSecond: showContent,
+                              keepSecond: false,
+                              first: gate,
+                              second: showContent
+                                  ? ArchiveBatch(
+                                      playOnMount: true,
+                                      revision: (
+                                        _profile,
+                                        _meters.reading,
+                                        _meters.choices,
+                                        detail,
+                                        _meters.choosing,
+                                      ),
+                                      child: WikiSlidingPanes(
+                                        showSecond: detail,
+                                        keepSecond: false,
+                                        first: _overview(),
+                                        second:
+                                            _section == CardSection.dashboard
+                                            ? _board()
+                                            : CardPageWidth(
+                                                width: _detail.readingNotice
+                                                    ? 760
+                                                    : WikiPageWidth.results(
+                                                        context,
+                                                        compact: 760,
+                                                      ),
+                                                child: ArchiveBatch(
+                                                  revision: (
+                                                    _section,
+                                                    _detail.transactions,
+                                                    _detail.spending,
+                                                    _detail.bills,
+                                                    _detail.notices,
+                                                    _detail.notice,
+                                                    _detail.info,
+                                                    _detail.readingNotice,
                                                   ),
-                                            child: ArchiveBatch(
-                                              revision: (
-                                                _section,
-                                                _detail.transactions,
-                                                _detail.spending,
-                                                _detail.bills,
-                                                _detail.notices,
-                                                _detail.notice,
-                                                _detail.info,
-                                                _detail.readingNotice,
+                                                  child: _details(),
+                                                ),
                                               ),
-                                              child: _details(),
-                                            ),
-                                          ),
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
-    );
-    return PopScope(
+      );
+    }
+
+    return WikiPopScope(
       canPop: !detail && !_editing,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
@@ -919,24 +1016,9 @@ class _CampusCardQueryPageState extends State<CampusCardQueryPage> {
           _back();
         }
       },
-      child: !widget.wallet
-          ? page
-          : WikiSwap(
-              key: const ValueKey('wallet-editor'),
-              editor: true,
-              showSecond: _editing,
-              first: page,
-              second: WalletEditor(
-                key: ValueKey(_editorId),
-                initial: _walletDesign,
-                preview: showContent && _profile != null
-                    ? _previewWallet
-                    : null,
-                onCancel: () => _editWallet(false),
-                onDone: _saveWallet,
-                saving: _saving,
-              ),
-            ),
+      child: widget.wallet
+          ? DashboardMorph(editing: _editing, builder: buildPage)
+          : buildPage(context, false),
     );
   }
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wust_wiki/wiki_select.dart';
 import 'package:wust_wiki/wiki_style.dart';
 
 import '../test/campus_card/example.dart';
@@ -216,13 +217,15 @@ void main() {
           await render('calendar');
           Navigator.of(t.element(find.byType(DateRangePickerDialog))).pop();
           await t.pumpAndSettle();
-          final wallet = find.byType(DropdownButtonHideUnderline).first;
+          final wallet = find.bySubtype<WikiSelect>().first;
           await t.ensureVisible(wallet);
           await t.pumpAndSettle();
           await t.tap(wallet);
           await render('wallets');
-          Navigator.of(t.element(wallet)).pop();
+          await Navigator.of(t.element(wallet)).maybePop();
           await t.pumpAndSettle();
+          expect(wallet, findsOneWidget);
+          expect(find.byType(MenuItemButton), findsNothing);
           await tap('月度消费统计');
           final group = find.text('餐饮消费');
           if (group.evaluate().isEmpty) {
@@ -307,9 +310,19 @@ void main() {
           await render('wallet-trend');
           await t.tap(find.byTooltip('编辑钱包'));
           await render('wallet-edit');
+          await reveal(find.byKey(const ValueKey('edit-report')));
+          await t.tap(find.byKey(const ValueKey('edit-report')));
+          await t.pumpAndSettle();
           await reveal(find.byKey(const ValueKey('wallet-field-ranking')));
           await render('wallet-options');
           await t.tap(find.byKey(const ValueKey('wallet-field-ranking')));
+          await t.pumpAndSettle();
+          await t.tap(find.byKey(const ValueKey('apply-area')));
+          await t.pumpAndSettle();
+          await t.drag(
+            find.byKey(const ValueKey('wallet-edit-list')),
+            const Offset(0, 700),
+          );
           await t.pumpAndSettle();
           await reveal(find.byKey(const ValueKey('toggle-electricity')));
           await t.tap(find.byKey(const ValueKey('toggle-electricity')));
